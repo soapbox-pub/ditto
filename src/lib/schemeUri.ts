@@ -16,6 +16,8 @@ export interface SchemeUriTarget {
  *     `state.bip21Uri`, so the Send dialog auto-opens prefilled.
  *   - `monero:` URIs do the same via `state.moneroUri`.
  *   - `nostr:` NIP-21 URIs resolve their bech32 identifier to its route.
+ *     `web+nostr:` is read the same way: it's the form browsers accept for
+ *     a web app's protocol handler, since `nostr` isn't on their safelist.
  *
  * Schemes are matched case-insensitively: BIP-21 doesn't mandate case, and
  * some QR encoders uppercase the entire URI.
@@ -34,7 +36,7 @@ export function resolveSchemeUri(raw: string): SchemeUriTarget | undefined {
   // NIP-21 mandates a lowercase `nostr:` scheme, so normalize it before
   // handing off. The bech32 body is left untouched, since
   // `getNostrIdentifierPath` validates it via `nip19.decode`.
-  const nostrScheme = /^nostr:/i.exec(uri);
+  const nostrScheme = /^(web\+)?nostr:/i.exec(uri);
   if (nostrScheme) {
     const path = getNostrIdentifierPath(`nostr:${uri.slice(nostrScheme[0].length)}`);
     return path ? { path } : undefined;

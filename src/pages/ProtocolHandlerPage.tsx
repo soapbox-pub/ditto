@@ -12,7 +12,8 @@ import { resolveSchemeUri } from '@/lib/schemeUri';
  *
  * `monero` and `nostr` aren't on the HTML spec's scheme safelist, so
  * mainstream browsers ignore those handlers; they're registered for runtimes
- * that allow them (e.g. Tenna).
+ * that allow them (e.g. Tenna). `web+nostr` is the form browsers accept, and
+ * resolves the same as `nostr:`.
  */
 export function ProtocolHandlerPage() {
   const [params] = useSearchParams();

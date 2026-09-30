@@ -5,6 +5,7 @@ import { Box } from "lucide-react";
 import { AudioNavigationGuard } from "@/components/AudioNavigationGuard";
 import { BackButtonHandler } from "@/components/BackButtonHandler";
 import { DeepLinkHandler } from "@/components/DeepLinkHandler";
+import { LaunchQueueHandler } from "@/components/LaunchQueueHandler";
 import { NativeNavHandler } from "@/components/NativeNavHandler";
 import { HighlightSelectionButton } from "@/components/HighlightSelectionButton";
 import { ThemePreviewBar } from "@/components/ThemePreviewBar";
@@ -355,6 +356,7 @@ export function AppRouter() {
         <MinimizedAudioBar />
         <AudioNavigationGuard />
         <DeepLinkHandler />
+        <LaunchQueueHandler />
         <NativeNavHandler />
         <BackButtonHandler />
         <ScrollToTop />

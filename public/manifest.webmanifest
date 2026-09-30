@@ -137,8 +137,15 @@
     {
       "protocol": "nostr",
       "url": "/open?uri=%s"
+    },
+    {
+      "protocol": "web+nostr",
+      "url": "/open?uri=%s"
     }
   ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
   "related_applications": [
     {
       "platform": "play",
