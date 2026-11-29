@@ -75,7 +75,7 @@ export function ZapMenu({ event, children }: ZapMenuProps) {
           side="top"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="w-full">
+          <div className="w-full py-1.5">
             {/*
              * "Zap author" opens the existing ZapDialog. Nesting a Radix
              * Dialog inside this Popover causes the dialog's dismiss layer
@@ -93,7 +93,7 @@ export function ZapMenu({ event, children }: ZapMenuProps) {
                   setMenuOpen(false);
                   queueMicrotask(() => setZapAuthorOpen(true));
                 }}
-                className="flex items-center gap-3 w-full px-4 py-3 text-[15px] text-foreground hover:bg-secondary/60 transition-colors"
+                className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-3 px-2.5 py-3 text-[15px] text-foreground hover:bg-secondary/60 transition-colors"
               >
                 <Zap className="size-5" />
                 <span><FormattedMessage id="zapMenu.zapAuthor" defaultMessage="Zap author" /></span>
@@ -109,9 +109,7 @@ export function ZapMenu({ event, children }: ZapMenuProps) {
                 // from Radix (same fix as FollowAllSplitButton).
                 queueMicrotask(() => setZapAllOpen(true));
               }}
-              className={`flex items-center gap-3 w-full px-4 py-3 text-[15px] text-foreground hover:bg-secondary/60 transition-colors${
-                canZapAuthor ? ' border-t border-border' : ''
-              }`}
+              className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-3 px-2.5 py-3 text-[15px] text-foreground hover:bg-secondary/60 transition-colors"
             >
               <Users className="size-5" />
               <span><FormattedMessage id="zapMenu.zapAllMembers" defaultMessage="Zap all members" /></span>

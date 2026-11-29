@@ -147,14 +147,14 @@ export function RepostMenu({ event, children }: RepostMenuProps) {
   };
 
   const menuContent = (
-    <div className="w-full">
+    <div className="w-full py-1.5">
       {isReposted ? (
         <button
           onClick={(e) => {
             e.stopPropagation();
             handleUnrepost();
           }}
-          className="flex items-center gap-3 w-full px-4 py-3 text-[15px] text-accent hover:bg-secondary/60 transition-colors"
+          className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-3 px-2.5 py-3 text-[15px] text-accent hover:bg-secondary/60 transition-colors"
         >
           <Undo2 className="size-5" />
           <span><FormattedMessage id="repostMenu.undo" defaultMessage="Undo repost" /></span>
@@ -165,7 +165,7 @@ export function RepostMenu({ event, children }: RepostMenuProps) {
             e.stopPropagation();
             handleRepost();
           }}
-          className="flex items-center gap-3 w-full px-4 py-3 text-[15px] text-foreground hover:bg-secondary/60 transition-colors"
+          className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-3 px-2.5 py-3 text-[15px] text-foreground hover:bg-secondary/60 transition-colors"
         >
           <RepostIcon className="size-5" />
           <span><FormattedMessage id="repostMenu.repost" defaultMessage="Repost" /></span>
@@ -176,7 +176,7 @@ export function RepostMenu({ event, children }: RepostMenuProps) {
           e.stopPropagation();
           handleQuote();
         }}
-        className="flex items-center gap-3 w-full px-4 py-3 text-[15px] text-foreground hover:bg-secondary/60 transition-colors"
+        className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-3 px-2.5 py-3 text-[15px] text-foreground hover:bg-secondary/60 transition-colors"
       >
         <Quote className="size-5" />
         <span><FormattedMessage id="repostMenu.quote" defaultMessage="Quote post" /></span>

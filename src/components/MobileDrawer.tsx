@@ -32,6 +32,7 @@ import { useUserStatus } from '@/hooks/useUserStatus';
 import { usePublishStatus } from '@/hooks/usePublishStatus';
 import { useToast } from '@/hooks/useToast';
 import { Input } from '@/components/ui/input';
+import { MenuDivider } from '@/components/ActionMenu';
 import { resolveTheme, resolveThemeConfig } from '@/themes';
 
 /** Total width of the drawer background layer: 300px drawer + 36px arc overhang. */
@@ -200,7 +201,7 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
               {accountExpanded && (
                 <div>
                   {/* Status editor */}
-                  <div className="border-b border-border">
+                  <div className="py-1">
                     {statusEditing ? (
                       <div className="px-3 py-2 space-y-2">
                         <Input
@@ -269,7 +270,7 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                           setStatusEditing(true);
                           setStatusDraft(userStatus.status ?? '');
                         }}
-                        className="flex items-center gap-3 w-full px-3 py-2.5 text-sm hover:bg-secondary/60 transition-colors"
+                        className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-3 px-1.5 py-2.5 text-sm hover:bg-secondary/60 transition-colors"
                       >
                         {userStatus.status ? (
                           <span className="truncate text-muted-foreground italic text-xs pr-1"><EmojifiedText tags={userStatus.tags}>{userStatus.status}</EmojifiedText></span>
@@ -279,11 +280,15 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                       </button>
                     )}
                   </div>
+                  {/* Split from the status by a line inset from the drawer's
+                      edges, like the post menu's, not a full-width border. */}
+                  <MenuDivider className="mx-3" />
+                  <div className="py-1">
                   {otherUsers.map((account) => (
                     <button
                       key={account.id}
                       onClick={() => { setLogin(account.id); handleClose(); }}
-                      className="flex items-center gap-3 w-full px-3 py-2 hover:bg-secondary/60 transition-colors"
+                      className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-3 px-1.5 py-2 hover:bg-secondary/60 transition-colors"
                     >
                       <Avatar shape={getAvatarShape(account.metadata)} className="size-7 shrink-0">
                         <AvatarImage src={account.metadata.picture} imeta={account.imeta?.picture} alt={getDisplayName(account)} />
@@ -305,25 +310,26 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                   ))}
                   <button
                     onClick={() => { handleClose(); setFollowQROpen(true); }}
-                    className="flex items-center gap-4 w-full px-4 py-2.5 text-sm font-normal text-muted-foreground hover:bg-secondary/60 transition-colors"
+                    className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-4 px-2.5 py-2.5 text-sm font-normal text-muted-foreground hover:bg-secondary/60 transition-colors"
                   >
                     <QrCode className="size-5 shrink-0" />
                     <span><FormattedMessage id="sidebar.shareProfile" defaultMessage={"Share profile"} /></span>
                   </button>
                   <button
                     onClick={() => { handleClose(); setLoginDialogOpen(true); }}
-                    className="flex items-center gap-4 w-full px-4 py-2.5 text-sm font-normal text-muted-foreground hover:bg-secondary/60 transition-colors"
+                    className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-4 px-2.5 py-2.5 text-sm font-normal text-muted-foreground hover:bg-secondary/60 transition-colors"
                   >
                     <UserPlus className="size-5 shrink-0" />
                     <span><FormattedMessage id="sidebar.addAccount" defaultMessage={"Add another account"} /></span>
                   </button>
                   <button
                     onClick={handleLogout}
-                    className="flex items-center gap-4 w-full px-4 py-2.5 text-sm font-normal text-destructive hover:bg-destructive/10 transition-colors"
+                    className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-4 px-2.5 py-2.5 text-sm font-normal text-destructive hover:bg-destructive/10 transition-colors"
                   >
                     <LogOut className="size-5 shrink-0" />
                     <span><FormattedMessage id="sidebar.logOutAs" defaultMessage={"Log out @{name}"} values={{ name: profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: "Anonymous" }) }} /></span>
                   </button>
+                  </div>
                 </div>
               )}
 
