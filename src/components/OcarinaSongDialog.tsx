@@ -176,8 +176,14 @@ function OcarinaScene({ event, onShared, onCompose, onClose }: OcarinaSceneProps
     }
   })();
 
+  // The stage keeps a compositing layer of its own (`will-change-transform`)
+  // for as long as it's up. The notes animate for the length of a song, and
+  // sharing a layer with the page meant every frame of that re-rastered the
+  // dialog's blurred backdrop: the hairline between the feed column and the
+  // sidebar behind resampled onto different device pixels each time, and
+  // flickered as a soft dark line two thirds of the way across the window.
   return (
-    <div className="relative flex min-h-[28rem] flex-col justify-between gap-8 overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_top,#1f4a3a,#0b1a22_70%)] p-6 sm:p-8">
+    <div className="relative flex min-h-[28rem] flex-col justify-between gap-8 overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_top,#1f4a3a,#0b1a22_70%)] p-6 will-change-transform sm:p-8">
       <OcarinaStaff
         notes={song.notes}
         shown={phase === 'playing' ? heard : song.notes.length}
