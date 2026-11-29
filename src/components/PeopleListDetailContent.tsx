@@ -658,7 +658,7 @@ export function PeopleListDetailContent({ event }: { event: NostrEvent }) {
         replyLabel={intl.formatMessage({ id: 'peopleList.tabs.comments', defaultMessage: 'Comments' })}
         onReply={() => setActiveTab('comments')}
         onMore={() => setMoreMenuOpen(true)}
-        className="mx-4"
+        className="px-4"
       />
 
       {/* Tab bar */}
