@@ -42,6 +42,7 @@ import { AcceptBadgeButton } from '@/components/AcceptBadgeButton';
 import { BADGE_DEFINITION_KIND, parseBadgeATag, unslugify } from '@/lib/badgeUtils';
 import { LETTER_KIND, type Letter } from '@/lib/letterTypes';
 import { parseQuizResult } from '@/lib/quiz';
+import { NOTIFICATION_FLOOD_KINDS } from '@/lib/notificationKinds';
 import { EnvelopeCard } from '@/components/letter/EnvelopeCard';
 import { LetterDetailSheet } from '@/components/letter/LetterDetailSheet';
 import { InkPenIcon } from '@/components/icons/InkPenIcon';
@@ -228,22 +229,8 @@ const NOTIFICATION_KIND_NOUNS: Record<number, MessageDescriptor> = {
  */
 const REPLY_PARENT_KINDS = new Set(['1', '11', '1111', '1222', '1244']);
 
-/**
- * Notification kinds a flood rule is allowed to judge (`useNotificationFlood`).
- *
- * Deliberately just mentions/replies (1) and comments (1111) — the shapes a
- * spam campaign actually takes in an inbox, and the only ones where both rules
- * read something real. Reactions and reposts carry no prose for the content
- * rule to match, and a kind 9735 zap receipt is signed by the LNURL provider
- * rather than the sender, so the density rule would read a whole relay's zaps
- * as one pubkey hammering.
- *
- * The gate matters just as much to the swarm rule: a post going viral produces
- * a burst of one-shot strangers reacting within seconds, which is the exact
- * arrival shape a swarm has and the exact moment the reader wants to see every
- * row. Judging only what someone wrote to them keeps that out of reach.
- */
-const FLOOD_KINDS = new Set([1, 1111]);
+/** Notification kinds a flood rule is allowed to judge — see the shared definition. */
+const FLOOD_KINDS = NOTIFICATION_FLOOD_KINDS;
 
 /**
  * One rendered row of the notification list: either a normal group, or a run of

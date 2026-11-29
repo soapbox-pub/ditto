@@ -38,6 +38,25 @@ export const NOTIFICATION_TYPES: readonly NotificationType[] = [
 /** How long notification reads wait for other relays after the first EOSE. */
 export const NOTIFICATION_EOSE_GRACE_MS = 2_000;
 
+/**
+ * Notification kinds a flood rule is allowed to judge (`useNotificationFlood`),
+ * shared by the notifications page and the unread dot so the dot never lights
+ * for something the page folds away.
+ *
+ * Deliberately just mentions/replies (1) and comments (1111) — the shapes a
+ * spam campaign actually takes in an inbox, and the only ones where both rules
+ * read something real. Reactions and reposts carry no prose for the content
+ * rule to match, and a kind 9735 zap receipt is signed by the LNURL provider
+ * rather than the sender, so the density rule would read a whole relay's zaps
+ * as one pubkey hammering.
+ *
+ * The gate matters just as much to the swarm rule: a post going viral produces
+ * a burst of one-shot strangers reacting within seconds, which is the exact
+ * arrival shape a swarm has and the exact moment the reader wants to see every
+ * row. Judging only what someone wrote to them keeps that out of reach.
+ */
+export const NOTIFICATION_FLOOD_KINDS: ReadonlySet<number> = new Set([1, 1111]);
+
 /** All kinds that can appear as notifications. */
 export const ALL_NOTIFICATION_KINDS: readonly number[] = NOTIFICATION_TYPES.flatMap((type) => type.kinds);
 

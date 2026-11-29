@@ -1,19 +1,44 @@
 import { useMemo } from 'react';
+import type { NostrEvent } from '@nostrify/nostrify';
 import { useNostr } from '@nostrify/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type InfiniteData, type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useCurrentUser } from './useCurrentUser';
 import { useEncryptedSettings } from './useEncryptedSettings';
 import { useFollowList } from './useFollowActions';
 import { useNostrStorage } from './useNostrStorage';
-import { useReplyFlood } from './useReplyFlood';
+import { useNotificationFlood } from './useNotificationFlood';
 import { useZapReceiptCheck } from './useZapReceiptCheck';
 import type { AppPool } from '@/lib/AppPool';
-import { getEnabledNotificationKinds, NOTIFICATION_EOSE_GRACE_MS } from '@/lib/notificationKinds';
+import {
+  getEnabledNotificationKinds,
+  NOTIFICATION_EOSE_GRACE_MS,
+  NOTIFICATION_FLOOD_KINDS as FLOOD_KINDS,
+} from '@/lib/notificationKinds';
 import { findUnknownAuthors } from '@/lib/unknownAuthors';
 
 /** Unread events to sample per check — enough to let flood detection see the crowd. */
 const UNREAD_BATCH = 10;
+
+/**
+ * Mentions and comments already loaded into the notification list
+ * (`useNotifications`), read or not. Free context for the flood rules: the
+ * page judges its whole loaded list, so the dot does too when it's there.
+ */
+function loadedTextNotifications(queryClient: QueryClient, pubkey: string): NostrEvent[] {
+  const out: NostrEvent[] = [];
+  const cached = queryClient.getQueriesData<InfiniteData<{ items?: { event: NostrEvent }[] }>>({
+    queryKey: ['notifications', pubkey],
+  });
+  for (const [, data] of cached) {
+    for (const page of data?.pages ?? []) {
+      for (const item of page.items ?? []) {
+        if (FLOOD_KINDS.has(item.event.kind)) out.push(item.event);
+      }
+    }
+  }
+  return out;
+}
 
 /**
  * Lightweight hook that checks whether the user has any unread notifications.
@@ -24,10 +49,9 @@ const UNREAD_BATCH = 10;
  * Respects the user's per-type notification preferences so that disabled
  * types (e.g. reactions) don't trigger the unread dot.
  *
- * Reply-flood detection (`useReplyFlood`) runs over the batch and the dot only
- * lights if an unread event SURVIVES the filter — the same "fold likely spam"
- * heuristic the thread view uses, extended so a wall of throwaway-key spam
- * mentions never lights the dot. The reader's own events and events from people
+ * Flood detection (`useNotificationFlood`, the notifications page's own rules)
+ * runs over the batch and the dot only lights if an unread event SURVIVES the
+ * filter, so a wall of throwaway-key spam mentions never lights the dot. The reader's own events and events from people
  * they follow are never treated as spam. Nor do mentions and replies from
  * accounts the reader has no reason to know (`findUnknownAuthors`), which the
  * notifications page folds the same way.
@@ -46,7 +70,7 @@ export function useHasUnreadNotifications(): boolean {
   const { store } = useNostrStorage();
   const { user } = useCurrentUser();
   const { settings } = useEncryptedSettings();
-  const { floodIds } = useReplyFlood();
+  const { floodIds } = useNotificationFlood();
   // Forged zap receipts are hidden from the list and unverified ones never
   // count as new, so neither may light the dot.
   const { checkZap, key: zapCheckKey } = useZapReceiptCheck(user?.pubkey);
@@ -103,8 +127,17 @@ export function useHasUnreadNotifications(): boolean {
       // Drop the user's own events, then fold out likely-spam floods so a wall
       // of throwaway-key spam never lights the dot. The dot lights only when an
       // unread event survives — a real interaction, or spam too sparse to flag.
+      //
+      // The rules are the page's own (`useNotificationFlood`, mentions and
+      // comments only), judged over the unread batch plus whatever of the list
+      // is already loaded: a new spam post that only reads as a flood beside
+      // the older copies the page folds it with must not light the dot alone.
       const unread = events.filter((e) => e.pubkey !== user.pubkey && checkZap(e) === 'genuine');
-      const flooded = floodIds(unread);
+      const judged = new Map<string, NostrEvent>();
+      for (const e of [...unread, ...loadedTextNotifications(queryClient, user.pubkey)]) {
+        if (FLOOD_KINDS.has(e.kind)) judged.set(e.id, e);
+      }
+      const flooded = judged.size > 0 ? floodIds([...judged.values()]) : new Set<string>();
       const left = unread.filter((e) => !flooded.has(e.id));
       // Anything but a mention or reply lights the dot as it is. Those are
       // what the page folds from unknown accounts, so only an unread one from
