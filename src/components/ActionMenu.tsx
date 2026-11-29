@@ -29,7 +29,7 @@ export function MenuItem({ icon, label, onClick, destructive }: MenuItemProps) {
         onClick();
       }}
       className={cn(
-        'flex items-center gap-4 w-full px-5 py-3 text-[15px] transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:bg-secondary/60',
+        'mx-2 flex w-[calc(100%-1rem)] items-center gap-4 rounded-full px-3 py-3 text-[15px] transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:bg-secondary/60',
         destructive ? 'text-destructive' : 'text-muted-foreground',
       )}
     >
@@ -127,14 +127,14 @@ export function MenuAdvanced({ label, open, onOpenChange, children }: MenuAdvanc
           e.stopPropagation();
           onOpenChange(!open);
         }}
-        className="flex items-center gap-4 w-full px-5 py-3 text-[15px] text-muted-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:bg-secondary/60"
+        className="mx-2 flex w-[calc(100%-1rem)] items-center gap-4 rounded-full px-3 py-3 text-[15px] text-muted-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:bg-secondary/60"
       >
         <Wrench className="size-5 shrink-0" />
         <span className="min-w-0 truncate">{label}</span>
         <ChevronDown className={cn('ml-auto size-4 shrink-0 opacity-70 motion-safe:transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="pb-1 [&>button]:pl-14 [&>button]:py-2.5 [&>button]:text-sm">
+        <div className="pb-1 [&>button]:pl-12 [&>button]:py-2.5 [&>button]:text-sm">
           {children}
         </div>
       )}
@@ -148,7 +148,7 @@ export function MenuCloseButton({ onClick, children }: { onClick: () => void; ch
     <div className="py-1">
       <Button
         variant="ghost"
-        className="w-full h-auto py-3 text-[15px] font-medium text-muted-foreground can-hover:bg-secondary/60 rounded-none"
+        className="mx-2 h-auto w-[calc(100%-1rem)] rounded-full py-3 text-[15px] font-medium text-muted-foreground can-hover:bg-secondary/60"
         onClick={onClick}
       >
         {children}

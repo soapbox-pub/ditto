@@ -176,7 +176,7 @@ export function LeftSidebar() {
             </PopoverTrigger>
             <PopoverContent side="top" align="start" sideOffset={8} className="w-[260px] p-0 rounded-2xl shadow-xl border border-border overflow-hidden">
               {/* Current user */}
-              <Link to={userProfileUrl} onClick={() => setAccountPopoverOpen(false)} className="block p-4 hover:bg-secondary/60 transition-colors">
+              <Link to={userProfileUrl} onClick={() => setAccountPopoverOpen(false)} className="mx-1.5 mt-1.5 block rounded-full p-2.5 hover:bg-secondary/60 transition-colors">
                 <div className="flex items-center gap-3">
                   <Avatar shape={currentUserAvatarShape} className="size-11 shrink-0">
                     <AvatarImage src={currentUser.metadata.picture} imeta={currentUser.imeta?.picture} alt={getDisplayName(currentUser)} />
@@ -267,7 +267,7 @@ export function LeftSidebar() {
                       setStatusEditing(true);
                       setStatusDraft(userStatus.status ?? '');
                     }}
-                    className="flex items-center gap-3 w-full px-4 py-2.5 text-sm hover:bg-secondary/60 transition-colors"
+                    className="mx-1.5 my-1 flex w-[calc(100%-0.75rem)] items-center gap-3 rounded-full px-2.5 py-2.5 text-sm hover:bg-secondary/60 transition-colors"
                   >
                     {userStatus.status ? (
                       <span className="truncate text-muted-foreground italic text-xs pr-1"><EmojifiedText tags={userStatus.tags}>{userStatus.status}</EmojifiedText></span>
@@ -281,9 +281,9 @@ export function LeftSidebar() {
               {/* Other accounts */}
               {otherUsers.length > 0 && <MenuDivider className="mx-4" />}
               {otherUsers.length > 0 && (
-                <div>
+                <div className="py-1">
                   {otherUsers.map((account) => (
-                    <button key={account.id} onClick={() => { setLogin(account.id); setAccountPopoverOpen(false); }} className="flex items-center gap-3 w-full px-4 py-3 hover:bg-secondary/60 transition-colors">
+                    <button key={account.id} onClick={() => { setLogin(account.id); setAccountPopoverOpen(false); }} className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-3 rounded-full px-2.5 py-3 hover:bg-secondary/60 transition-colors">
                       <Avatar shape={getAvatarShape(account.metadata)} className="size-9 shrink-0">
                         <AvatarImage src={account.metadata.picture} imeta={account.imeta?.picture} alt={getDisplayName(account)} />
                         <AvatarFallback className="bg-primary/20 text-primary text-xs">{getDisplayName(account).charAt(0).toUpperCase()}</AvatarFallback>
@@ -303,15 +303,15 @@ export function LeftSidebar() {
 
               {/* Actions */}
               <div className="py-1">
-                <button onClick={() => { setAccountPopoverOpen(false); setFollowQROpen(true); }} className="flex items-center gap-3 w-full px-4 py-2.5 text-sm font-medium hover:bg-secondary/60 transition-colors">
+                <button onClick={() => { setAccountPopoverOpen(false); setFollowQROpen(true); }} className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-3 rounded-full px-2.5 py-2.5 text-sm font-medium hover:bg-secondary/60 transition-colors">
                   <QrCode className="size-4 text-muted-foreground" />
                   <span><FormattedMessage id="sidebar.shareProfile" defaultMessage={"Share profile"} /></span>
                 </button>
-                <button onClick={() => { setAccountPopoverOpen(false); setLoginDialogOpen(true); }} className="flex items-center gap-3 w-full px-4 py-2.5 text-sm font-medium hover:bg-secondary/60 transition-colors">
+                <button onClick={() => { setAccountPopoverOpen(false); setLoginDialogOpen(true); }} className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-3 rounded-full px-2.5 py-2.5 text-sm font-medium hover:bg-secondary/60 transition-colors">
                   <UserPlus className="size-4 text-muted-foreground" />
                   <span><FormattedMessage id="sidebar.addAccount" defaultMessage={"Add another account"} /></span>
                 </button>
-                <button onClick={handleLogout} className="flex items-center gap-3 w-full px-4 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors">
+                <button onClick={handleLogout} className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-3 rounded-full px-2.5 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors">
                   <LogOut className="size-4" />
                   <span><FormattedMessage id="sidebar.logOutAs" defaultMessage={"Log out @{name}"} values={{ name: profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: "Anonymous" }) }} /></span>
                 </button>
