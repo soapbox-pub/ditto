@@ -17,7 +17,7 @@ import { useNostrPublish } from '@/hooks/useNostrPublish';
 import { useOcarinaPlayback } from '@/hooks/useOcarinaPlayback';
 import { getDisplayName } from '@/lib/getDisplayName';
 import { playFanfare } from '@/lib/ocarinaAudio';
-import { eventSong, songToEvent } from '@/lib/ocarinaSong';
+import { cleanText, eventSong, songOwner, songToEvent } from '@/lib/ocarinaSong';
 import { tryNeventEncode } from '@/lib/safeNip19';
 
 interface OcarinaSongDialogProps {
@@ -93,17 +93,26 @@ function OcarinaScene({ event, onShared, onCompose, onClose }: OcarinaSceneProps
   const intl = useIntl();
   const { user } = useCurrentUser();
   const author = useAuthor(event.pubkey);
+  const ownerPubkey = songOwner(event);
+  const owner = useAuthor(ownerPubkey);
+  const ownerName = getDisplayName(owner.data?.metadata);
   const { mutate: publish } = useNostrPublish();
-  const song = useMemo(() => eventSong(event), [event]);
+  // The tune doesn't hang on anyone's name, so it starts at once and doesn't
+  // start over when a profile loads; the name it goes by can come later.
+  const tune = useMemo(() => eventSong(event), [event]);
+  const song = useMemo(() => eventSong(event, undefined, ownerName), [event, ownerName]);
   const { play, playing, heard } = useOcarinaPlayback();
   const [phase, setPhase] = useState<Phase>('playing');
 
   useEffect(() => {
-    play(song, () => setPhase('played'));
-  }, [play, song]);
+    play(tune, () => setPhase('played'));
+  }, [play, tune]);
 
-  const title = song.title ?? '';
-  const name = getDisplayName(author.data?.metadata);
+  // Both go between the private-use marks `toParts` reads red stretches by,
+  // so neither may carry one; `cleanText` takes those out, with controls and
+  // direction-flipping marks that could make a line read as something else.
+  const title = cleanText(song.title);
+  const name = cleanText(getDisplayName(author.data?.metadata)) || getDisplayName(undefined);
 
   const again = () => {
     setPhase('playing');

@@ -1,5 +1,7 @@
 import type { NostrEvent } from '@nostrify/nostrify';
 
+import { KIND_LABELS } from '@/lib/kindLabels';
+
 /**
  * Ocarina songs (kind 1853, see NIP.md): a short melody for a five-hole
  * ocarina, stored as `note` tags. The format, and the way any event is read
@@ -57,6 +59,45 @@ const MAX_BPM = 220;
 const DEFAULT_BPM = 100;
 const TITLE_MAX = 40;
 
+/**
+ * Text as it's safe to name a song by: no controls, no invisible or
+ * direction-flipping marks (which could make a title read as something it
+ * isn't), no private-use characters or halves of a surrogate pair, and runs of
+ * space as one. The joiner that holds an emoji sequence together stays.
+ */
+export function cleanText(text: unknown): string {
+  if (typeof text !== 'string') return '';
+  return text.replace(/(?!‍)[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** Text as the characters a reader sees: emoji sequences and accented letters whole. */
+export function graphemes(text: string): string[] {
+  if (typeof Intl.Segmenter === 'function') {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), ({ segment }) => segment);
+  }
+  return Array.from(text);
+}
+
+/** At most `max` UTF-16 units of text, cut between characters, never through one. */
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  let kept = '';
+  for (const character of graphemes(text)) {
+    if (kept.length + character.length > max) break;
+    kept += character;
+  }
+  return kept;
+}
+
+/**
+ * An event's tags with any that aren't all strings left out. Events come from
+ * anyone, and one malformed tag shouldn't break a feed or a song.
+ */
+function stringTags(event: NostrEvent): string[][] {
+  if (!Array.isArray(event.tags)) return [];
+  return event.tags.filter((tag): tag is string[] => Array.isArray(tag) && tag.every((value) => typeof value === 'string'));
+}
+
 /** The five holes as MIDI notes: D5 F5 A5 B5 D6. */
 const HOLES = [74, 77, 81, 83, 86] as const;
 
@@ -94,8 +135,8 @@ function pitchName(midi: number): string {
 export function songToEvent(song: Song): { kind: number; content: string; tags: string[][]; created_at: number } {
   const tags: string[][] = song.notes.map((n) => ['note', String(noteMidi(n)), String(n.beats)]);
   tags.push(['bpm', String(Math.round(song.bpm))]);
-  const title = song.title?.trim();
-  if (title) tags.push(['title', title.slice(0, TITLE_MAX)]);
+  const title = clip(cleanText(song.title), TITLE_MAX);
+  if (title) tags.push(['title', title]);
   if (song.link) {
     const { id, relay = '', pubkey, kind, address } = song.link;
     tags.push(pubkey ? ['e', id, relay, pubkey] : relay ? ['e', id, relay] : ['e', id]);
@@ -113,9 +154,10 @@ export function songToEvent(song: Song): { kind: number; content: string; tags: 
 /** Parse and validate a song event. Returns null for anything malformed. */
 export function parseSong(event: NostrEvent): SongPost | null {
   if (event.kind !== OCARINA_SONG_KIND) return null;
+  const tags = stringTags(event);
 
   const notes: SongNote[] = [];
-  for (const [name, midi, beats] of event.tags) {
+  for (const [name, midi, beats] of tags) {
     if (name !== 'note') continue;
     const fingered = String(Number(midi)) === midi ? spell(Number(midi)) : null;
     const length = BEAT_VALUES.find((value) => String(value) === beats);
@@ -124,15 +166,15 @@ export function parseSong(event: NostrEvent): SongPost | null {
   }
   if (notes.length < MIN_NOTES || notes.length > MAX_NOTES) return null;
 
-  const bpmTag = Number(event.tags.find(([name]) => name === 'bpm')?.[1]);
+  const bpmTag = Number(tags.find(([name]) => name === 'bpm')?.[1]);
   const bpm = Number.isFinite(bpmTag) ? Math.min(MAX_BPM, Math.max(MIN_BPM, bpmTag)) : DEFAULT_BPM;
 
-  const title = event.tags.find(([name]) => name === 'title')?.[1]?.trim().slice(0, TITLE_MAX) || undefined;
+  const title = clip(cleanText(tags.find(([name]) => name === 'title')?.[1]), TITLE_MAX) || undefined;
 
-  const [, id, relay, pubkey] = event.tags.find(([name, id]) => name === 'e' && /^[0-9a-f]{64}$/.test(id ?? '')) ?? [];
-  const kindTag = event.tags.find(([name]) => name === 'k')?.[1] ?? '';
+  const [, id, relay, pubkey] = tags.find(([name, id]) => name === 'e' && /^[0-9a-f]{64}$/.test(id ?? '')) ?? [];
+  const kindTag = tags.find(([name]) => name === 'k')?.[1] ?? '';
   const kind = /^\d{1,5}$/.test(kindTag) ? Number(kindTag) : undefined;
-  const address = event.tags.find(([name, value]) => name === 'a' && /^\d{1,5}:[0-9a-f]{64}:/.test(value ?? ''))?.[1];
+  const address = tags.find(([name, value]) => name === 'a' && /^\d{1,5}:[0-9a-f]{64}:/.test(value ?? ''))?.[1];
   const link = id
     ? { id, relay: relay?.startsWith('wss://') ? relay : undefined, pubkey: /^[0-9a-f]{64}$/.test(pubkey ?? '') ? pubkey : undefined, kind, address }
     : undefined;
@@ -204,7 +246,7 @@ function colorSong(moment: ColorMoment, link: SongLink): Song {
   const notes = [...there, ...there.slice(0, -1).reverse()];
   notes[notes.length - 1] = { ...notes[notes.length - 1], beats: 3 };
   const title = moment.name ?? `colours of ${moment.emoji ?? 'a moment'}`;
-  return { notes, bpm: Math.round(60 + light * 70), title: title.slice(0, TITLE_MAX), link };
+  return { notes, bpm: Math.round(60 + light * 70), title: clip(cleanText(title), TITLE_MAX), link };
 }
 
 /**
@@ -256,14 +298,29 @@ function pick<T>(random: () => number, items: readonly T[]): T {
   return items[Math.floor(random() * items.length)];
 }
 
-/** A word to name the song after: letters only, no links or mentions. */
-function pickWord(text: string, random: () => number): string | undefined {
-  const words = text.replace(/(?:https?:\/\/|nostr:)\S+/g, ' ').match(/\p{L}{4,}/gu);
-  return words ? pick(random, words).slice(0, 12).toLocaleLowerCase() : undefined;
+/**
+ * A word to name the song after: letters only, no links, mentions, ids or
+ * hashes. From the first of the texts that has one.
+ */
+function pickWord(texts: readonly string[], random: () => number): string | undefined {
+  for (const text of texts) {
+    const words = text
+      .replace(/(?:https?:\/\/|nostr:)\S+/g, ' ')
+      .replace(/\b(?:npub|nprofile|note|nevent|naddr)1[02-9ac-hj-np-z]+/g, ' ')
+      .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{0,12}/gi, ' ')
+      .replace(/\b[0-9a-f]{8,}\b/gi, ' ')
+      .replace(/\b[a-z2-7]{16,}\.onion\b/gi, ' ')
+      .match(/\p{L}{4,}/gu);
+    if (words) return pick(random, words).slice(0, 12).toLocaleLowerCase();
+  }
+  return undefined;
 }
 
-/** Words as a song, on one of the shapes above. */
-function wordSong(text: string, link: SongLink): Song {
+/**
+ * Words as a song, on one of the shapes above, named by `name` from the same
+ * seeded dice the song was cast with, or by a word of the words themselves.
+ */
+function wordSong(text: string, link: SongLink, name: (random: () => number) => string | undefined = (random) => pickWord([text], random)): Song {
   const words = text.trim();
   const random = seededRandom(hashString(words));
   const { shape, rhythms } = pick(random, SHAPES);
@@ -278,8 +335,8 @@ function wordSong(text: string, link: SongLink): Song {
 
   const notes = [...shape].map((letter, i) => ({ step: deck[letter.charCodeAt(0) - 97], bend: 0 as const, beats: rhythm[i] }));
   const bpm = 96 + Math.floor(random() * 40);
-  const word = pickWord(words, random);
-  return { notes, bpm, title: word ? `song of ${word}` : 'the nameless song', link };
+  const called = name(random);
+  return { notes, bpm, title: called ? clip(`song of ${called}`, TITLE_MAX) : 'the nameless song', link };
 }
 
 /** A Grimoire spell: a relay query saved as kind 777. */
@@ -330,12 +387,205 @@ function eventWords(event: NostrEvent): string {
   return event.content.trim() ? event.content : event.id;
 }
 
-/** Any event as a song, linked back to it and crediting its author. */
-export function eventSong(event: NostrEvent, relay?: string): Song {
+/**
+ * The fields of JSON content that are words someone wrote, as a profile's
+ * are. `content` is an event's own: a repost's note, a zap request's comment.
+ */
+const JSON_WORD_FIELDS = ['display_name', 'name', 'title', 'subject', 'summary', 'about', 'description', 'content'] as const;
+
+/** Tags that say what an event is, best first. `alt` is written for clients that can't show it, so it's last. */
+const WORD_TAGS = ['title', 'name', 'subject', 'summary', 'description'] as const;
+
+/**
+ * Text as words to read, or nothing: JSON gives only its written fields, and
+ * one long run with no spaces is a cipher, a key or a hash, not a word.
+ */
+function readable(text: string | undefined): string | undefined {
+  const trimmed = text?.trim();
+  if (!trimmed) return undefined;
+  if (/^[[{]/.test(trimmed)) {
+    try {
+      const data: unknown = JSON.parse(trimmed);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return undefined;
+      const fields = data as Record<string, unknown>;
+      const words = JSON_WORD_FIELDS.map((key) => (typeof fields[key] === 'string' ? readable(fields[key]) : undefined)).filter((value): value is string => !!value);
+      return words.length ? words.join('\n') : undefined;
+    } catch {
+      // Words that happen to start with a bracket.
+    }
+  }
+  if (!/\s/.test(trimmed) && trimmed.length > 32) return undefined;
+  return trimmed;
+}
+
+/** Parts of a relay's or server's host that say nothing about which one it is. */
+const PLAIN_HOST_PARTS = new Set(['relay', 'relays', 'nostr', 'www', 'blossom', 'cdn', 'media', 'api']);
+
+/** A host's own name: `wss://relay.damus.io` is "damus", `nostr.wine` is "wine". */
+function hostWords(url: string | undefined): string | undefined {
+  const host = url?.match(/^[a-z]+:\/\/([^/:?#]+)/i)?.[1];
+  return host?.split('.').slice(0, -1).filter((part) => !PLAIN_HOST_PARTS.has(part.toLowerCase())).join(' ');
+}
+
+/**
+ * The words a list or a reaction keeps in its tags: what it's tagged with,
+ * what it's called by its `d`, the emoji it holds, its group, the relays it
+ * names, the things it points at by their names, and the petnames it gives.
+ */
+function tagWords(event: NostrEvent): string {
+  const words = event.tags.map(([name, value, , petname]) => {
+    switch (name) {
+      case 't': case 'd': case 'emoji': case 'h': case 'l': case 'word': case 'area':
+        return readable(value);
+      case 'r': case 'relay': case 'server': case 'mint': case 'u':
+        return hostWords(value);
+      case 'a':
+        return readable(value?.split(':').slice(2).join(':'));
+      case 'i':
+        return /^[a-z]+:\/\//i.test(value ?? '') ? undefined : readable(value?.split(':').pop());
+      case 'p':
+        return readable(petname);
+    }
+  });
+  return words.filter((word): word is string => !!word).join('\n');
+}
+
+/**
+ * The emoji an event says, for when it says no words: a reaction's, as
+ * Ditto shows it, or the first in what it says.
+ */
+function eventEmoji(event: NostrEvent): string | undefined {
+  const content = event.content.trim();
+  if (event.kind === 7 || event.kind === 17) {
+    if (content === '+' || content === '') return '👍';
+    if (content === '-') return '👎';
+  }
+  return content.match(/\p{Extended_Pictographic}(?:️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*/u)?.[0];
+}
+
+/** A run of base64 long enough to be a cipher: both cases, as hex never is. */
+function cipherRun(text: string): boolean {
+  return /^[A-Za-z0-9+/=_-]{24,}$/.test(text) && /[a-z]/.test(text) && /[A-Z]/.test(text);
+}
+
+/**
+ * Whether what an event says is sealed: ciphertext (NIP-04's `?iv=`, NIP-44,
+ * MLS, versioned or prefixed with a scheme), or JSON whose only words are.
+ */
+function sealed(content: string): boolean {
+  const trimmed = content.trim();
+  if (/^[[{]/.test(trimmed)) {
+    try {
+      const data: unknown = JSON.parse(trimmed);
+      return !!data && typeof data === 'object' && !readable(trimmed) && Object.values(data).some((value) => typeof value === 'string' && sealed(value));
+    } catch {
+      return false;
+    }
+  }
+  // An OpenTimestamps proof (NIP-03) is base64 too, but anyone can read it.
+  if (trimmed.startsWith('AE9wZW5UaW1lc3RhbXBz')) return false;
+  return !/\s/.test(trimmed) && trimmed.length > 32 && trimmed.split(/[:?]/).some(cipherRun);
+}
+
+/**
+ * The core kinds, by what they are to whoever made them: "song of alice's
+ * follows". Only for events that say no words of their own.
+ */
+const CORE_NOUNS: Record<number, string> = {
+  1: 'note', 3: 'follows', 5: 'deletion', 6: 'repost', 7: 'reaction', 8: 'badge award', 11: 'thread', 16: 'repost',
+  20: 'photo', 21: 'video', 22: 'video', 40: 'channel', 41: 'channel', 42: 'channel message', 62: 'farewell',
+  1018: 'vote', 1063: 'file', 1068: 'poll', 1111: 'comment', 1222: 'voice message', 1244: 'voice reply',
+  1311: 'live chat message', 1984: 'report', 1985: 'label', 9321: 'nutzap', 9734: 'zap', 9735: 'zap', 9802: 'highlight',
+  10000: 'mutes', 10001: 'pins', 10002: 'relays', 10003: 'bookmarks', 10004: 'communities', 10005: 'chats',
+  10006: 'blocked relays', 10007: 'search relays', 10009: 'groups', 10012: 'favorite relays', 10015: 'interests',
+  10019: 'nutzap info', 10020: 'media follows', 10030: 'emojis', 10050: 'inbox relays', 10063: 'media servers',
+  30000: 'follow set', 30001: 'list', 30002: 'relay set', 30003: 'bookmark set', 30004: 'curation set',
+  30005: 'video set', 30008: 'badges', 30009: 'badge', 30023: 'article', 31234: 'draft', 31989: 'app picks',
+  // Labels too long to fit a title with a name in it.
+  12: 'group reply', 30: 'reference', 4550: 'approval', 7374: 'cashu tokens', 8000: 'invite', 8001: 'removal',
+  9000: 'group control', 10096: 'file servers', 10166: 'relay monitor', 11111: 'transport', 24242: 'blob',
+  30383: 'trusted assertion', 30384: 'trusted assertion', 31925: 'RSVP', 34235: 'video', 34236: 'short video',
+  38383: 'p2p order',
+};
+
+/** How long a song's title can be: `songToEvent` and `parseSong` cut it there. */
+const TITLE_ROOM = TITLE_MAX - 'song of '.length;
+
+/**
+ * What an event is, as a song's name says it: the core kinds by the words
+ * above, any other kind Ditto knows by its label, lowercased where that
+ * doesn't break a name ("Nostr Connect" is "nostr connect", "OpenTimestamps"
+ * stays). Titles are published, so they're in English, as oota's are.
+ */
+function kindNoun(kind: number): string | undefined {
+  if (!Number.isInteger(kind)) return undefined;
+  const label = Object.hasOwn(CORE_NOUNS, kind) ? CORE_NOUNS[kind] : Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind].defaultMessage : undefined;
+  if (typeof label !== 'string') return undefined;
+  return label.split(' ').map((word) => (/^[A-Z][a-z-]*$/.test(word) ? word.toLowerCase() : word)).join(' ');
+}
+
+/**
+ * "alice's follows", with as much of the name as the title has room for
+ * (counted as the title is, in UTF-16 units, and cut between characters), or
+ * just what it is when there's no room for a name.
+ */
+function ownedNoun(owner: string, noun: string): string {
+  const room = Math.min(16, TITLE_ROOM - "'s ".length - noun.length);
+  if (room < 4) return noun;
+  const name = owner.length > room ? clip(owner, room - 1).trimEnd() : owner;
+  if (!name) return noun;
+  return `${name}${name === owner ? '' : '…'}'s ${noun}`;
+}
+
+/** Whose name a song of an event goes by: its author's, or for a zap receipt, the zapper's. */
+export function songOwner(event: NostrEvent): string {
+  if (event.kind === 9735) {
+    const tags = stringTags(event);
+    const zapper = tags.find(([name]) => name === 'P')?.[1];
+    if (zapper && /^[0-9a-f]{64}$/.test(zapper)) return zapper;
+    try {
+      const request: unknown = JSON.parse(tags.find(([name]) => name === 'description')?.[1] ?? '');
+      const pubkey = request && typeof request === 'object' ? (request as { pubkey?: unknown }).pubkey : undefined;
+      if (typeof pubkey === 'string' && /^[0-9a-f]{64}$/.test(pubkey)) return pubkey;
+    } catch {
+      // A receipt with no zap request in it.
+    }
+  }
+  return event.pubkey;
+}
+
+/**
+ * What an event's song is named by, best first: the words it says or the
+ * tags that call it something; "secrets", when what it says is sealed; the
+ * words its other tags keep, with its `alt`; the emoji it says; and for a
+ * kind Ditto knows, whose it is and what. Never its id.
+ */
+function songName(event: NostrEvent, owner: string | undefined): (random: () => number) => string | undefined {
+  const tagged = (names: readonly string[]) =>
+    names.flatMap((name) => event.tags.filter(([tag]) => tag === name).map(([, value]) => readable(value))).filter((value): value is string => !!value).join('\n');
+  const noun = kindNoun(event.kind);
+  return (random) =>
+    pickWord([readable(event.content) ?? '', tagged(WORD_TAGS)], random)
+    ?? (sealed(event.content) ? 'secrets' : undefined)
+    ?? pickWord([[tagWords(event), tagged(['alt'])].join('\n')], random)
+    ?? eventEmoji(event)
+    ?? (noun && owner ? ownedNoun(owner, noun) : undefined);
+}
+
+/**
+ * Any event as a song, linked back to it and crediting its author. `owner`
+ * is the name of whoever `songOwner` says it's theirs, for a song of a core
+ * kind that says no words.
+ */
+export function eventSong(given: NostrEvent, relay?: string, owner?: string): Song {
+  // Read only what's well formed: a well-formed event reads just as it is, and
+  // a malformed one plays a song instead of throwing.
+  const event: NostrEvent = { ...given, content: typeof given.content === 'string' ? given.content : '', tags: stringTags(given) };
   const link = linkTo(event, relay);
   const moment = parseColorMoment(event);
   if (moment) return colorSong(moment, link);
   const rune = runeWords(event);
-  if (rune) return { ...wordSong(rune.words, link), title: rune.name.slice(0, TITLE_MAX) };
-  return wordSong(eventWords(event), link);
+  if (rune) return { ...wordSong(rune.words, link), title: clip(cleanText(rune.name), TITLE_MAX) };
+  // Played from the same words oota plays, so it's the same song there; named by the words a person would read.
+  return wordSong(eventWords(event), link, songName(event, cleanText(owner) || undefined));
 }
