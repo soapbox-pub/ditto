@@ -9,6 +9,12 @@ export interface DiversifyOptions {
   maxProportion?: number;
   /** Per-type cap overrides. Key is the content-type ID (from getKindId), value is the proportion. */
   typeCaps?: Record<string, number>;
+  /**
+   * Put several kinds in one bucket, so the cap and the gap apply to them
+   * together rather than to each kind's own content type. Return undefined to
+   * leave a kind in its own.
+   */
+  bucket?: (kind: number) => string | undefined;
 }
 
 /** Default per-type cap overrides. */
@@ -17,8 +23,8 @@ const DEFAULT_TYPE_CAPS: Record<string, number> = {
 };
 
 /** Resolve a kind number to a content-type bucket string. */
-function getContentType(kind: number): string {
-  return getKindId(kind) ?? `kind-${kind}`;
+function getContentType(kind: number, bucket?: DiversifyOptions['bucket']): string {
+  return bucket?.(kind) ?? getKindId(kind) ?? `kind-${kind}`;
 }
 
 /**
@@ -46,10 +52,10 @@ export function diversifyPage(
   const typeCaps = { ...DEFAULT_TYPE_CAPS, ...options?.typeCaps };
 
   // ── Phase 1: Proportional cap ────────────────────────────────────────
-  const capped = applyCap(items, maxProportion, typeCaps);
+  const capped = applyCap(items, maxProportion, typeCaps, options?.bucket);
 
   // ── Phase 2: Gap-enforced interleave ─────────────────────────────────
-  return applyGapInterleave(capped, minGap, priorTail);
+  return applyGapInterleave(capped, minGap, priorTail, options?.bucket);
 }
 
 /**
@@ -76,7 +82,7 @@ export function diversifyFeedPages(
     // Extract the tail content types for the next page's gap tracking.
     // We need the last `minGap` types from the combined result so far.
     const tailSlice = result.slice(-minGap);
-    priorTail = tailSlice.map((item) => getContentType(item.event.kind));
+    priorTail = tailSlice.map((item) => getContentType(item.event.kind, options?.bucket));
   }
 
   return result;
@@ -91,6 +97,7 @@ function applyCap(
   items: FeedItem[],
   maxProportion: number,
   typeCaps: Record<string, number>,
+  bucket?: DiversifyOptions['bucket'],
 ): FeedItem[] {
   const defaultMax = Math.max(1, Math.ceil(items.length * maxProportion));
 
@@ -107,7 +114,7 @@ function applyCap(
   const result: FeedItem[] = [];
 
   for (const item of items) {
-    const type = getContentType(item.event.kind);
+    const type = getContentType(item.event.kind, bucket);
     const count = typeCounts.get(type) ?? 0;
     if (count < maxForType(type)) {
       result.push(item);
@@ -129,6 +136,7 @@ function applyGapInterleave(
   items: FeedItem[],
   minGap: number,
   priorTail: string[],
+  bucket?: DiversifyOptions['bucket'],
 ): FeedItem[] {
   const result: FeedItem[] = [];
   const deferred: FeedItem[] = [];
@@ -158,16 +166,16 @@ function applyGapInterleave(
   }
 
   function place(item: FeedItem): void {
-    const type = getContentType(item.event.kind);
+    const type = getContentType(item.event.kind, bucket);
     lastPlaced.set(type, result.length);
     result.push(item);
   }
 
   // Main pass
   for (const item of items) {
-    drainDeferred(deferred, result, lastPlaced, minGap);
+    drainDeferred(deferred, result, lastPlaced, minGap, bucket);
 
-    const type = getContentType(item.event.kind);
+    const type = getContentType(item.event.kind, bucket);
     if (canPlace(type)) {
       place(item);
     } else {
@@ -179,7 +187,7 @@ function applyGapInterleave(
   // Each iteration tries every item in the queue (not just the front).
   for (;;) {
     const sizeBefore = deferred.length;
-    drainDeferred(deferred, result, lastPlaced, minGap);
+    drainDeferred(deferred, result, lastPlaced, minGap, bucket);
     if (deferred.length === sizeBefore) break; // no progress
   }
 
@@ -199,10 +207,11 @@ function drainDeferred(
   result: FeedItem[],
   lastPlaced: Map<string, number>,
   minGap: number,
+  bucket?: DiversifyOptions['bucket'],
 ): void {
   for (let i = 0; i < deferred.length; i++) {
     const item = deferred[i];
-    const type = getContentType(item.event.kind);
+    const type = getContentType(item.event.kind, bucket);
     const lastIdx = lastPlaced.get(type);
     const ok = lastIdx === undefined || result.length - lastIdx >= minGap;
 

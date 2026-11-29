@@ -35,7 +35,7 @@ import { useLoveList } from '@/hooks/useLoveList';
 import { useTabFeed } from '@/hooks/useProfileFeed';
 import { useSavedFeeds } from '@/hooks/useSavedFeeds';
 import { useResolveTabFilter } from '@/hooks/useResolveTabFilter';
-import { useCuratedDittoFeed } from '@/hooks/useCuratedDittoFeed';
+import { curatedBucket, useCuratedDittoFeed } from '@/hooks/useCuratedDittoFeed';
 import { useStickyFeedItems } from '@/hooks/useStickyFeedItems';
 import { getEnabledFeedKinds } from '@/lib/extraKinds';
 import { diversifyFeedPages } from '@/lib/feedDiversity';
@@ -436,8 +436,9 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
 
       // Reorder for content-type diversity: cap any single type at 20%
       // per page and enforce a minimum gap of 4 positions between same-type
-      // items, with gap state carrying across page boundaries.
-      return diversifyFeedPages(dedupedPages);
+      // items, with gap state carrying across page boundaries. The common
+      // kinds share one bucket, so they hold 20% between them.
+      return diversifyFeedPages(dedupedPages, { bucket: curatedBucket });
     }
 
     return (rawData.pages as unknown as { items: FeedItem[] }[])

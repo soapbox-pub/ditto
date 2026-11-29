@@ -7,17 +7,17 @@ import { DITTO_RELAYS } from '@/lib/appRelays';
 import { isWelcomeProfile, SAFE_SEARCH } from '@/lib/newcomerFilter';
 import { parseAuthorEvent } from '@/hooks/useAuthor';
 import { isWelcomeWork } from '@/hooks/useWelcomePeople';
+import { decodeBlockVisual, hexToBytes, MEMORY_CARD_KIND } from '@/lib/memorycard';
+import { isEncryptedSno, parseSno, SNO_KIND } from '@/lib/sno';
 import { useIsScrollRestore } from '@/hooks/useIsScrollRestore';
 import { feedSnapshotOptions, usePersistFeedSnapshot } from '@/hooks/useFeedSnapshot';
 import type { FeedSnapshotRef } from '@/lib/feedSnapshot';
 
-/** Curated kinds for the Ditto feed: unique Ditto content types. */
-const CURATED_KINDS = [
-  20,    // Photos (NIP-68)
-  21,    // Videos (NIP-71)
-  22,    // Short Videos (NIP-71)
-  34235, // Addressable Videos (NIP-71)
-  34236, // Divines (addressable short videos)
+/**
+ * Ditto's own kinds: the content the Ditto feed is here to show. Rare, and the
+ * reason someone opens this tab rather than their follows.
+ */
+const DITTO_KINDS = [
   36787, // Music Tracks
   34139, // Music Playlists
   36767, // Themes
@@ -30,16 +30,57 @@ const CURATED_KINDS = [
   10008, // Profile Badges
   30008, // Profile Badges (legacy)
   31124, // Blobbi
+  33331, // 3D Objects (Simple Nostr Objects)
+  38192, // Memory Cards
   2256,  // Tarot Readings
   2473,  // Bird Detections
   1853,  // Ocarina Songs
+];
+
+/**
+ * Kinds there is simply a lot of: photos and polls go everywhere on Nostr, and
+ * videos arrive in bulk imports. Worth showing, but not at the cost of the
+ * kinds above — hence their own filter and a smaller slice of the page.
+ */
+const COMMON_KINDS = [
+  20,    // Photos (NIP-68)
+  21,    // Videos (NIP-71)
+  22,    // Short Videos (NIP-71)
+  34235, // Addressable Videos (NIP-71)
+  34236, // Divines (addressable short videos)
   1068,  // Polls (NIP-88)
 ];
 
-/** Webxdc needs a MIME-type tag filter, so it gets its own filter object. */
-const WEBXDC_FILTER = { kinds: [1063], '#m': ['application/x-webxdc'] };
+const WEBXDC_KIND = 1063;
 
+/**
+ * The common kinds share one diversity bucket, so a page can hold 20% of them
+ * all told rather than 20% of each: photos, videos, divines and polls are four
+ * content types, and left on their own caps they take four fifths of a page.
+ */
+export function curatedBucket(kind: number): string | undefined {
+  return COMMON_KINDS.includes(kind) ? 'common' : undefined;
+}
+
+/** Most events one group contributes to a page. */
 const PAGE_LIMIT = 20;
+const COMMON_LIMIT = 10;
+
+/**
+ * The filters a page is built from. `distinct:author` applies per filter, so
+ * each group is a slot an author can fill once per page. Without the split an
+ * author gets one slot for everything, won by whatever they posted last: a
+ * photo buries the ocarina song from an hour earlier, and a memory-card block
+ * or an unreadable object spends the slot on something screened out below,
+ * leaving nothing.
+ *
+ * Webxdc is its own group because it needs a MIME-type tag constraint.
+ */
+const CURATED_GROUPS: { kinds: number[]; limit: number; tags?: Record<string, string[]> }[] = [
+  { kinds: DITTO_KINDS, limit: PAGE_LIMIT },
+  { kinds: COMMON_KINDS, limit: COMMON_LIMIT },
+  { kinds: [WEBXDC_KIND], limit: PAGE_LIMIT, tags: { '#m': ['application/x-webxdc'] } },
+];
 
 /**
  * Ditto relay NIP-50 extension: newest matching event per author within the
@@ -65,26 +106,55 @@ function isStaleBlobbiUpdate(event: NostrEvent): boolean {
 }
 
 /**
- * The page is the union of two filters with independent limits. When a filter
- * fills its limit, nothing older than its oldest result is guaranteed to be
- * complete, so the page must stop there. Without this, a sparse filter (webxdc)
- * reaching months back drags the cursor with it and the next page skips
- * everything the dense filter hadn't reached yet.
+ * A card publishes all 16 of its blocks at once, but only save blocks decode to
+ * an icon and a title; block 0 and continuation blocks render as a bare "System
+ * block" row.
+ */
+function isPlainMemoryBlock(event: NostrEvent): boolean {
+  if (event.kind !== MEMORY_CARD_KIND) return false;
+  try {
+    return !decodeBlockVisual(hexToBytes(event.content));
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * An object hidden at a place in cyberspace keeps only a preview in content, and
+ * one whose payload fails validation is never drawn — both render a placeholder
+ * where the object would be.
+ */
+function isUndrawableSno(event: NostrEvent): boolean {
+  if (event.kind !== SNO_KIND) return false;
+  if (isEncryptedSno(event)) return true;
+  try {
+    parseSno(event.content);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * How far back a page reaches: as far as {@link DITTO_KINDS} got, since those
+ * are the feed's spine. A filter that fills its limit guarantees nothing older
+ * than its oldest result, so the page stops there and the next one picks up
+ * from the same second.
+ *
+ * Taking the window from the spine, rather than from whichever filter happened
+ * to fill first, is what keeps the ratio right: the common filter covers
+ * minutes where the spine covers days, and clamping everything to the shorter
+ * of the two would throw away nearly every Ditto event on the page.
  */
 function pageCutoff(events: NostrEvent[]): number | undefined {
-  let cutoff: number | undefined;
-  for (const isWebxdc of [false, true]) {
-    const group = events.filter((e) => (e.kind === 1063) === isWebxdc);
-    if (group.length < PAGE_LIMIT) continue;
-    const oldest = Math.min(...group.map((e) => e.created_at));
-    cutoff = cutoff === undefined ? oldest : Math.max(cutoff, oldest);
-  }
-  return cutoff;
+  const spine = events.filter((e) => DITTO_KINDS.includes(e.kind));
+  if (spine.length < PAGE_LIMIT) return undefined;
+  return Math.min(...spine.map((e) => e.created_at));
 }
 
 interface CuratedPage {
   events: NostrEvent[];
-  /** `until` for the next page, or undefined when both filters are exhausted. */
+  /** `until` for the next page, or undefined when every filter is exhausted. */
   nextUntil: number | undefined;
 }
 
@@ -113,11 +183,15 @@ function fingerprint(items: string[]): string {
  * Curated Ditto feed: latest content from the curators' network.
  * Reverse-chronological pagination (no sort:hot), one event per author per page.
  *
+ * Screened the way onboarding screens what it shows, logged in or not: nothing
+ * NSFW or content-warned, and only work onboarding would preview — which is
+ * what keeps the money-and-politics talk (`OFF_TOPIC`) out of the tab.
+ *
  * @param authors - Pubkeys whose content to include (from useCuratorNetwork).
  * @param enabled - Whether the query should run.
  * @param snapshot - Save the feed on the device and start from it on the next launch (home feed).
- * @param newcomer - Screen it the way onboarding screens what it shows (logged out): no NSFW or
- *   content-warned posts, only work onboarding would preview, by people with a welcoming profile.
+ * @param newcomer - Also screen the people, not just the work (logged out): only those with a
+ *   welcoming profile, which means having a picture at all.
  */
 export function useCuratedDittoFeed(authors: string[] | undefined, enabled: boolean, snapshot?: FeedSnapshotRef, newcomer = false) {
   const { nostr } = useNostr();
@@ -130,9 +204,8 @@ export function useCuratedDittoFeed(authors: string[] | undefined, enabled: bool
   const query = useInfiniteQuery<CuratedPage, Error, InfiniteData<NostrEvent[], number | undefined>, readonly unknown[], number | undefined>({
     queryKey,
     queryFn: async ({ pageParam, signal }) => {
-      /** Keep what onboarding would show, by people onboarding would show. */
-      async function welcomeOnly(events: NostrEvent[]): Promise<NostrEvent[]> {
-        const works = events.filter(isWelcomeWork);
+      /** Keep only what people onboarding would show posted. */
+      async function byWelcomeProfiles(works: NostrEvent[]): Promise<NostrEvent[]> {
         const pubkeys = [...new Set(works.map((e) => e.pubkey))];
         if (!pubkeys.length) return [];
         let profiles: NostrEvent[];
@@ -162,27 +235,16 @@ export function useCuratedDittoFeed(authors: string[] | undefined, enabled: bool
       }
 
       const until = pageParam;
-      const search = newcomer ? `${DISTINCT_AUTHOR} ${SAFE_SEARCH}` : DISTINCT_AUTHOR;
-      const base: Record<string, unknown> = {
-        kinds: CURATED_KINDS,
-        authors,
-        limit: PAGE_LIMIT,
-        search,
-      };
-      if (until) base.until = until;
-
-      // Webxdc needs a separate filter with MIME-type tag constraint
-      const webxdcFilter: Record<string, unknown> = {
-        ...WEBXDC_FILTER,
-        authors,
-        limit: PAGE_LIMIT,
-        search,
-      };
-      if (until) webxdcFilter.until = until;
+      const search = `${DISTINCT_AUTHOR} ${SAFE_SEARCH}`;
+      const filters = CURATED_GROUPS.map(({ kinds, limit, tags }) => {
+        const filter: Record<string, unknown> = { kinds, ...tags, authors, limit, search };
+        if (until) filter.until = until;
+        return filter;
+      });
 
       const ditto = nostr.group(DITTO_RELAYS);
       const events = await ditto.query(
-        [base, webxdcFilter] as Parameters<typeof ditto.query>[0],
+        filters as Parameters<typeof ditto.query>[0],
         { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) },
       );
 
@@ -191,9 +253,14 @@ export function useCuratedDittoFeed(authors: string[] | undefined, enabled: bool
       const cutoff = pageCutoff(events);
       const kept = events
         .filter((e) => cutoff === undefined || e.created_at >= cutoff)
-        .filter((e) => !isStaleBlobbiUpdate(e));
+        .filter((e) => !isStaleBlobbiUpdate(e) && !isPlainMemoryBlock(e) && !isUndrawableSno(e))
+        .filter(isWelcomeWork)
+        // A filter carrying `search` comes back in receipt order (NPool), and
+        // the relay answers the densest kinds first, so the page needs sorting
+        // or the common kinds all land on top of it.
+        .sort((a, b) => b.created_at - a.created_at);
       return {
-        events: newcomer ? await welcomeOnly(kept) : kept,
+        events: newcomer ? await byWelcomeProfiles(kept) : kept,
         nextUntil: cutoff,
       };
     },
@@ -218,5 +285,3 @@ export function useCuratedDittoFeed(authors: string[] | undefined, enabled: bool
   return query;
 }
 
-/** Re-export for use in Feed.tsx landing hero / kind lists. */
-export { CURATED_KINDS, WEBXDC_FILTER };
