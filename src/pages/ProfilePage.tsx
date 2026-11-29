@@ -8,7 +8,7 @@ import { useNostr } from '@nostrify/react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { nip19 } from 'nostr-tools';
-import { Zap, MoreHorizontal, ClipboardCopy, Crown, ExternalLink, VolumeX, Volume2, Flag, Bitcoin, Pin, X, QrCode, Check, Copy, Loader2, Download, Palette, Pencil, Trash2, Eye, EyeOff, RefreshCw, RotateCcw, MessageSquare, Heart, Mail, Plus, GripVertical, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
+import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, ExternalLink, VolumeX, Volume2, Flag, Bitcoin, Pin, X, QrCode, Check, Copy, Loader2, Download, Palette, Pencil, Trash2, Eye, EyeOff, RefreshCw, RotateCcw, MessageSquare, Heart, Mail, Plus, GripVertical, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
 
 import { LazyFeedItem } from '@/components/LazyFeedItem';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -26,11 +26,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { Separator } from '@/components/ui/separator';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { ProfileRightSidebar } from '@/components/ProfileRightSidebar';
 import { ExternalIdentityLinks } from '@/components/ExternalIdentityLinks';
 import { ArmadaIcon } from '@/components/icons/ArmadaIcon';
+import { canShare, shareOrCopy } from '@/lib/share';
+import { MenuAdvanced, MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { NoteCard } from '@/components/NoteCard';
 import { ComposeBox } from '@/components/ComposeBox';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
@@ -203,6 +204,7 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
   const [giveBadgeOpen, setGiveBadgeOpen] = useState(false);
   const [followQROpen, setFollowQROpen] = useState(false);
   const [eventJsonOpen, setEventJsonOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const zapTriggerRef = useRef<HTMLSpanElement>(null);
   // ZapDialog mounts its own payment-target query, so defer mounting it until
   // the user actually invokes zap instead of on every profile load.
@@ -230,6 +232,16 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
     navigator.clipboard.writeText(url);
     toast({ title: intl.formatMessage({ id: 'profile.menu.linkCopied', defaultMessage: 'Profile link copied to clipboard' }) });
     close();
+  };
+
+  const handleShare = () => {
+    const url = `${shareOrigin}/${npubEncoded}`;
+    close();
+    shareOrCopy(url, displayName).then((result) => {
+      if (result === 'copied') {
+        toast({ title: intl.formatMessage({ id: 'profile.menu.linkCopied', defaultMessage: 'Profile link copied to clipboard' }) });
+      }
+    }).catch(() => {});
   };
 
   const handleMuteUser = () => {
@@ -337,34 +349,82 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
   <>
     <AdaptiveDialog open={open} onOpenChange={onOpenChange}>
       <AdaptiveDialogContent
-        className="max-w-md p-0 gap-0 grid-cols-[minmax(0,1fr)] rounded-2xl overflow-hidden [&>button]:hidden"
+        className="max-w-md max-h-[85dvh] p-0 rounded-2xl [&>button]:hidden"
+        overlayScrollbar
         aria-describedby={undefined}
       >
         <AdaptiveDialogTitle className="sr-only">
           <FormattedMessage id="profile.menu.title" defaultMessage="Profile options" />
         </AdaptiveDialogTitle>
 
-        <div className="py-1">
-          <MenuRow
-            icon={<ClipboardCopy className="size-5" />}
-            label={intl.formatMessage({ id: 'profile.menu.copyPubkey', defaultMessage: 'Copy public key' })}
-            onClick={handleCopyPubkey}
-          />
-          <MenuRow
-            icon={<ClipboardCopy className="size-5" />}
-            label={intl.formatMessage({ id: 'profile.menu.copyLink', defaultMessage: 'Copy profile link' })}
+        {/* Who the menu is about, its banner flush with the sheet's top and
+            sides like the post menu's post preview. */}
+        <div className="pb-4">
+          <ProfileMenuHeader pubkey={pubkey} displayName={displayName} />
+        </div>
+
+        {/* Quick actions — the most-used things you do to a profile, as round buttons. */}
+        <QuickActions>
+          <QuickAction
+            icon={<Link2 className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.copyLinkShort', defaultMessage: 'Copy link' })}
+            ariaLabel={intl.formatMessage({ id: 'profile.menu.copyLink', defaultMessage: 'Copy profile link' })}
             onClick={handleCopyLink}
           />
-          <MenuRow
+          {canShare() && (
+            <QuickAction
+              icon={<Share2 className="size-5" />}
+              label={intl.formatMessage({ id: 'profile.menu.share', defaultMessage: 'Share' })}
+              onClick={handleShare}
+            />
+          )}
+          {isOwnProfile && (
+            <QuickAction
+              icon={<QrCode className="size-5" />}
+              label={intl.formatMessage({ id: 'profile.menu.qrCode', defaultMessage: 'QR code' })}
+              ariaLabel={intl.formatMessage({ id: 'profile.shareFollowLink', defaultMessage: 'Share follow link' })}
+              onClick={handleFollowQR}
+            />
+          )}
+          {user && !isOwnProfile && (
+            <QuickAction
+              icon={<Mail className="size-5" />}
+              label={intl.formatMessage({ id: 'letters.write', defaultMessage: 'Write a letter' })}
+              onClick={handleWriteLetter}
+            />
+          )}
+          {!isOwnProfile && (
+            <QuickAction
+              icon={<ArmadaIcon className="size-5" />}
+              label={intl.formatMessage({ id: 'profile.menu.messageShort', defaultMessage: 'Message' })}
+              ariaLabel={intl.formatMessage({ id: 'profile.menu.messageOnArmada', defaultMessage: 'Message on Armada' })}
+              onClick={handleMessageOnArmada}
+            />
+          )}
+        </QuickActions>
+
+        {/* Everything here is about this one profile, so the rows sit in one
+            unlabelled group; only mute and report are set apart below it. */}
+        <MenuDivider />
+
+        <div className="py-1">
+          <MenuItem
             icon={<ListPlus className="size-5" />}
             label={intl.formatMessage({ id: 'profile.menu.addToList', defaultMessage: 'Add to list' })}
             onClick={handleAddToList}
+          />
+          <MenuItem
+            icon={isInSidebar ? <Trash2 className="size-5" /> : <PanelLeft className="size-5" />}
+            label={isInSidebar
+              ? intl.formatMessage({ id: 'profile.menu.removeFromSidebar', defaultMessage: 'Remove from sidebar' })
+              : intl.formatMessage({ id: 'profile.menu.addToSidebar', defaultMessage: 'Add to sidebar' })}
+            onClick={handleToggleSidebar}
           />
           {/* Top 8 (kind 18678). Shown even when the Top 8 is full — hiding the
               row would leave no explanation for why; the failed add toasts
               "your Top 8 is full" and points at the Top 8 page instead. */}
           {user && !isOwnProfile && (
-            <MenuRow
+            <MenuItem
               icon={<Crown className="size-5" />}
               label={inTop8
                 ? intl.formatMessage({ id: 'profile.menu.removeFromTop8', defaultMessage: 'Remove from Top 8' })
@@ -374,7 +434,7 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
           )}
           {/* Love List (kind 15683). */}
           {showLove && (
-            <MenuRow
+            <MenuItem
               icon={loved ? <HeartMinus className="size-5" /> : <HeartPlus className="size-5" />}
               label={loved
                 ? intl.formatMessage({ id: 'profile.menu.removeFromLoveList', defaultMessage: 'Remove from Love List' })
@@ -382,73 +442,41 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
               onClick={handleToggleLove}
             />
           )}
-          <MenuRow
-            icon={isInSidebar ? <Trash2 className="size-5" /> : <PanelLeft className="size-5" />}
-            label={isInSidebar
-              ? intl.formatMessage({ id: 'profile.menu.removeFromSidebar', defaultMessage: 'Remove from sidebar' })
-              : intl.formatMessage({ id: 'profile.menu.addToSidebar', defaultMessage: 'Add to sidebar' })}
-            onClick={handleToggleSidebar}
-          />
+          {showZap && (
+            <MenuItem
+              icon={<Zap className="size-5" />}
+              label={intl.formatMessage({ id: 'profile.menu.zap', defaultMessage: 'Zap' })}
+              onClick={handleZap}
+            />
+          )}
+          {user && !isOwnProfile && (
+            <MenuItem
+              icon={<Award className="size-5" />}
+              label={intl.formatMessage({ id: 'profile.menu.awardBadge', defaultMessage: 'Award badge' })}
+              onClick={handleGiveBadge}
+            />
+          )}
+          {isOwnProfile && (
+            <MenuItem
+              icon={<RotateCcw className="size-5" />}
+              label={intl.formatMessage({ id: 'profile.menu.recovery', defaultMessage: 'Profile recovery' })}
+              onClick={handleRecovery}
+            />
+          )}
         </div>
-
-        {isOwnProfile && (
-          <>
-            <Separator />
-
-            <div className="py-1">
-              <MenuRow
-                icon={<QrCode className="size-5" />}
-                label={intl.formatMessage({ id: 'profile.shareFollowLink', defaultMessage: 'Share follow link' })}
-                onClick={handleFollowQR}
-              />
-              <MenuRow
-                icon={<RotateCcw className="size-5" />}
-                label={intl.formatMessage({ id: 'profile.menu.recovery', defaultMessage: 'Profile recovery' })}
-                onClick={handleRecovery}
-              />
-            </div>
-          </>
-        )}
 
         {!isOwnProfile && (
           <>
-            <Separator />
-
+            <MenuDivider />
             <div className="py-1">
-              {showZap && (
-                <MenuRow
-                  icon={<Zap className="size-5" />}
-                  label={intl.formatMessage({ id: 'profile.menu.zap', defaultMessage: 'Zap' })}
-                  onClick={handleZap}
-                />
-              )}
-              {user && (
-                <MenuRow
-                  icon={<Award className="size-5" />}
-                  label={intl.formatMessage({ id: 'profile.menu.awardBadge', defaultMessage: 'Award badge' })}
-                  onClick={handleGiveBadge}
-                />
-              )}
-              {user && (
-                <MenuRow
-                  icon={<Mail className="size-5" />}
-                  label={intl.formatMessage({ id: 'letters.write', defaultMessage: 'Write a letter' })}
-                  onClick={handleWriteLetter}
-                />
-              )}
-              <MenuRow
-                icon={<ArmadaIcon className="size-5" />}
-                label={intl.formatMessage({ id: 'profile.menu.messageOnArmada', defaultMessage: 'Message on Armada' })}
-                onClick={handleMessageOnArmada}
-              />
-              <MenuRow
+              <MenuItem
                 icon={<VolumeX className="size-5" />}
                 label={userMuted
                   ? intl.formatMessage({ id: 'profile.menu.unmute', defaultMessage: 'Unmute @{name}' }, { name: displayName })
                   : intl.formatMessage({ id: 'profile.menu.mute', defaultMessage: 'Mute @{name}' }, { name: displayName })}
                 onClick={handleMuteUser}
               />
-              <MenuRow
+              <MenuItem
                 icon={<Flag className="size-5" />}
                 label={intl.formatMessage({ id: 'profile.menu.report', defaultMessage: 'Report @{name}' }, { name: displayName })}
                 onClick={handleReport}
@@ -458,31 +486,33 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
           </>
         )}
 
-        {authorEvent && (
-          <>
-            <Separator />
+        <MenuDivider />
 
-            <div className="py-1">
-              <MenuRow
-                icon={<FileJson className="size-5" />}
-                label={intl.formatMessage({ id: 'profile.menu.viewJson', defaultMessage: 'View Event JSON' })}
-                onClick={handleViewEventJson}
-              />
-            </div>
-          </>
-        )}
+        {/* Advanced — the raw key and event, folded away until asked for. */}
+        <MenuAdvanced
+          label={<FormattedMessage id="profile.menu.advanced" defaultMessage="Advanced" />}
+          open={advancedOpen}
+          onOpenChange={setAdvancedOpen}
+        >
+          <MenuItem
+            icon={<ClipboardCopy className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.copyPubkey', defaultMessage: 'Copy public key' })}
+            onClick={handleCopyPubkey}
+          />
+          {authorEvent && (
+            <MenuItem
+              icon={<FileJson className="size-5" />}
+              label={intl.formatMessage({ id: 'profile.menu.viewJson', defaultMessage: 'View Event JSON' })}
+              onClick={handleViewEventJson}
+            />
+          )}
+        </MenuAdvanced>
 
-        <Separator />
+        <MenuDivider />
 
-        <div className="py-1">
-          <Button
-            variant="ghost"
-            className="w-full h-auto py-3 text-[15px] font-medium text-muted-foreground can-hover:bg-secondary/60 rounded-none"
-            onClick={close}
-          >
-            <FormattedMessage id="widgets.common.close" defaultMessage="Close" />
-          </Button>
-        </div>
+        <MenuCloseButton onClick={close}>
+          <FormattedMessage id="widgets.common.close" defaultMessage="Close" />
+        </MenuCloseButton>
       </AdaptiveDialogContent>
     </AdaptiveDialog>
 
@@ -536,18 +566,58 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
   );
 }
 
-function MenuRow({ icon, label, onClick, destructive }: { icon: React.ReactNode; label: string; onClick: () => void; destructive?: boolean }) {
+/**
+ * The profile menu's header: who it's about, laid out like the top of their
+ * profile page — the horizon banner running to the sheet's top and sides,
+ * with their avatar over its curve and their name below.
+ */
+function ProfileMenuHeader({ pubkey, displayName }: { pubkey: string; displayName: string }) {
+  const author = useAuthor(pubkey);
+  const metadata = author.data?.metadata;
+  const authorEvent = author.data?.event;
+  const banner = sanitizeUrl(metadata?.banner);
+  const gradient = <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-primary/5" />;
+
   return (
-    <button
-      onClick={onClick}
-      className={cn(
-        'flex items-center gap-4 w-full px-5 py-3 text-[15px] transition-colors hover:bg-secondary/60',
-        destructive ? 'text-destructive' : 'text-muted-foreground',
-      )}
-    >
-      <span className="shrink-0">{icon}</span>
-      <span className="min-w-0 truncate">{label}</span>
-    </button>
+    <div>
+      <div className="planet-horizon-banner relative h-24">
+        <div className="planet-horizon bg-secondary">
+          {banner ? (
+            <FallbackImage
+              src={banner}
+              imeta={author.data?.imeta?.banner}
+              placeholder={null}
+              fadeIn
+              className="relative size-full object-cover"
+              decoding="async"
+              fallback={gradient}
+            />
+          ) : gradient}
+        </div>
+        <svg className="planet-horizon-rim pointer-events-none" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0Q50 2 100 0" fill="none" className="stroke-primary/45" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        </svg>
+      </div>
+
+      <div className="relative -mt-10 px-4">
+        {author.isLoading ? (
+          <Skeleton className="size-16 rounded-full border-4 border-background" />
+        ) : (
+          <Avatar shape={getAvatarShape(metadata)} className="size-16 border-4 border-background">
+            <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt="" />
+            <AvatarFallback className="bg-primary/20 text-lg text-primary">{displayName.charAt(0).toUpperCase()}</AvatarFallback>
+          </Avatar>
+        )}
+        <div className="mt-2 flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-lg font-bold">
+            {authorEvent ? <EmojifiedText tags={authorEvent.tags}>{displayName}</EmojifiedText> : displayName}
+          </span>
+          {metadata?.nip05 && (
+            <VerifiedNip05Text nip05={metadata.nip05} pubkey={pubkey} className="truncate text-sm text-muted-foreground" />
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
