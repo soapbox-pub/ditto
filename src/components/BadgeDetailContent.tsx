@@ -250,7 +250,7 @@ export function BadgeDetailContent({ event }: { event: NostrEvent }) {
         replyLabel={intl.formatMessage({ id: 'badgeDetail.tabs.comments', defaultMessage: 'Comments' })}
         onReply={() => setActiveTab('comments')}
         onMore={() => setMoreMenuOpen(true)}
-        className="px-4"
+        className="mx-4"
       />
 
       {/* Tabs */}

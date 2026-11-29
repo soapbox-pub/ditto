@@ -58,7 +58,7 @@ export function PostActionBar({
   const { format: formatMoney } = useFormatMoney();
 
   return (
-    <div className={`flex items-center justify-between py-1 border-t border-b border-border${className ? ` ${className}` : ''}`}>
+    <div className={cn('flex items-center justify-between py-1 border-t border-b border-border-subtle', className)}>
       {/* Reply / Comments */}
       <button
         type="button"

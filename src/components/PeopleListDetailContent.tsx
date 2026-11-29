@@ -154,7 +154,7 @@ export function PeopleListFeedTab({ pubkeys, tabKey }: { pubkeys: string[]; tabK
 
   if (isLoading && feedItems.length === 0) {
     return (
-      <div className="divide-y divide-border">
+      <div className="divide-y divide-border-subtle">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="px-4 py-3">
             <div className="flex gap-3">
@@ -229,7 +229,7 @@ export function PeopleListMembersTab({
 }: MembersTabProps) {
   if (membersLoading) {
     return (
-      <div className="divide-y divide-border">
+      <div className="py-1">
         {Array.from({ length: Math.min(pubkeys.length, 8) }).map((_, i) => (
           <MemberCardSkeleton key={i} />
         ))}
@@ -238,7 +238,8 @@ export function PeopleListMembersTab({
   }
 
   return (
-    <div className="divide-y divide-border">
+    // No lines between people: each row is a pill on hover, like the menus.
+    <div className="py-1">
       {pubkeys.map((pk) => {
         const member = membersMap?.get(pk);
         const isFollowed = followedPubkeys.has(pk);
@@ -292,7 +293,7 @@ function PeopleListCommentsTab({
 
 function CommentsSkeleton() {
   return (
-    <div className="divide-y divide-border">
+    <div className="divide-y divide-border-subtle">
       {Array.from({ length: 3 }).map((_, i) => (
         <div key={i} className="px-4 py-3">
           <div className="flex gap-3">
@@ -474,7 +475,7 @@ export function PeopleListDetailContent({ event }: { event: NostrEvent }) {
 
       {/* Hero image */}
       {safeImage && (
-        <div className="w-full overflow-hidden bg-muted border-b border-border">
+        <div className="mx-4 mt-2 overflow-hidden rounded-2xl border border-border-subtle bg-muted">
           <img
             src={safeImage}
             alt={title}
@@ -657,7 +658,7 @@ export function PeopleListDetailContent({ event }: { event: NostrEvent }) {
         replyLabel={intl.formatMessage({ id: 'peopleList.tabs.comments', defaultMessage: 'Comments' })}
         onReply={() => setActiveTab('comments')}
         onMore={() => setMoreMenuOpen(true)}
-        className="px-4"
+        className="mx-4"
       />
 
       {/* Tab bar */}
@@ -805,7 +806,7 @@ export function MemberCard({
 
   return (
     <div
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors cursor-pointer group"
+      className="mx-2 flex items-center gap-3 rounded-full px-2 py-2 hover:bg-secondary/60 transition-colors cursor-pointer group"
       onClick={() => navigate(`/${npub}`)}
     >
       <Link to={`/${npub}`} className="shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -870,13 +871,13 @@ export function MemberCard({
 
 export function MemberCardSkeleton() {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div className="mx-2 flex items-center gap-3 px-2 py-2">
       <Skeleton className="size-11 rounded-full shrink-0" />
       <div className="flex-1 min-w-0 space-y-1.5">
         <Skeleton className="h-4 w-28" />
         <Skeleton className="h-3 w-48" />
       </div>
-      <Skeleton className="h-8 w-20 rounded-md" />
+      <Skeleton className="h-9 w-20 rounded-full" />
     </div>
   );
 }
