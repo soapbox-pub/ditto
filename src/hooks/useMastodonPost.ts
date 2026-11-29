@@ -79,13 +79,17 @@ export function useMastodonPost(url: string) {
         .filter((a) => a.type === 'image')
         .flatMap((a) => {
           const thumb = sanitizeUrl(a.preview_url) ?? sanitizeUrl(a.url);
-          return thumb ? [{ thumb, alt: a.description || '' }] : [];
+          return thumb ? [{ thumb, alt: typeof a.description === 'string' ? a.description : '' }] : [];
         });
       const images = imageList.length > 0 ? imageList : undefined;
 
+      // Strings that land in render as React children: an object here (some
+      // forks and odd instances) would crash the card, so keep only strings.
+      const text = (v: unknown) => (typeof v === 'string' ? v : '');
+      const cardTitle = text(status.card?.title);
       const external: ExternalExternal | undefined =
-        !images && status.card?.title
-          ? { title: status.card.title, thumb: sanitizeUrl(status.card.image) }
+        !images && cardTitle
+          ? { title: cardTitle, thumb: sanitizeUrl(status.card?.image) }
           : undefined;
 
       // For remote users, acct includes @domain; for local users it's just the username
@@ -94,7 +98,7 @@ export function useMastodonPost(url: string) {
         : `${status.account.acct}@${parsed.hostname}`;
 
       return {
-        displayName: status.account.display_name || status.account.username,
+        displayName: text(status.account.display_name) || text(status.account.username) || handle,
         handle,
         avatar: sanitizeUrl(status.account.avatar),
         text: htmlToPlaintext(status.content),
