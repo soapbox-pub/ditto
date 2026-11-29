@@ -27,6 +27,8 @@ import {
   type NsitePermissionType,
   type NsiteRecordInfo,
 } from '@/lib/nsitePermissions';
+import { MONERO_RECORD_D_SUFFIX } from '@/lib/monero/record';
+import { EncryptedSettingsSchema } from '@/lib/schemas';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -133,6 +135,30 @@ function plaintextFitsRecord(kind: number, plaintext: string): boolean {
       && parsed.every((t) => Array.isArray(t) && t.every((v) => typeof v === 'string'));
   }
   return !(parsed !== null && typeof parsed === 'object' && 'seed' in parsed);
+}
+
+/** Keys only Ditto's Monero wallet backup holds. */
+const WALLET_KEYS = ['seed', 'cachePassword'];
+
+/** Keys of Ditto's encrypted settings. */
+const SETTINGS_KEYS = Object.keys(EncryptedSettingsSchema.shape);
+
+/** Whether `text` has `"key":` for `key`, as JSON writes it. */
+function hasJsonKey(text: string, key: string): boolean {
+  return new RegExp(`"${key}"\\s*:`).test(text);
+}
+
+/**
+ * Which of Ditto's sensitive records decrypted content looks like, if any.
+ * Matches raw text rather than parsed JSON: changing a NIP-04 IV garbles the
+ * first block of plaintext, so it may not parse, but the rest still leaks.
+ */
+function sensitivePlaintextType(plaintext: string): 'wallet' | 'settings' | null {
+  if (WALLET_KEYS.some((key) => hasJsonKey(plaintext, key))) return 'wallet';
+  // Two keys, so another app's data with a common one like "theme" isn't
+  // mistaken for Ditto's settings, and a garbled first key doesn't hide them.
+  if (SETTINGS_KEYS.filter((key) => hasJsonKey(plaintext, key)).length >= 2) return 'settings';
+  return null;
 }
 
 function countDTags(tags: unknown): number {
@@ -305,13 +331,37 @@ export function useNsiteSignerRpc({
     [store, user],
   );
 
-  /** Ask about self-encrypted data that can't be tied to one known record. */
+  /**
+   * Ask about self-encrypted data that can't be tied to one known record. The
+   * answer may be kept until the nsite is closed, since apps like Armada read
+   * a lot of their own data; `guardSensitivePlaintext` still stops it from
+   * covering the wallet backup or settings.
+   */
   const checkUnknownSelfData = useCallback(
     (type: 'nip04.decrypt' | 'nip44.decrypt') => checkPermission(
       { type, kind: null, dTag: UNKNOWN_SELF_DATA },
-      { type, kind: null, record: 'unknown', rememberMode: 'never' },
+      { type, kind: null, record: 'unknown', rememberMode: 'session' },
     ),
     [checkPermission],
+  );
+
+  /**
+   * Ask every time before returning plaintext that looks like the wallet
+   * backup or Ditto's settings. A grant for unidentified data, or for another
+   * record, doesn't cover them: a site can fetch them from relays, alter a
+   * NIP-04 IV, or republish their ciphertext, so the store lookup misses.
+   */
+  const guardSensitivePlaintext = useCallback(
+    async (type: 'nip04.decrypt' | 'nip44.decrypt', plaintext: string): Promise<void> => {
+      const sensitive = sensitivePlaintextType(plaintext);
+      if (!sensitive) return;
+      const dTag = `${config.appId}/${sensitive === 'wallet' ? MONERO_RECORD_D_SUFFIX : 'metadata'}`;
+      await checkPermission(
+        { type, kind: 30078, dTag },
+        { type, kind: 30078, record: describeNsiteRecord(30078, dTag, config.appId), rememberMode: 'never' },
+      );
+    },
+    [config.appId, checkPermission],
   );
 
   /**
@@ -338,14 +388,16 @@ export function useNsiteSignerRpc({
 
       const targets = await identifySelfCiphertext(ciphertext);
 
-      // Unidentified data is asked about every time. It is only matched
-      // against records in the local store, so a site could fetch the wallet
-      // backup from relays (or alter a NIP-04 IV) to make it look unknown,
-      // and a remembered grant would then cover it. The same goes for
-      // ciphertext found in more than one record.
+      // Unidentified data shares one grant, kept only until the nsite is
+      // closed. It is only matched against records in the local store, so a
+      // site could fetch the wallet backup from relays (or alter a NIP-04 IV)
+      // to make it look unknown; what it decrypts to is checked before it is
+      // returned. The same goes for ciphertext found in more than one record.
       if (targets.length !== 1) {
         await checkUnknownSelfData(type);
-        return decrypt();
+        const plaintext = await decrypt();
+        await guardSensitivePlaintext(type, plaintext);
+        return plaintext;
       }
 
       const [target] = targets;
@@ -361,12 +413,14 @@ export function useNsiteSignerRpc({
       // republished under a kind it can sign, with the real record not in the
       // local store. What it decrypts to has to fit the record it claims to
       // be, or the grant for that record doesn't cover it.
-      if (!plaintextFitsRecord(target.kind, plaintext)) {
+      if (sensitivePlaintextType(plaintext)) {
+        await guardSensitivePlaintext(type, plaintext);
+      } else if (!plaintextFitsRecord(target.kind, plaintext)) {
         await checkUnknownSelfData(type);
       }
       return plaintext;
     },
-    [user, config.appId, checkPermission, checkUnknownSelfData, identifySelfCiphertext],
+    [user, config.appId, checkPermission, checkUnknownSelfData, guardSensitivePlaintext, identifySelfCiphertext],
   );
 
   // ---------------------------------------------------------------------------
