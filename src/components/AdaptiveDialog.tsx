@@ -53,14 +53,20 @@ interface AdaptiveDialogContentProps extends Omit<ComponentPropsWithoutRef<typeo
    * already hide scrollbars, so the sheet is unchanged.
    */
   overlayScrollbar?: boolean;
+  /**
+   * On phones, tint the sheet's grab-handle strip like an `embed-bubble`, for
+   * content that opens with a flush bubble (e.g. a post preview) so its tint
+   * reaches the sheet's top edge instead of starting below the handle.
+   */
+  sheetTintTop?: boolean;
 }
 
-export function AdaptiveDialogContent({ className, sheetClassName, overlayScrollbar, children, ...props }: AdaptiveDialogContentProps) {
+export function AdaptiveDialogContent({ className, sheetClassName, overlayScrollbar, sheetTintTop, children, ...props }: AdaptiveDialogContentProps) {
   const asSheet = useContext(AsSheetContext);
 
   if (asSheet) {
     return (
-      <DrawerContent className="max-h-[90dvh] border-border-subtle safe-area-bottom" {...props}>
+      <DrawerContent className={cn('max-h-[90dvh] border-border-subtle safe-area-bottom', sheetTintTop && 'sheet-tint-top')} {...props}>
         <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain', sheetClassName)}>
           {children}
         </div>

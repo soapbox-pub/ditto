@@ -665,6 +665,7 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
       <AdaptiveDialogContent
         className="max-w-md max-h-[85dvh] p-0 rounded-2xl [&>button]:hidden"
         overlayScrollbar
+        sheetTintTop
         aria-describedby={undefined}
       >
         <AdaptiveDialogTitle className="sr-only"><FormattedMessage id="note.moreMenu.title" defaultMessage="Post options" /></AdaptiveDialogTitle>
