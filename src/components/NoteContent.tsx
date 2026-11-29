@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, useCallback, type ReactNode } from 'react';
 import { type NostrEvent, type NostrMetadata } from '@nostrify/nostrify';
 import { Link } from 'react-router-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -382,6 +382,26 @@ function greentextSegments(
   });
 
   return result;
+}
+
+/**
+ * `~~struck text~~` within one line. The inner text can't start or end with
+ * whitespace, and runs of three or more tildes don't count, so `~~~` and a
+ * lone `~~ ` stay literal.
+ */
+const STRIKETHROUGH_REGEX = /(?<!~)~~(?!~)(?=\S)([^\n]*?\S)(?<!~)~~(?!~)/g;
+
+/** Split text into plain and struck-through runs (the `~~` markers dropped). */
+function strikethroughRuns(text: string): { text: string; struck: boolean }[] {
+  const runs: { text: string; struck: boolean }[] = [];
+  let lastIndex = 0;
+  for (const match of text.matchAll(STRIKETHROUGH_REGEX)) {
+    if (match.index > lastIndex) runs.push({ text: text.slice(lastIndex, match.index), struck: false });
+    runs.push({ text: match[1], struck: true });
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length || runs.length === 0) runs.push({ text: text.slice(lastIndex), struck: false });
+  return runs;
 }
 
 /** Trailing punctuation that ends a sentence rather than a URI. */
@@ -986,7 +1006,10 @@ export function NoteContent({
               <span key={i}>
                 {(greentext.get(i) ?? [{ text: token.value, green: false }]).map((segment, j) => (
                   <span key={j} className={segment.green ? 'text-greentext' : undefined}>
-                    {linkifyFlags(maybeMark(emojify(segment.text, emojiMap, imgClassName, event.pubkey), highlightText))}
+                    {strikethroughRuns(segment.text).map((run, k) => {
+                      const nodes = linkifyFlags(maybeMark(emojify(run.text, emojiMap, imgClassName, event.pubkey), highlightText));
+                      return run.struck ? <del key={k}>{nodes}</del> : <Fragment key={k}>{nodes}</Fragment>;
+                    })}
                   </span>
                 ))}
               </span>
