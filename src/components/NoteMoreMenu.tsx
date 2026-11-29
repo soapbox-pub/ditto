@@ -6,10 +6,8 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import {
   Bookmark,
-  ChevronDown,
   Link,
   Share2,
-  Wrench,
   AtSign,
   Bell,
   BellOff,
@@ -38,10 +36,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { EmbeddedPost } from '@/components/EmbeddedPost';
+import { FLUSH_TOP_BUBBLE } from '@/lib/flushBubble';
+import { MenuAdvanced, MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { EventRecoveryDialog } from '@/components/EventRecoveryDialog';
 import { MountOnOpen } from '@/components/MountOnOpen';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
@@ -83,95 +82,6 @@ interface NoteMoreMenuProps {
   event: NostrEvent;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-interface MenuItemProps {
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-  destructive?: boolean;
-}
-
-function MenuItem({ icon, label, onClick, destructive }: MenuItemProps) {
-  return (
-    <button
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      className={cn(
-        'flex items-center gap-4 w-full px-5 py-3 text-[15px] transition-colors hover:bg-secondary/60',
-        destructive ? 'text-destructive' : 'text-muted-foreground',
-      )}
-    >
-      <span className="shrink-0">{icon}</span>
-      <span className="min-w-0 truncate">{label}</span>
-    </button>
-  );
-}
-
-interface QuickActionProps {
-  icon: React.ReactNode;
-  label: string;
-  /** Spoken instead of `label` when the visible label names a state, not the action. */
-  ariaLabel?: string;
-  /** Filled with the primary colour while the action is on (e.g. bookmarked). */
-  active?: boolean;
-  onClick: () => void;
-}
-
-/** A round icon button with its label underneath, for the menu's top row. */
-function QuickAction({ icon, label, ariaLabel, active, onClick }: QuickActionProps) {
-  return (
-    <button
-      type="button"
-      aria-label={ariaLabel}
-      aria-pressed={active}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      className={cn(
-        'group flex w-20 flex-col items-center gap-1.5 text-xs focus-visible:outline-none',
-        active ? 'text-primary' : 'text-muted-foreground',
-      )}
-    >
-      <span
-        className={cn(
-          'flex size-12 items-center justify-center rounded-full transition-colors group-focus-visible:ring-2 group-focus-visible:ring-ring',
-          active
-            ? 'bg-primary text-primary-foreground group-hover:bg-primary/90'
-            : 'bg-secondary group-hover:bg-secondary/70',
-        )}
-      >
-        {icon}
-      </span>
-      <span className="max-w-full truncate">{label}</span>
-    </button>
-  );
-}
-
-/**
- * Splits the menu's groups. With a label, the label breaks the line
- * ("— YOUR FEED ———") and names the group below; without one it's a plain
- * line inset from the menu's edges.
- */
-function MenuDivider({ label, uppercase }: { label?: string; uppercase?: boolean }) {
-  if (!label) return <div role="separator" className="mx-5 h-px bg-border-subtle" />;
-  return (
-    <div role="separator" aria-label={label} className="flex items-center gap-2.5 px-5 pt-3 pb-1">
-      <span className="h-px w-3 shrink-0 bg-border-subtle" />
-      <span
-        className={cn(
-          'min-w-0 truncate text-xs font-semibold text-muted-foreground',
-          uppercase && 'uppercase tracking-wide',
-        )}
-      >
-        {label}
-      </span>
-      <span className="h-px flex-1 bg-border-subtle" />
-    </div>
-  );
 }
 
 /** Encode the NIP-19 identifier for an event — naddr for replaceable/addressable, nevent otherwise. */
@@ -678,12 +588,12 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
           <EmbeddedPost
             event={event}
             disableHoverCards
-            className="rounded-t-none border-x-0 border-t-0"
+            className={FLUSH_TOP_BUBBLE}
           />
         </div>
 
         {/* Quick actions — the most-used things you do to a post, as round buttons. */}
-        <div className="flex justify-evenly gap-2 px-4 pb-4">
+        <QuickActions>
           <QuickAction
             icon={<Bookmark className={cn('size-5', bookmarked && 'fill-current')} />}
             label={bookmarked ? intl.formatMessage({ id: 'note.moreMenu.bookmarked', defaultMessage: 'Bookmarked' }) : intl.formatMessage({ id: 'note.moreMenu.bookmark', defaultMessage: 'Bookmark' })}
@@ -711,7 +621,7 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
               onClick={onPlayOcarina}
             />
           )}
-        </div>
+        </QuickActions>
 
         <MenuDivider />
 
@@ -804,63 +714,42 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
         <MenuDivider />
 
         {/* Advanced — developer-ish tools, folded away until asked for. */}
-        <div className="py-1">
-          <button
-            type="button"
-            aria-expanded={advancedOpen}
-            onClick={(e) => {
-              e.stopPropagation();
-              setAdvancedOpen((v) => !v);
-            }}
-            className="flex items-center gap-4 w-full px-5 py-3 text-[15px] text-muted-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:bg-secondary/60"
-          >
-            <Wrench className="size-5 shrink-0" />
-            <span className="min-w-0 truncate">
-              <FormattedMessage id="note.moreMenu.advanced" defaultMessage="Advanced" />
-            </span>
-            <ChevronDown className={cn('ml-auto size-4 shrink-0 opacity-70 motion-safe:transition-transform', advancedOpen && 'rotate-180')} />
-          </button>
-          {advancedOpen && (
-            <div className="pb-1 [&>button]:pl-14 [&>button]:py-2.5 [&>button]:text-sm">
-              <MenuItem
-                icon={<FileJson className="size-5" />}
-                label={intl.formatMessage({ id: 'note.moreMenu.viewJson', defaultMessage: 'View Event JSON' })}
-                onClick={onViewEventJson}
-              />
-              {isRestorable && (
-                <MenuItem
-                  icon={<FilePenLine className="size-5" />}
-                  label={intl.formatMessage({ id: 'note.moreMenu.editJson', defaultMessage: 'Edit Event JSON' })}
-                  onClick={onEditEventJson}
-                />
-              )}
-              {isRestorable && (
-                <MenuItem
-                  icon={<RotateCcw className="size-5" />}
-                  label={intl.formatMessage({ id: 'note.moreMenu.restore', defaultMessage: 'Restore previous version' })}
-                  onClick={onRestore}
-                />
-              )}
-              <MenuItem
-                icon={<Bug className="size-5" />}
-                label={intl.formatMessage({ id: 'note.moreMenu.reportBug', defaultMessage: 'Report a bug with this post' })}
-                onClick={onReportBug}
-              />
-            </div>
+        <MenuAdvanced
+          label={<FormattedMessage id="note.moreMenu.advanced" defaultMessage="Advanced" />}
+          open={advancedOpen}
+          onOpenChange={setAdvancedOpen}
+        >
+          <MenuItem
+            icon={<FileJson className="size-5" />}
+            label={intl.formatMessage({ id: 'note.moreMenu.viewJson', defaultMessage: 'View Event JSON' })}
+            onClick={onViewEventJson}
+          />
+          {isRestorable && (
+            <MenuItem
+              icon={<FilePenLine className="size-5" />}
+              label={intl.formatMessage({ id: 'note.moreMenu.editJson', defaultMessage: 'Edit Event JSON' })}
+              onClick={onEditEventJson}
+            />
           )}
-        </div>
+          {isRestorable && (
+            <MenuItem
+              icon={<RotateCcw className="size-5" />}
+              label={intl.formatMessage({ id: 'note.moreMenu.restore', defaultMessage: 'Restore previous version' })}
+              onClick={onRestore}
+            />
+          )}
+          <MenuItem
+            icon={<Bug className="size-5" />}
+            label={intl.formatMessage({ id: 'note.moreMenu.reportBug', defaultMessage: 'Report a bug with this post' })}
+            onClick={onReportBug}
+          />
+        </MenuAdvanced>
 
         <MenuDivider />
 
-        <div className="py-1">
-          <Button
-            variant="ghost"
-            className="w-full h-auto py-3 text-[15px] font-medium text-muted-foreground can-hover:bg-secondary/60 rounded-none"
-            onClick={close}
-          >
-            <FormattedMessage id="note.moreMenu.close" defaultMessage="Close" />
-          </Button>
-        </div>
+        <MenuCloseButton onClick={close}>
+          <FormattedMessage id="note.moreMenu.close" defaultMessage="Close" />
+        </MenuCloseButton>
       </AdaptiveDialogContent>
     </AdaptiveDialog>
   );
