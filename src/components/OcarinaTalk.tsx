@@ -192,11 +192,19 @@ function useNative(box: RefObject<HTMLDivElement | null>, from: RefObject<HTMLDi
     const ctx = c?.getContext('2d');
     if (!b || !c || !root || !ctx) return;
     const at = b.getBoundingClientRect();
+    // Measured rects carry the box's transform in them — it opens by scaling
+    // up from a tenth of its height — so take that scale back out. Drawn from
+    // the scaled rects, the words went into a canvas a tenth as tall and
+    // showed as a dark smear for the frames the box took to open.
+    const [wide, tall] = [b.offsetWidth, b.offsetHeight];
+    if (!wide || !tall) return;
+    const [scaleX, scaleY] = [at.width / wide, at.height / tall];
+    if (!scaleX || !scaleY) return;
     const style = getComputedStyle(root);
     const size = parseFloat(style.fontSize);
     /** How big one of the console's pixels is here. */
     const px = (parseFloat(style.lineHeight) || size * 1.28) / NATIVE_LINE;
-    const [w, h] = [Math.ceil(at.width / px), Math.ceil(at.height / px)];
+    const [w, h] = [Math.ceil(wide / px), Math.ceil(tall / px)];
     if (c.width !== w || c.height !== h) [c.width, c.height] = [w, h];
     c.style.width = `${w * px}px`;
     c.style.height = `${h * px}px`;
@@ -216,8 +224,8 @@ function useNative(box: RefObject<HTMLDivElement | null>, from: RefObject<HTMLDi
         range.setEnd(node, i + 1);
         const r = range.getClientRects()[0];
         if (!r) continue;
-        const x = (r.left - at.left) / px;
-        const y = ((r.top + r.bottom) / 2 - at.top) / px;
+        const x = (r.left - at.left) / scaleX / px;
+        const y = ((r.top + r.bottom) / 2 - at.top) / scaleY / px;
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = '#000';
         ctx.fillText(text[i], x + 1, y + 1);
