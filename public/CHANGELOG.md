@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.46.9] - 2026-11-29
+
+Play any post as an ocarina song: Ditto composes a tune from its words, names it, and lets you share it with credit to the author. The post menu is regrouped with round quick actions up top and the techy tools tucked away, and the profile and account menus match it. Plus strikethrough text, a notification dot that ignores spam and muted stuff, exact bitcoin and monero payment amounts, and wallets that get checked before they're saved.
+
+### Added
+- Play any post as a short ocarina song composed from its words, named after them, and share it as a quote crediting the author; songs show up in feeds, search, quotes, the Ditto feed and their own Ocarina page
+- Strike through ~~text~~ in notes
+- Armada in the sidebar's Social section, one tap from your feed to your messages
+- Apps opened inside Ditto can remember access to their own private data until you close them, while your wallet backup and settings still ask every time
+
+### Changed
+- The post menu is regrouped: round quick actions up top, labelled groups for your feed, the author and your own posts, and the raw data and bug tools folded under Advanced
+- Closing a dialog opened from the post menu brings you back to the menu
+- The profile menu opens with the person's banner and avatar, with round buttons to copy, share, write a letter or message them
+- Account, repost, zap and other menus get rounded row highlights and softer dividers, and dialogs and the people list page swap full-width lines for inset ones
+- Onboarding only suggests people from the Discover network
+- Ditto's own kinds of posts aren't crowded out of the Ditto feed
+- Notifications from blank, unconnected accounts are folded away
+- Spam replies hiding behind lure hashtags, or nested under real replies, are folded away
+- Logging in with the Din and Tenna extensions follows their updated connection, and logging out hands the account back to them
+- Wallets are checked before they're saved, and if a saved wallet goes quiet during a zap you get the invoice to pay another way
+
+### Fixed
+- The notification dot no longer lights up for spam or for anything your mutes hide
+- Paying a bitcoin request sends exactly the amount asked, including when amounts are shown in dollars
+- Paying a monero request sends the exact amount instead of rounding it
+- A tall lone image in a quoted post no longer stretches the quote
+- Profile banners no longer push the page into a sideways scroll on phones
+- The Follow All button's arrow sits centred in its half of the button
+
 ## [2.46.8] - 2026-11-25
 
 Curate the curators: choose the people and lists behind your Ditto feed under Settings → Home Feed. Themes with a background image get a slider for how see-through the panels over it are. Plus notifications that respect your whole mute list on every device, smarter spam folding that catches look-alike letters and leaves real replies alone, reactions that tell you when they didn't send, and account switching that keeps each account's settings its own.
