@@ -414,6 +414,8 @@ export const EncryptedSettingsSchema = z.looseObject({
     comments: z.boolean().optional(),
     badges: z.boolean().optional(),
     letters: z.boolean().optional(),
+    highlights: z.boolean().optional(),
+    quizzes: z.boolean().optional(),
     onlyFollowing: z.boolean().optional(),
   }).optional(),
   lastSync: z.number().optional(),
