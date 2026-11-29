@@ -1,6 +1,7 @@
 import { createContext, useContext, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 
@@ -44,9 +45,17 @@ interface AdaptiveDialogContentProps extends Omit<ComponentPropsWithoutRef<typeo
   className?: string;
   /** Classes for the sheet's body (phones), a scrolling flex column. */
   sheetClassName?: string;
+  /**
+   * On wide screens, scroll the dialog's body with a scrollbar that floats
+   * over the content instead of taking width from it, so the layout doesn't
+   * shift when the body grows tall enough to scroll. Give `className` a
+   * max height and no `overflow-y-auto`; the scroll area fills it. Phones
+   * already hide scrollbars, so the sheet is unchanged.
+   */
+  overlayScrollbar?: boolean;
 }
 
-export function AdaptiveDialogContent({ className, sheetClassName, children, ...props }: AdaptiveDialogContentProps) {
+export function AdaptiveDialogContent({ className, sheetClassName, overlayScrollbar, children, ...props }: AdaptiveDialogContentProps) {
   const asSheet = useContext(AsSheetContext);
 
   if (asSheet) {
@@ -56,6 +65,19 @@ export function AdaptiveDialogContent({ className, sheetClassName, children, ...
           {children}
         </div>
       </DrawerContent>
+    );
+  }
+
+  if (overlayScrollbar) {
+    return (
+      <DialogContent className={cn('block overflow-hidden', className)} {...props}>
+        {/* Each level inherits the dialog's max height, so the viewport is
+            what scrolls; a percentage height wouldn't resolve against a
+            max-height alone. */}
+        <ScrollArea className="max-h-[inherit] [&>[data-radix-scroll-area-viewport]]:max-h-[inherit]">
+          {children}
+        </ScrollArea>
+      </DialogContent>
     );
   }
 

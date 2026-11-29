@@ -17,6 +17,8 @@ interface ReportEventProps {
   pubkey?: never;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called when the dialog closes because it finished, not because it was dismissed. */
+  onDone?: () => void;
 }
 
 interface ReportProfileProps {
@@ -25,6 +27,8 @@ interface ReportProfileProps {
   event?: never;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called when the dialog closes because it finished, not because it was dismissed. */
+  onDone?: () => void;
 }
 
 type ReportDialogProps = ReportEventProps | ReportProfileProps;
@@ -56,7 +60,7 @@ const REPORT_TYPES: { value: ReportType; label: MessageDescriptor; description: 
   { value: 'other', label: messages.otherLabel, description: messages.otherDescription },
 ];
 
-export function ReportDialog({ event, pubkey, open, onOpenChange }: ReportDialogProps) {
+export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: ReportDialogProps) {
   const intl = useIntl();
   const { user } = useCurrentUser();
   const { mutateAsync: publishEvent, isPending } = useNostrPublish();
@@ -84,6 +88,7 @@ export function ReportDialog({ event, pubkey, open, onOpenChange }: ReportDialog
       toast({ title: intl.formatMessage({ id: 'reportDialog.submitted', defaultMessage: 'Report submitted' }) });
       setReportType('');
       setDetails('');
+      onDone?.();
       onOpenChange(false);
     } catch {
       toast({

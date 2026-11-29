@@ -1,5 +1,5 @@
 import { profileName } from '@/lib/getDisplayName';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { nip19 } from 'nostr-tools';
 import { useNavigate } from 'react-router-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -231,6 +231,31 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
 
   const bookmarked = isBookmarked(event.id);
 
+  // A dialog opened from the menu hands back to the menu when it's dismissed,
+  // so backing out of one lands where you started. One that finished its job
+  // (report sent, post deleted, mention posted…) calls `markDone` first, and
+  // closes for good. The delete and hide confirmations close by setting their
+  // state directly on success, which skips `backToMenu` the same way.
+  const doneRef = useRef(false);
+  const markDone = () => { doneRef.current = true; };
+  const openFromMenu = (setDialogOpen: (open: boolean) => void) => {
+    onOpenChange(false);
+    doneRef.current = false;
+    setTimeout(() => setDialogOpen(true), 150);
+  };
+  const backToMenu = (setDialogOpen: (open: boolean) => void) => (next: boolean) => {
+    setDialogOpen(next);
+    if (next) return;
+    // Wait out the dialog's close (and any onSuccess that runs after it).
+    setTimeout(() => {
+      if (doneRef.current) {
+        doneRef.current = false;
+        return;
+      }
+      onOpenChange(true);
+    }, 200);
+  };
+
   // Mounted only while open (a feed holds hundreds of these), and for the
   // length of the close after, so the sheet or dialog animates away.
   const { mounted: menuMounted } = usePresence(open, MENU_EXIT_MS);
@@ -395,62 +420,37 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
           onTogglePin={handleTogglePin}
           onMuteConversation={handleMuteConversation}
           onMuteUser={handleMuteUser}
-          onReport={() => {
-            onOpenChange(false);
-            setTimeout(() => setReportOpen(true), 150);
-          }}
-          onMention={() => {
-            onOpenChange(false);
-            setTimeout(() => setMentionComposeOpen(true), 150);
-          }}
-          onReportBug={() => {
-            onOpenChange(false);
-            setTimeout(() => setBugReportOpen(true), 150);
-          }}
-          onAddToList={() => {
-            onOpenChange(false);
-            setTimeout(() => setAddToListOpen(true), 150);
-          }}
-          onViewEventJson={() => {
-            onOpenChange(false);
-            setTimeout(() => setEventJsonOpen(true), 150);
-          }}
+          onReport={() => openFromMenu(setReportOpen)}
+          onMention={() => openFromMenu(setMentionComposeOpen)}
+          onReportBug={() => openFromMenu(setBugReportOpen)}
+          onAddToList={() => openFromMenu(setAddToListOpen)}
+          onViewEventJson={() => openFromMenu(setEventJsonOpen)}
           onPlayOcarina={() => {
             // Wake audio inside the tap; the song starts once its dialog opens.
             primeOcarina();
-            onOpenChange(false);
-            setTimeout(() => setOcarinaOpen(true), 150);
+            openFromMenu(setOcarinaOpen);
           }}
-          onEditEventJson={() => {
-            onOpenChange(false);
-            setTimeout(() => setEditJsonOpen(true), 150);
-          }}
+          onEditEventJson={() => openFromMenu(setEditJsonOpen)}
           onDelete={() => {
-            onOpenChange(false);
             setDeleteMedia(false);
-            setTimeout(() => setDeleteConfirmOpen(true), 150);
+            openFromMenu(setDeleteConfirmOpen);
           }}
-          onRestore={() => {
-            onOpenChange(false);
-            setTimeout(() => setRecoveryOpen(true), 150);
-          }}
+          onRestore={() => openFromMenu(setRecoveryOpen)}
           hideFromFeedType={feedKindLabel}
-          onHideFromFeed={() => {
-            onOpenChange(false);
-            setTimeout(() => setHideConfirmOpen(true), 150);
-          }}
+          onHideFromFeed={() => openFromMenu(setHideConfirmOpen)}
         />
       )}
 
-      <ReportDialog event={event} open={reportOpen} onOpenChange={setReportOpen} />
+      <ReportDialog event={event} open={reportOpen} onOpenChange={backToMenu(setReportOpen)} onDone={markDone} />
 
-      <BugReportDialog event={event} open={bugReportOpen} onOpenChange={setBugReportOpen} />
+      <BugReportDialog event={event} open={bugReportOpen} onOpenChange={backToMenu(setBugReportOpen)} onDone={markDone} />
 
-      <OcarinaSongDialog event={event} open={ocarinaOpen} onOpenChange={setOcarinaOpen} />
+      <OcarinaSongDialog event={event} open={ocarinaOpen} onOpenChange={backToMenu(setOcarinaOpen)} onDone={markDone} />
 
       <ReplyComposeModal
         open={mentionComposeOpen}
-        onOpenChange={setMentionComposeOpen}
+        onOpenChange={backToMenu(setMentionComposeOpen)}
+        onSuccess={markDone}
         initialContent={mentionContent}
         title={intl.formatMessage({ id: 'note.moreMenu.mentionComposeTitle', defaultMessage: 'New post' })}
       />
@@ -458,21 +458,22 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
       <AddToListDialog
         pubkey={event.pubkey}
         open={addToListOpen}
-        onOpenChange={setAddToListOpen}
+        onOpenChange={backToMenu(setAddToListOpen)}
       />
 
       <EventJsonDialog
         event={event}
         nip19Id={nip19Id}
         open={eventJsonOpen}
-        onOpenChange={setEventJsonOpen}
+        onOpenChange={backToMenu(setEventJsonOpen)}
       />
 
       {isOwnPost && isReplaceableLikeKind(event.kind) && (
         <RawEventEditDialog
           event={event}
           open={editJsonOpen}
-          onOpenChange={setEditJsonOpen}
+          onOpenChange={backToMenu(setEditJsonOpen)}
+          onDone={markDone}
           fromMenu
         />
       )}
@@ -480,11 +481,12 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
       <EventRecoveryDialog
         event={event}
         open={recoveryOpen}
-        onOpenChange={setRecoveryOpen}
+        onOpenChange={backToMenu(setRecoveryOpen)}
+        onDone={markDone}
       />
 
       {feedKind && (
-        <AlertDialog open={hideConfirmOpen} onOpenChange={setHideConfirmOpen}>
+        <AlertDialog open={hideConfirmOpen} onOpenChange={backToMenu(setHideConfirmOpen)}>
           <AlertDialogContent onClick={(e) => e.stopPropagation()}>
             <AlertDialogHeader>
               <AlertDialogTitle>
@@ -519,7 +521,7 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
         </AlertDialog>
       )}
 
-      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={backToMenu(setDeleteConfirmOpen)}>
         <AlertDialogContent onClick={(e) => e.stopPropagation()}>
           <AlertDialogHeader>
             <AlertDialogTitle><FormattedMessage id="note.moreMenu.deleteConfirm.title" defaultMessage="Delete post?" /></AlertDialogTitle>
@@ -661,7 +663,8 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
   return (
     <AdaptiveDialog open={open} onOpenChange={onOpenChange}>
       <AdaptiveDialogContent
-        className="max-w-md max-h-[85dvh] p-0 gap-0 grid-cols-[minmax(0,1fr)] rounded-2xl overflow-y-auto [&>button]:hidden"
+        className="max-w-md max-h-[85dvh] p-0 rounded-2xl [&>button]:hidden"
+        overlayScrollbar
         aria-describedby={undefined}
       >
         <AdaptiveDialogTitle className="sr-only"><FormattedMessage id="note.moreMenu.title" defaultMessage="Post options" /></AdaptiveDialogTitle>

@@ -28,6 +28,8 @@ interface RawEventEditDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Opened from the event's own menu, which also offers restoring an older version. */
   fromMenu?: boolean;
+  /** Called when the dialog closes because it finished, not because it was dismissed. */
+  onDone?: () => void;
 }
 
 /** Most added or removed tags listed in the preview, each way. */
@@ -40,7 +42,7 @@ const MAX_TAG_LINES = 50;
  * problem the event didn't already have. Before publishing it checks the
  * relays for a newer version, so it never overwrites a change made elsewhere.
  */
-export function RawEventEditDialog({ event, open, onOpenChange, fromMenu }: RawEventEditDialogProps) {
+export function RawEventEditDialog({ event, open, onOpenChange, fromMenu, onDone }: RawEventEditDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -53,13 +55,13 @@ export function RawEventEditDialog({ event, open, onOpenChange, fromMenu }: RawE
             <FormattedMessage id="rawEvent.edit.title" defaultMessage="Edit Event JSON" />
           </DialogTitle>
         </DialogHeader>
-        {open && <EditorBody key={event.id} event={event} fromMenu={fromMenu} onClose={() => onOpenChange(false)} />}
+        {open && <EditorBody key={event.id} event={event} fromMenu={fromMenu} onClose={() => onOpenChange(false)} onDone={onDone} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function EditorBody({ event, fromMenu, onClose }: { event: NostrEvent; fromMenu?: boolean; onClose: () => void }) {
+function EditorBody({ event, fromMenu, onClose, onDone }: { event: NostrEvent; fromMenu?: boolean; onClose: () => void; onDone?: () => void }) {
   const intl = useIntl();
   const { nostr } = useNostr();
   const { store } = useNostrStorage();
@@ -107,6 +109,7 @@ function EditorBody({ event, fromMenu, onClose }: { event: NostrEvent; fromMenu?
       if (published.kind === 3) queryClient.invalidateQueries({ queryKey: ['follow-list', published.pubkey] });
       if (published.kind === 10002) queryClient.setQueryData(['relayList', published.pubkey], published);
       toast({ title: intl.formatMessage({ id: 'rawEvent.edit.published', defaultMessage: 'Changes published' }) });
+      onDone?.();
       onClose();
     } catch (err) {
       const { title, description, values } = describePublishError(err);

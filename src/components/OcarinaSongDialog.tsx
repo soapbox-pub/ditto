@@ -24,6 +24,8 @@ interface OcarinaSongDialogProps {
   event: NostrEvent;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called when the dialog closes to hand off to the quote composer, not because it was dismissed. */
+  onDone?: () => void;
 }
 
 /**
@@ -32,7 +34,7 @@ interface OcarinaSongDialogProps {
  * 1853, crediting the post's author) and opens a quote of the post with the
  * song in it.
  */
-export function OcarinaSongDialog({ event, open, onOpenChange }: OcarinaSongDialogProps) {
+export function OcarinaSongDialog({ event, open, onOpenChange, onDone }: OcarinaSongDialogProps) {
   const intl = useIntl();
   const [shared, setShared] = useState<NostrEvent | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -56,6 +58,7 @@ export function OcarinaSongDialog({ event, open, onOpenChange }: OcarinaSongDial
             event={event}
             onShared={setShared}
             onCompose={() => {
+              onDone?.();
               onOpenChange(false);
               setTimeout(() => setComposeOpen(true), 150);
             }}

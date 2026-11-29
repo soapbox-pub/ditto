@@ -24,6 +24,8 @@ interface EventRecoveryDialogProps {
   event: NostrEvent;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called when the dialog closes because it finished, not because it was dismissed. */
+  onDone?: () => void;
 }
 
 /**
@@ -39,7 +41,7 @@ interface EventRecoveryDialogProps {
  * addressable kinds), relays would either reject the request or return an
  * unbounded firehose.
  */
-export function EventRecoveryDialog({ event, open, onOpenChange }: EventRecoveryDialogProps) {
+export function EventRecoveryDialog({ event, open, onOpenChange, onDone }: EventRecoveryDialogProps) {
   const close = () => onOpenChange(false);
 
   return (
@@ -52,7 +54,7 @@ export function EventRecoveryDialog({ event, open, onOpenChange }: EventRecovery
       <VersionHistoryBody>
         {/* Mounting key forces a fresh refetch each time the dialog reopens
             so a user who rapidly edits, then reopens, sees the latest history. */}
-        {open && <RecoveryContent key={event.id} event={event} onClose={close} />}
+        {open && <RecoveryContent key={event.id} event={event} onClose={close} onDone={onDone} />}
       </VersionHistoryBody>
     </VersionHistoryDialog>
   );
@@ -61,9 +63,10 @@ export function EventRecoveryDialog({ event, open, onOpenChange }: EventRecovery
 interface RecoveryContentProps {
   event: NostrEvent;
   onClose: () => void;
+  onDone?: () => void;
 }
 
-function RecoveryContent({ event, onClose }: RecoveryContentProps) {
+function RecoveryContent({ event, onClose, onDone }: RecoveryContentProps) {
   const { nostr } = useNostr();
   const { mutateAsync: publishEvent } = useNostrPublish();
   const { toast } = useToast();
@@ -135,6 +138,7 @@ function RecoveryContent({ event, onClose }: RecoveryContentProps) {
       });
 
       queryClient.invalidateQueries({ queryKey });
+      onDone?.();
       onClose();
     } catch (error) {
       console.error('Failed to restore event:', error);

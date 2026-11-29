@@ -27,6 +27,8 @@ interface BugReportDialogProps {
   event?: NostrEvent;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called when the dialog closes because it finished, not because it was dismissed. */
+  onDone?: () => void;
 }
 
 interface Screenshot {
@@ -48,7 +50,7 @@ function describeDevice(path: string): string {
  * Files a NIP-34 issue (kind 1621) against Ditto's repository, optionally
  * quoting the post the bug appeared on.
  */
-export function BugReportDialog({ event, open, onOpenChange }: BugReportDialogProps) {
+export function BugReportDialog({ event, open, onOpenChange, onDone }: BugReportDialogProps) {
   const intl = useIntl();
   const navigate = useNavigate();
   const location = useLocation();
@@ -108,6 +110,7 @@ export function BugReportDialog({ event, open, onOpenChange }: BugReportDialogPr
       setSubject('');
       setDescription('');
       setScreenshots([]);
+      onDone?.();
       onOpenChange(false);
       navigate(`/${nip19.neventEncode({ id: issue.id, author: issue.pubkey, kind: issue.kind, relays: DITTO_REPO_RELAYS.slice(0, 2) })}`);
     } catch (error) {
