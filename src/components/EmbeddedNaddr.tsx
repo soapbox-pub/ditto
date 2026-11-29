@@ -88,12 +88,14 @@ function extractMetadata(event: NostrEvent): {
   // Try parsing JSON content for additional metadata
   if (event.content) {
     try {
-      const parsed = JSON.parse(event.content);
+      const parsed: unknown = JSON.parse(event.content);
       if (typeof parsed === 'object' && parsed !== null) {
-        if (!title && parsed.title) title = parsed.title;
-        if (!description && parsed.description) description = parsed.description;
-        if (!image && parsed.images?.[0]) image = parsed.images[0];
-        if (!image && parsed.image) image = parsed.image;
+        // Anyone's content: take only strings, or a numeric title crashes the embed.
+        const p = parsed as Record<string, unknown>;
+        const asString = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+        title ||= asString(p.title);
+        description ||= asString(p.description);
+        image ||= (Array.isArray(p.images) ? asString(p.images[0]) : undefined) ?? asString(p.image);
       }
     } catch {
       // Content is not JSON — use it as description fallback

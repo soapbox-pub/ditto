@@ -277,6 +277,7 @@ import { parseAddr } from "@/lib/parseAddr";
 import { COMMENT_KINDS, getParentEventId, getParentEventHints, isReplyEvent, type ParentEventHints } from "@/lib/nostrEvents";
 import { shareOrCopy } from "@/lib/share";
 import { parseProfileImeta } from "@/lib/profileImeta";
+import { parseMetadataContent } from "@/lib/metadataSchema";
 import { cn } from "@/lib/utils";
 import { prefersReducedMotion } from "@/lib/motion";
 import { impactLight } from "@/lib/haptics";
@@ -2577,8 +2578,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
 
       {/* Kind 0 — Profile: show the ProfileCard directly, no action header */}
       {isProfile && (() => {
-        let parsedMeta: Record<string, unknown> = {};
-        try { parsedMeta = JSON.parse(event.content); } catch { /* ignore */ }
+        const parsedMeta = parseMetadataContent(event.content);
         return (
           <article ref={focusedPostRef} className="px-4 pt-3 pb-0">
             <ProfileCard pubkey={event.pubkey} metadata={parsedMeta} imeta={parseProfileImeta(event.tags, parsedMeta)} gated />

@@ -25,6 +25,7 @@ import { useToast } from '@/hooks/useToast';
 import { ACTIVE_THEME_KIND, parseActiveProfileTheme } from '@/lib/themeEvent';
 import { coreToTokens } from '@/themes';
 import { User, Users, Palette } from 'lucide-react';
+import { metadataSchema } from '@/lib/metadataSchema';
 
 export type ProfileRecoveryTab = 'profile' | 'follows' | 'theme';
 
@@ -37,11 +38,8 @@ interface ProfileRecoveryDialogProps {
 
 /** Parse kind 0 content into NostrMetadata, returning undefined on failure. */
 function parseMetadata(content: string): NostrMetadata | undefined {
-  try {
-    return JSON.parse(content) as NostrMetadata;
-  } catch {
-    return undefined;
-  }
+  const result = metadataSchema.safeParse(content);
+  return result.success ? result.data : undefined;
 }
 
 /** Extracts HSL color string for inline styles. */

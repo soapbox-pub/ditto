@@ -1,5 +1,6 @@
 import type { NostrEvent, NostrMetadata } from '@nostrify/nostrify';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
+import { parseMetadataContent } from '@/lib/metadataSchema';
 
 /** Get a tag value by name. */
 function getTag(tags: string[][], name: string): string | undefined {
@@ -8,12 +9,7 @@ function getTag(tags: string[][], name: string): string | undefined {
 
 /** Parse kind-0-style metadata from the content field. */
 function parseHandlerMetadata(content: string): NostrMetadata {
-  if (!content) return {};
-  try {
-    return JSON.parse(content) as NostrMetadata;
-  } catch {
-    return {};
-  }
+  return parseMetadataContent(content);
 }
 
 /** Get the website URL, preferring metadata over NIP-89 `web` handler tags. */

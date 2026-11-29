@@ -213,14 +213,14 @@ import { isVineMuted, setVineMuted } from "@/lib/vineGlobalMute";
 import { parseProfileImeta } from "@/lib/profileImeta";
 import { isSlideRender } from "@/lib/pushTransition";
 import { sanitizeUrl } from "@/lib/sanitizeUrl";
+import { parseMetadataContent } from "@/lib/metadataSchema";
 import { prefersReducedMotion } from "@/lib/motion";
 import { impactLight } from "@/lib/haptics";
 
 
 /** Profile card for use in feeds (kind 0). */
 function ProfileCardContent({ event }: { event: NostrEvent }) {
-  let metadata: Record<string, unknown> = {};
-  try { metadata = JSON.parse(event.content); } catch { /* ignore */ }
+  const metadata = parseMetadataContent(event.content);
   return (
     <div className="mt-2" onClick={(e) => e.stopPropagation()}>
       <ProfileCard pubkey={event.pubkey} metadata={metadata} imeta={parseProfileImeta(event.tags, metadata)} showNip05={false} gated />

@@ -1,4 +1,4 @@
-import { NSchema as n } from '@nostrify/nostrify';
+import { NSchema as n, type NostrMetadata } from '@nostrify/nostrify';
 import { z } from 'zod';
 
 import { parseNip05Address } from '@/lib/nip05';
@@ -25,6 +25,39 @@ export const metadataSchema = n.json().pipe(n.metadata().extend({
   picture: imageUrlSchema,
   banner: imageUrlSchema,
 }));
+
+/**
+ * Kind-0-style JSON content (profiles, app handlers) → metadata with every
+ * standard field type-checked; `{}` when the content isn't a JSON object.
+ * Anyone can publish anything here, so never `JSON.parse(...) as NostrMetadata`.
+ */
+export function parseMetadataContent(content: string | undefined): NostrMetadata {
+  const result = metadataSchema.safeParse(content ?? '');
+  return result.success ? result.data : {};
+}
+
+/**
+ * Kind 0 custom `fields` (`[[label, value], ...]`), keeping only string pairs.
+ * The values are rendered and `.trim()`med directly, so a numeric label from
+ * any profile would otherwise crash whoever views it.
+ */
+export function parseProfileFields(content: string | undefined): Array<{ label: string; value: string }> {
+  try {
+    const parsed: unknown = JSON.parse(content ?? '');
+    if (!parsed || typeof parsed !== 'object') return [];
+    const fields = (parsed as Record<string, unknown>).fields;
+    if (!Array.isArray(fields)) return [];
+    const out: Array<{ label: string; value: string }> = [];
+    for (const f of fields) {
+      if (Array.isArray(f) && typeof f[0] === 'string' && typeof f[1] === 'string') {
+        out.push({ label: f[0], value: f[1] });
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
 
 /**
  * A kind 0 `picture` or `banner` as published, if it's any URL — including

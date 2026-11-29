@@ -145,21 +145,8 @@ import QRCode from 'qrcode';
 import { isWeatherFieldLabel } from '@/lib/weatherStation';
 import { WeatherStationCard } from '@/components/WeatherStationCard';
 import { prefersReducedMotion } from '@/lib/motion';
+import { parseProfileFields } from '@/lib/metadataSchema';
 
-/** Parse the custom "fields" array from kind 0 metadata content. */
-function parseProfileFields(content: string): Array<{ label: string; value: string }> {
-  try {
-    const parsed = JSON.parse(content);
-    if (Array.isArray(parsed?.fields)) {
-      return parsed.fields
-        .filter((f: unknown) => Array.isArray(f) && f.length >= 2)
-        .map((f: string[]) => ({ label: f[0], value: f[1] }));
-    }
-  } catch {
-    // Invalid JSON
-  }
-  return [];
-}
 
 // useFollowList is now imported from @/hooks/useFollowActions
 

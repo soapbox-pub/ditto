@@ -14,6 +14,7 @@ import { parseAddr } from '@/lib/parseAddr';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import { cn } from '@/lib/utils';
 import { GatedImg } from '@/components/MediaGate';
+import { parseMetadataContent } from '@/lib/metadataSchema';
 
 /** Get a tag value by name. */
 function getTag(tags: string[][], name: string): string | undefined {
@@ -27,12 +28,7 @@ function getAllTags(tags: string[][], name: string): string[] {
 
 /** Parse kind-0-style metadata from the content field. */
 function parseHandlerMetadata(content: string): NostrMetadata {
-  if (!content) return {};
-  try {
-    return JSON.parse(content) as NostrMetadata;
-  } catch {
-    return {};
-  }
+  return parseMetadataContent(content);
 }
 
 /** Get the website URL from web handler tags or metadata. */

@@ -14,7 +14,7 @@ import { useRecordedNcryptsec } from '@/lib/keyLock';
 import { markKeyBackedUp } from '@/lib/keyBackup';
 import { KeyPasswordSettings, RevealKeyWithPassword } from '@/components/KeyPasswordSettings';
 import { fetchFreshEvent } from '@/lib/fetchFreshEvent';
-import { publishedImageUrl } from '@/lib/metadataSchema';
+import { parseProfileFields, publishedImageUrl } from '@/lib/metadataSchema';
 import { parseNip05Address } from '@/lib/nip05';
 import { parseBirthdayFromContent, daysInMonth, type Birthday } from '@/lib/birthday';
 import { useLayoutOptions, useNavHidden } from '@/contexts/LayoutContext';
@@ -491,23 +491,15 @@ export function ProfileSettings() {
   // Parse existing custom fields from raw event
   const parseFields = (): Array<{ label: string; value: string; type: 'text' | 'wallet' | 'media'; accept?: string }> => {
     if (!event) return [];
-    try {
-      const parsed = JSON.parse(event.content);
-      if (Array.isArray(parsed.fields)) {
-        return parsed.fields
-          .filter((f: unknown) => Array.isArray(f) && f.length >= 2)
-          .map((f: string[]) => {
-            const type = inferFieldType(f[0], f[1]);
-            // Ensure wallet labels carry the $ prefix so the Select value matches (e.g. "BTC" → "$BTC")
-            const label = type === 'wallet' && !f[0].startsWith('$')
-              ? `$${f[0].toUpperCase()}`
-              : f[0];
-            const accept = type === 'media' ? inferAcceptFromValue(f[1]) : undefined;
-            return { label, value: f[1], type, accept };
-          });
-      }
-    } catch { /* ignore */ }
-    return [];
+    return parseProfileFields(event.content).map(({ label: rawLabel, value }) => {
+      const type = inferFieldType(rawLabel, value);
+      // Ensure wallet labels carry the $ prefix so the Select value matches (e.g. "BTC" → "$BTC")
+      const label = type === 'wallet' && !rawLabel.startsWith('$')
+        ? `$${rawLabel.toUpperCase()}`
+        : rawLabel;
+      const accept = type === 'media' ? inferAcceptFromValue(value) : undefined;
+      return { label, value, type, accept };
+    });
   };
 
   const parseShape = (): string => {

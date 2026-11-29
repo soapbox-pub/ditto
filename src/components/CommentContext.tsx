@@ -43,6 +43,7 @@ import { isNsiteKind, NSITE_SNAPSHOT_KIND } from '@/lib/nsiteSubdomain';
 import { parseAddr } from '@/lib/parseAddr';
 import { cardPrimaryImage } from '@/lib/scryfall';
 import { getZapAmountSats, getZapSenderPubkey } from '@/lib/zapHelpers';
+import { parseMetadataContent } from '@/lib/metadataSchema';
 
 
 /** Default classes shared by all comment context rows. */
@@ -478,11 +479,8 @@ function getEventDisplayName(intl: IntlShape, event: NostrEvent): { text: string
 
   // NIP-89 apps: name lives in JSON content, not in tags
   if (event.kind === 31990) {
-    try {
-      const meta = JSON.parse(event.content);
-      const appName = meta?.name || event.tags.find(([n]) => n === 'name')?.[1];
-      if (appName) return { text: intl.formatMessage(TITLED.app, { title: appName }), icon };
-    } catch { /* fall through */ }
+    const appName = parseMetadataContent(event.content).name || event.tags.find(([n]) => n === 'name')?.[1];
+    if (appName) return { text: intl.formatMessage(TITLED.app, { title: appName }), icon };
     return { text: intl.formatMessage(KIND_LABEL.app), icon };
   }
 
