@@ -32,6 +32,7 @@ const CURATED_KINDS = [
   31124, // Blobbi
   2256,  // Tarot Readings
   2473,  // Bird Detections
+  1853,  // Ocarina Songs
   1068,  // Polls (NIP-88)
 ];
 

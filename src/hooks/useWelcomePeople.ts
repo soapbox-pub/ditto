@@ -9,6 +9,7 @@ import { DITTO_RELAY, NGIT_RELAY } from '@/lib/appRelays';
 import { parseImetaEntries, type ImetaEntry } from '@/lib/imeta';
 import { parseMusicTrack, type ParsedMusicTrack } from '@/lib/musicHelpers';
 import { isNostrId } from '@/lib/nostrId';
+import { OCARINA_SONG_KIND, parseSong } from '@/lib/ocarinaSong';
 import { isHashtagStuffed, isOffTopicEvent, isSparseCollection, OFF_TOPIC, OFF_TOPIC_BUILD, SAFE_SEARCH } from '@/lib/newcomerFilter';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import { parseThemeDefinition, THEME_DEFINITION_KIND, type ThemeDefinition } from '@/lib/themeEvent';
@@ -304,6 +305,9 @@ export function isWelcomeWork(event: NostrEvent): boolean {
       return !!themeOf(event);
     case TRACK_KIND:
       return !!trackOf(event);
+    case OCARINA_SONG_KIND:
+      // The staff is the card, so a song whose notes don't parse has nothing to show.
+      return !!parseSong(event);
   }
   if (DITTO_KINDS.includes(event.kind)) {
     const thing = dittoThingOf(event);
