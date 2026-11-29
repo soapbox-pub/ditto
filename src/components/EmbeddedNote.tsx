@@ -1172,6 +1172,7 @@ function EmbeddedNoteCard({
                   images={previewMedia.images}
                   maxVisible={4}
                   maxGridHeight="320px"
+                  maxSingleHeight="320px"
                   imetaMap={imetaMap}
                   className="mt-1.5"
                 />

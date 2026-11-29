@@ -42,6 +42,8 @@ interface ImageGalleryProps {
   maxVisible?: number;
   /** Max height for images in the grid. */
   maxGridHeight?: string;
+  /** Max height for a lone image (default 85dvh). Taller images are cropped to fit. */
+  maxSingleHeight?: string;
   /**
    * Optional map from image URL to imeta metadata (dim, blurhash).
    * Used to size skeleton placeholders correctly before the image loads.
@@ -80,6 +82,7 @@ function ImageGalleryInner({
   className,
   maxVisible = 4,
   maxGridHeight = '400px',
+  maxSingleHeight = '85dvh',
   imetaMap,
   lightboxBottomBar,
   lightboxTopBarLeft,
@@ -153,6 +156,7 @@ function ImageGalleryInner({
             index={i}
             visibleCount={visibleImages.length}
             maxGridHeight={maxGridHeight}
+            maxSingleHeight={maxSingleHeight}
             overflow={i === visibleImages.length - 1 ? overflow : 0}
             onOpen={openLightbox}
             dim={imetaMap?.get(url)?.dim}
@@ -196,6 +200,7 @@ const GridImage = memo(function GridImage({
   index,
   visibleCount,
   maxGridHeight,
+  maxSingleHeight,
   overflow,
   onOpen,
   dim,
@@ -206,6 +211,7 @@ const GridImage = memo(function GridImage({
   index: number;
   visibleCount: number;
   maxGridHeight: string;
+  maxSingleHeight: string;
   overflow: number;
   /** Called with this tile's `index`; stable across renders so the tile can memoize. */
   onOpen: (index: number, e: React.MouseEvent) => void;
@@ -252,13 +258,13 @@ const GridImage = memo(function GridImage({
   // The button container owns all sizing so that both the placeholder and the
   // <img> can be absolutely positioned to fill it cleanly.
   //
-  // - Single image with dim or probed ratio → aspect-ratio drives the height naturally, capped at 85dvh
+  // - Single image with dim or probed ratio → aspect-ratio drives the height naturally, capped at maxSingleHeight
   // - Single image without dim (loading)    → fallback min-height of 200px until probed
   // - Grid tile                             → fixed height derived from maxGridHeight
   const containerStyle: React.CSSProperties = isSingle
     ? {
         aspectRatio,
-        maxHeight: '85dvh',
+        maxHeight: maxSingleHeight,
         minHeight: aspectRatio ? undefined : '200px',
       }
     : {
