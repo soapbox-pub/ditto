@@ -150,7 +150,7 @@ async function decryptRawSettings(
  * rest. Invalid fields are dropped: they feed the theme's `<style>` and other
  * sinks. Fields this version doesn't know pass through, as with the schema.
  */
-function validateSettings(json: Record<string, unknown>): EncryptedSettings {
+export function validateSettings(json: Record<string, unknown>): EncryptedSettings {
   const result = EncryptedSettingsSchema.safeParse(json);
   if (result.success) return result.data as EncryptedSettings;
 

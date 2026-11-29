@@ -3,11 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseBlossomServerList } from "@/lib/appBlossom";
 import { relayMetadataFromEvent } from "@/lib/appRelays";
-import { EncryptedSettingsSchema } from "@/lib/schemas";
 import { getStorageKey } from "@/lib/storageKey";
 import { useAppContext } from "./useAppContext";
 import { useCurrentUser } from "./useCurrentUser";
-import { type EncryptedSettings, setLocalSettingsSync } from "./useEncryptedSettings";
+import { type EncryptedSettings, setLocalSettingsSync, validateSettings } from "./useEncryptedSettings";
 import {
   type MuteListItem,
   parseMuteTags,
@@ -193,17 +192,15 @@ export function useInitialSync() {
               user.pubkey,
               settingsEvent.content,
             );
-            const json = JSON.parse(decrypted);
-            const result = EncryptedSettingsSchema.safeParse(json);
-            if (!result.success) {
-              console.warn(
-                "Encrypted settings failed validation during initial sync:",
-                result.error.issues,
-              );
-            }
-            const parsed = (
-              result.success ? result.data : {}
-            ) as EncryptedSettings;
+            const json: unknown = JSON.parse(decrypted);
+            // Field by field, like every later read: other clients and older
+            // versions write this event too, and one field this version
+            // rejects must not throw away the rest of the user's settings.
+            const parsed: EncryptedSettings = validateSettings(
+              json !== null && typeof json === "object" && !Array.isArray(json)
+                ? (json as Record<string, unknown>)
+                : {},
+            );
 
             // Apply decrypted settings to local config (same logic as NostrSync)
             latest.current.updateConfig((current) => {
