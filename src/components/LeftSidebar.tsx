@@ -34,6 +34,7 @@ import { useUserStatus } from '@/hooks/useUserStatus';
 import { usePublishStatus } from '@/hooks/usePublishStatus';
 import { useToast } from '@/hooks/useToast';
 import { Input } from '@/components/ui/input';
+import { MenuDivider } from '@/components/ActionMenu';
 
 
 export function LeftSidebar() {
@@ -175,7 +176,7 @@ export function LeftSidebar() {
             </PopoverTrigger>
             <PopoverContent side="top" align="start" sideOffset={8} className="w-[260px] p-0 rounded-2xl shadow-xl border border-border overflow-hidden">
               {/* Current user */}
-              <Link to={userProfileUrl} onClick={() => setAccountPopoverOpen(false)} className="block p-4 border-b border-border hover:bg-secondary/60 transition-colors">
+              <Link to={userProfileUrl} onClick={() => setAccountPopoverOpen(false)} className="block p-4 hover:bg-secondary/60 transition-colors">
                 <div className="flex items-center gap-3">
                   <Avatar shape={currentUserAvatarShape} className="size-11 shrink-0">
                     <AvatarImage src={currentUser.metadata.picture} imeta={currentUser.imeta?.picture} alt={getDisplayName(currentUser)} />
@@ -192,8 +193,12 @@ export function LeftSidebar() {
                 </div>
               </Link>
 
+              {/* Sections are split by lines inset from the popover's edges,
+                  like the post menu's, rather than full-width borders. */}
+              <MenuDivider className="mx-4" />
+
               {/* Status editor */}
-              <div className="border-b border-border">
+              <div>
                 {statusEditing ? (
                   <div className="p-3 space-y-2">
                     <Input
@@ -274,8 +279,9 @@ export function LeftSidebar() {
               </div>
 
               {/* Other accounts */}
+              {otherUsers.length > 0 && <MenuDivider className="mx-4" />}
               {otherUsers.length > 0 && (
-                <div className="border-b border-border">
+                <div>
                   {otherUsers.map((account) => (
                     <button key={account.id} onClick={() => { setLogin(account.id); setAccountPopoverOpen(false); }} className="flex items-center gap-3 w-full px-4 py-3 hover:bg-secondary/60 transition-colors">
                       <Avatar shape={getAvatarShape(account.metadata)} className="size-9 shrink-0">
@@ -292,6 +298,8 @@ export function LeftSidebar() {
                   ))}
                 </div>
               )}
+
+              <MenuDivider className="mx-4" />
 
               {/* Actions */}
               <div className="py-1">
