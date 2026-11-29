@@ -169,6 +169,7 @@ const FAQ_TEMPLATE: FAQTemplateCategory[] = [
         answer: [
           defineMessage({ id: 'help.faq.directMessages.answer1', defaultMessage: '{appName} doesn\'t do chat-style DMs, but it does have **Letters**: private, encrypted letters on stationery you pick, for when you want to write someone something a little more thoughtful. Open [Letters](/letters) to read yours, or tap the **...** menu on anyone\'s profile and choose "Write a letter."' }),
           defineMessage({ id: 'help.faq.directMessages.answer2', defaultMessage: 'For back-and-forth chatting, use [Armada](https://armada.buzz). Log in with the same account and your conversations are all there. You can also jump straight into a chat from anyone\'s profile: tap the **...** menu and pick "Message on Armada."' }),
+          defineMessage({ id: 'help.faq.directMessages.answer3', defaultMessage: 'Want it closer at hand? Open **More...** in the sidebar and add **Armada** from the Social section. It then sits with your other nav items, one tap from social to messages.' }),
         ],
       },
       {

@@ -30,6 +30,7 @@ import { containsBlockedTerm } from '@/lib/blockedTerms';
 import { SearchEventResultItem } from '@/components/SearchEventResultItem';
 import { WikipediaIcon } from '@/components/icons/WikipediaIcon';
 import { formatItemLabel, searchSidebarItems, type SidebarItemDef } from '@/lib/sidebarItems';
+import { openUrl } from '@/lib/downloadFile';
 import { cn } from '@/lib/utils';
 
 interface MobileSearchSheetProps {
@@ -176,6 +177,10 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
 
   const handleSelectNavItem = useCallback((item: SidebarItemDef) => {
     handleClose();
+    if (item.external) {
+      openUrl(item.path);
+      return;
+    }
     navigate(item.path);
   }, [navigate, handleClose]);
 

@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
-import { Plus, Pencil, Check, SeparatorHorizontal, Search, ChevronDown, ChevronUp, LinkIcon } from 'lucide-react';
+import { ArrowUpRight, Plus, Pencil, Check, SeparatorHorizontal, Search, ChevronDown, ChevronUp, LinkIcon } from 'lucide-react';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { sidebarItemIcon, itemPath, formatItemLabel, SIDEBAR_SECTION_ORDER, type SidebarSection } from '@/lib/sidebarItems';
+import { sidebarItemIcon, itemPath, itemExternalUrl, formatItemLabel, SIDEBAR_SECTION_ORDER, type SidebarSection } from '@/lib/sidebarItems';
 import { NAV_ROOT_STATE } from '@/lib/navRoot';
+import { openUrl } from '@/lib/downloadFile';
 import { cn } from '@/lib/utils';
 import type { HiddenSidebarItem } from '@/hooks/useFeedSettings';
 import { nip19 } from 'nostr-tools';
@@ -139,6 +140,36 @@ function ItemRow({ item, onAdd, onClose }: { item: HiddenSidebarItem; onAdd: (id
         <Plus className="size-4" strokeWidth={4} />
       </button>
     </div>
+  );
+}
+
+/**
+ * The navigable half of a "More..." row. Items that live on another site open
+ * with `openUrl()` — routing to their https path would land on the 404 page.
+ */
+function MenuItemLink({ id, label, homePage, onNavigate }: { id: string; label: string; homePage?: string; onNavigate: () => void }) {
+  const externalUrl = itemExternalUrl(id);
+  const className = 'flex items-center gap-3 flex-1 min-w-0 px-2 py-2 rounded-sm text-sm hover:bg-secondary/60 transition-colors';
+  const body = (
+    <>
+      {sidebarItemIcon(id, 'size-5 shrink-0')}
+      <span className="truncate" style={{ fontFamily: 'var(--title-font-family, inherit)' }}>{label}</span>
+      {externalUrl && <ArrowUpRight className="size-3.5 shrink-0 ml-auto text-muted-foreground/60" />}
+    </>
+  );
+
+  if (externalUrl) {
+    return (
+      <button type="button" onClick={() => { onNavigate(); openUrl(externalUrl); }} className={cn(className, 'text-left')}>
+        {body}
+      </button>
+    );
+  }
+
+  return (
+    <Link to={itemPath(id, undefined, homePage)} state={NAV_ROOT_STATE} onClick={onNavigate} className={className}>
+      {body}
+    </Link>
   );
 }
 
@@ -359,10 +390,12 @@ export function SidebarMoreMenu({
               <SectionHeader section={section} first={i === 0} />
               {items.map((item) => (
                 <div key={item.id} className="flex items-center">
-                  <Link to={itemPath(item.id, undefined, homePage)} state={NAV_ROOT_STATE} onClick={() => { onOpenChange(false); onNavigate?.(); }} className="flex items-center gap-3 flex-1 min-w-0 px-2 py-2 rounded-sm text-sm hover:bg-secondary/60 transition-colors">
-                    {sidebarItemIcon(item.id, 'size-5 shrink-0')}
-                    <span className="truncate" style={{ fontFamily: 'var(--title-font-family, inherit)' }}>{labelOf(item)}</span>
-                  </Link>
+                  <MenuItemLink
+                    id={item.id}
+                    label={labelOf(item)}
+                    homePage={homePage}
+                    onNavigate={() => { onOpenChange(false); onNavigate?.(); }}
+                  />
                   <button onClick={() => { onAdd(item.id); onOpenChange(false); }} className="size-8 flex items-center justify-center shrink-0 rounded-sm text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors" title={intl.formatMessage({ id: 'sidebar.addToSidebar', defaultMessage: "Add {label} to sidebar" }, { label: labelOf(item) })}>
                     <Plus className="size-4" strokeWidth={4} />
                   </button>

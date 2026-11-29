@@ -62,6 +62,7 @@ import { PlanetIcon } from "@/components/icons/PlanetIcon";
 import { WikipediaIcon } from "@/components/icons/WikipediaIcon";
 import { BlueskyIcon } from "@/components/icons/BlueskyIcon";
 import { MailboxIcon } from "@/components/icons/MailboxIcon";
+import { ArmadaIcon } from "@/components/icons/ArmadaIcon";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -143,12 +144,18 @@ export interface SidebarItemDef {
   id: string;
   /** Display label. */
   label: string;
-  /** Navigation path (e.g. '/feed', '/notifications', '/vines'). */
+  /** Navigation path (e.g. '/feed', '/notifications', '/vines'), or an https URL when `external`. */
   path: string;
   /** Icon component. */
   icon: IconComponent;
   /** If true, only shown when a user is logged in. */
   requiresAuth?: boolean;
+  /**
+   * If true, `path` is an https URL on another site and the item opens it with
+   * `openUrl()` instead of routing to it. These items are never "active", and
+   * can't be chosen as the homepage.
+   */
+  external?: boolean;
   /** Grouping used to organize the "More..." menu. */
   section: SidebarSection;
 }
@@ -200,6 +207,7 @@ const SIDEBAR_ITEM_LABELS: Record<string, MessageDescriptor> = defineMessages({
   archive: { id: "nav.archive", defaultMessage: "Archive" },
   wikipedia: { id: "nav.wikipedia", defaultMessage: "Wikipedia" },
   bluesky: { id: "nav.bluesky", defaultMessage: "Bluesky" },
+  armada: { id: "nav.armada", defaultMessage: "Armada" },
 });
 
 // ── Registry ──────────────────────────────────────────────────────────────────
@@ -273,6 +281,16 @@ export const SIDEBAR_ITEMS: SidebarItemDef[] = [
     icon: MailboxIcon,
     requiresAuth: true,
     section: "social",
+  },
+  // Ditto shows DMs but doesn't send them; Armada is the chat app for the same
+  // account, so this is a one-tap hop from social to messages.
+  {
+    id: "armada",
+    label: "Armada",
+    path: "https://armada.buzz",
+    icon: ArmadaIcon,
+    section: "social",
+    external: true,
   },
   {
     id: "ai-chat",
@@ -393,6 +411,16 @@ export function formatItemLabel(intl: IntlShape, id: string): string {
   return message ? intl.formatMessage(message) : itemLabel(id);
 }
 
+/**
+ * The https URL a sidebar item opens on another site, or undefined when the
+ * item routes within Ditto. Callers that navigate must check this first and
+ * hand the URL to `openUrl()` instead of the router.
+ */
+export function itemExternalUrl(id: string): string | undefined {
+  const item = SIDEBAR_ITEM_MAP.get(id);
+  return item?.external ? item.path : undefined;
+}
+
 /** Lookup navigation path for a sidebar item ID. */
 export function itemPath(
   id: string,
@@ -464,6 +492,9 @@ export function isItemActive(
   if (isExternalUri(id)) {
     return pathname === `/i/${encodeURIComponent(id)}` || pathname === `/i/${id}`;
   }
+
+  // Items that open another site never match a Ditto route.
+  if (itemExternalUrl(id)) return false;
 
   if (id === "profile") return !!profilePath && pathname === profilePath;
   if (id === "settings") return pathname.startsWith("/settings");

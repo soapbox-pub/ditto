@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
-import { GripVertical, X } from 'lucide-react';
+import { ArrowUpRight, GripVertical, X } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import { ReorderList } from '@/components/ReorderList';
 import { useReorderItem } from '@/hooks/useReorderItem';
 import { arrayMove } from '@/lib/sortable';
-import { sidebarItemIcon, itemPath, useItemLabel, isSidebarDivider, isNostrUri, isExternalUri, isNsiteUri } from '@/lib/sidebarItems';
+import { sidebarItemIcon, itemPath, itemExternalUrl, useItemLabel, isSidebarDivider, isNostrUri, isExternalUri, isNsiteUri } from '@/lib/sidebarItems';
+import { openUrl } from '@/lib/downloadFile';
 import { NAV_ROOT_STATE } from '@/lib/navRoot';
 import { cn } from '@/lib/utils';
 import { useCallback } from 'react';
@@ -36,7 +37,26 @@ export function SidebarNavItem({
   const icon = sidebarItemIcon(id);
   const label = useItemLabel(id);
   const path = itemPath(id, profilePath, homePage);
+  const externalUrl = itemExternalUrl(id);
   const intl = useIntl();
+
+  const rowClassName = cn(
+    'flex items-center gap-4 py-3 rounded-full transition-colors hover:bg-secondary/60 flex-1 min-w-0',
+    editing ? 'px-2' : 'px-3',
+    active ? 'font-bold text-primary' : 'font-normal text-foreground',
+    linkClassName ?? 'text-lg',
+  );
+
+  const body = (
+    <>
+      <span className="shrink-0 relative">
+        {icon}
+        <UnreadDot show={!!showIndicator} className="-top-1 right-0 size-2.5" />
+      </span>
+      <span className="truncate" style={{ fontFamily: 'var(--title-font-family, inherit)' }}>{label}</span>
+      {externalUrl && <ArrowUpRight className="size-4 shrink-0 ml-auto text-muted-foreground/60" />}
+    </>
+  );
 
   return (
     <div
@@ -53,23 +73,25 @@ export function SidebarNavItem({
         </button>
       )}
 
-      <Link
-        to={path}
-        state={NAV_ROOT_STATE}
-        onClick={onClick}
-        className={cn(
-          'flex items-center gap-4 py-3 rounded-full transition-colors hover:bg-secondary/60 flex-1 min-w-0',
-          editing ? 'px-2' : 'px-3',
-          active ? 'font-bold text-primary' : 'font-normal text-foreground',
-          linkClassName ?? 'text-lg',
-        )}
-      >
-        <span className="shrink-0 relative">
-          {icon}
-          <UnreadDot show={!!showIndicator} className="-top-1 right-0 size-2.5" />
-        </span>
-        <span className="truncate" style={{ fontFamily: 'var(--title-font-family, inherit)' }}>{label}</span>
-      </Link>
+      {externalUrl ? (
+        <button
+          type="button"
+          onClick={(e) => { onClick?.(e); openUrl(externalUrl); }}
+          className={cn(rowClassName, 'text-left')}
+          title={intl.formatMessage({ id: 'sidebar.opensExternally', defaultMessage: "Opens {label} in your browser" }, { label })}
+        >
+          {body}
+        </button>
+      ) : (
+        <Link
+          to={path}
+          state={NAV_ROOT_STATE}
+          onClick={onClick}
+          className={rowClassName}
+        >
+          {body}
+        </Link>
+      )}
 
       {editing && (
         <button

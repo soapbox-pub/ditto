@@ -30,6 +30,7 @@ import { containsBlockedTerm } from '@/lib/blockedTerms';
 import { SearchEventResultItem } from '@/components/SearchEventResultItem';
 import { WikipediaIcon } from '@/components/icons/WikipediaIcon';
 import { formatItemLabel, searchSidebarItems, type SidebarItemDef } from '@/lib/sidebarItems';
+import { openUrl } from '@/lib/downloadFile';
 import { cn } from '@/lib/utils';
 
 interface ProfileSearchDropdownProps {
@@ -226,6 +227,10 @@ export function ProfileSearchDropdown({
     setOpen(false);
     setQuery('');
     inputRef.current?.blur();
+    if (item.external) {
+      openUrl(item.path);
+      return;
+    }
     navigate(item.path);
   }, [navigate]);
 

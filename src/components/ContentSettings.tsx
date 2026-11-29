@@ -1507,7 +1507,7 @@ function HomePageSetting() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {SIDEBAR_ITEMS.map((item) => (
+            {SIDEBAR_ITEMS.filter((item) => !item.external).map((item) => (
               <SelectItem key={item.id} value={item.id}>
                 <span className="flex items-center gap-2">
                   {formatItemLabel(intl, item.id)}
