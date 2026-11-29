@@ -63,6 +63,12 @@ const PHOTOS = 3;
 export const PEOPLE = 10;
 /** People gathered per section before profiles are screened. */
 const GATHER = 16;
+/**
+ * Candidates kept per section from relay-wide discovery. Most are dropped for
+ * being outside the Discover network, so the pool is deep enough that a section
+ * can still reach {@link MIN_PEOPLE} once it's intersected.
+ */
+const CANDIDATES = PEOPLE * 12;
 /** Fewest people a section needs to be shown at all. */
 export const MIN_PEOPLE = 4;
 /** Most pack members looked up. */
@@ -138,7 +144,11 @@ interface Archetype {
    * than hot discovery: people who build rarely hashtag it.
    */
   fromGit?: boolean;
-  /** Only people in the Discover network, as with Ditto regulars. */
+  /**
+   * Found by asking about the Discover network's authors directly, rather than
+   * intersecting relay-wide discovery with the network, so bios aren't screened.
+   * (Every section is network-only either way.)
+   */
   vetted?: boolean;
 }
 
@@ -392,7 +402,7 @@ async function discover(nostr: Nostr, signal: AbortSignal): Promise<Discovery> {
     const found = events.filter((e) => matches(e, a) && PARSERS[a.preview](e)).map((e) => e.pubkey);
     // Discovered artists already have work to show; pack members join once their work is fetched.
     const pool = a.id === 'artists' ? [...found, ...packArtists] : found;
-    candidates[a.id] = [...new Set(pool)].slice(0, a.id === 'artists' ? MEMBERS : PEOPLE * 3);
+    candidates[a.id] = [...new Set(pool)].slice(0, a.id === 'artists' ? CANDIDATES + MEMBERS : CANDIDATES);
   }
   return { events, candidates };
 }
@@ -541,7 +551,11 @@ function buildSections(events: NostrEvent[], candidates: Record<string, string[]
     const people: WelcomePerson[] = [];
     for (const pubkey of candidates[a.id] ?? []) {
       if (people.length >= GATHER || placed.has(pubkey)) continue;
-      if (a.vetted && !network.has(pubkey)) continue;
+      // Every section is network-only, like regulars above: hot discovery runs
+      // relay-wide, so without this anyone who ever published one of a
+      // section's kinds is a candidate — nobody vouches for them, and nothing
+      // screens the pictures they'd be showcased by.
+      if (!network.has(pubkey)) continue;
       const found = previewFor(work.get(pubkey) ?? [], a.preview);
       const preview = found && uniqueThemes(found);
       if (!preview) continue;

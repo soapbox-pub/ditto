@@ -503,7 +503,7 @@ function useReveal<T extends Element>() {
 
 function PreviewArt({ preview, audio, onBroken }: { preview: WelcomePreview; audio: TrackPreview; onBroken: () => void }) {
   switch (preview.type) {
-    case 'themes': return <PhoneArt works={preview.works} />;
+    case 'themes': return <PhoneArt works={preview.works} onBroken={onBroken} />;
     case 'photos': return <PhotoTile work={preview.works[0]} onBroken={onBroken} />;
     case 'game': return <GameArt game={preview.works[0]} />;
     case 'track': return <VinylArt work={preview.works[0]} audio={audio} />;
@@ -993,7 +993,7 @@ function PersonSheetBody({ pubkey, selected, onToggle }: { pubkey: string; selec
  * colors, its title in its font. Other themes by the same person sit as
  * swatches under the screen; tapping one switches the phone over.
  */
-function PhoneArt({ works }: { works: WelcomeTheme[] }) {
+function PhoneArt({ works, onBroken }: { works: WelcomeTheme[]; onBroken?: () => void }) {
   const intl = useIntl();
   const [index, setIndex] = useState(0);
   const tryOn = (i: number) => {
@@ -1009,6 +1009,7 @@ function PhoneArt({ works }: { works: WelcomeTheme[] }) {
         title={theme.title}
         font={theme.font}
         background={theme.background?.url}
+        onBackgroundError={onBroken}
         action={<FormattedMessage id="onboarding.people.tryIt" defaultMessage="Try it" />}
         onClick={() => tryOn(index)}
         ariaLabel={intl.formatMessage({ id: 'onboarding.people.tryTheme', defaultMessage: 'Try {title} on' }, { title: theme.title })}

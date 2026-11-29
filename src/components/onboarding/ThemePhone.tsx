@@ -14,6 +14,8 @@ interface ThemePhoneProps {
   font?: ThemeFont;
   /** Background image URL (sanitized here). */
   background?: string;
+  /** The background didn't load: the theme is showing a frame of nothing. */
+  onBackgroundError?: () => void;
   /** Label on the screen's button, e.g. "Try it". Omitted, the button is drawn blank. */
   action?: ReactNode;
   active?: boolean;
@@ -28,7 +30,7 @@ interface ThemePhoneProps {
  * onboarding shows a theme, so picking one and meeting the people who make
  * them look the same.
  */
-export function ThemePhone({ colors, title, font, background, action, active, onClick, ariaLabel, className }: ThemePhoneProps) {
+export function ThemePhone({ colors, title, font, background, onBackgroundError, action, active, onClick, ariaLabel, className }: ThemePhoneProps) {
   const tokens = useMemo(() => coreToTokens(colors), [colors]);
   const bg = sanitizeUrl(background);
 
@@ -53,7 +55,7 @@ export function ThemePhone({ colors, title, font, background, action, active, on
       )}
       style={{ backgroundColor: hsl(tokens.background) }}
     >
-      {bg && <ThumbnailImage key={bg} src={bg} alt="" className="absolute inset-0 size-full object-cover" />}
+      {bg && <ThumbnailImage key={bg} src={bg} alt="" onError={onBackgroundError} className="absolute inset-0 size-full object-cover" />}
       <span className="absolute left-1/2 top-1.5 h-1.5 w-8 -translate-x-1/2 rounded-full bg-neutral-900" />
       <div className="absolute inset-x-2 top-5 space-y-1.5">
         <div className="rounded-md px-2 py-1.5" style={{ backgroundColor: card }}>
