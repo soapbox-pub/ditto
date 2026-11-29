@@ -7,6 +7,7 @@ import { useCurrentUser } from './useCurrentUser';
 import { useEncryptedSettings } from './useEncryptedSettings';
 import { useFollowList } from './useFollowActions';
 import { useNostrStorage } from './useNostrStorage';
+import { useMuteFilter } from './useMuteFilter';
 import { useNotificationFlood } from './useNotificationFlood';
 import { useZapReceiptCheck } from './useZapReceiptCheck';
 import type { AppPool } from '@/lib/AppPool';
@@ -15,6 +16,7 @@ import {
   NOTIFICATION_EOSE_GRACE_MS,
   NOTIFICATION_FLOOD_KINDS as FLOOD_KINDS,
 } from '@/lib/notificationKinds';
+import { getReferencedEventId } from '@/lib/notificationTarget';
 import { findUnknownAuthors } from '@/lib/unknownAuthors';
 
 /** Unread events to sample per check — enough to let flood detection see the crowd. */
@@ -71,6 +73,13 @@ export function useHasUnreadNotifications(): boolean {
   const { user } = useCurrentUser();
   const { settings } = useEncryptedSettings();
   const { floodIds } = useNotificationFlood();
+  const { muteItems, isMuted, isInMutedThread } = useMuteFilter();
+  // Re-check when the mute list changes, so muting the account behind a lit
+  // dot puts it out.
+  const muteKey = useMemo(
+    () => muteItems.map((item) => `${item.type}:${item.value}`).sort().join('\n'),
+    [muteItems],
+  );
   // Forged zap receipts are hidden from the list and unverified ones never
   // count as new, so neither may light the dot.
   const { checkZap, key: zapCheckKey } = useZapReceiptCheck(user?.pubkey);
@@ -105,7 +114,7 @@ export function useHasUnreadNotifications(): boolean {
   const { data: hasUnread = false } = useQuery<boolean>({
     // The cursor is in the key so a cursor moved on another device (picked up
     // live by NotificationStream) re-checks against the new cursor.
-    queryKey: ['notifications-unread', user?.pubkey ?? '', kindsKey, authorsKey, zapCheckKey, notificationsCursor],
+    queryKey: ['notifications-unread', user?.pubkey ?? '', kindsKey, authorsKey, zapCheckKey, muteKey, notificationsCursor],
     queryFn: async ({ signal }) => {
       if (!user || notificationsCursor === null) return false;
 
@@ -132,10 +141,21 @@ export function useHasUnreadNotifications(): boolean {
       // comments only), judged over the unread batch plus whatever of the list
       // is already loaded: a new spam post that only reads as a flood beside
       // the older copies the page folds it with must not light the dot alone.
-      const unread = events.filter((e) => e.pubkey !== user.pubkey && checkZap(e) === 'genuine');
+      //
+      // Muted notifications go first, as on the page: by author, word, hashtag
+      // or thread, and for a reaction, repost or zap, by the post it targets
+      // when that post is cached (the page's list seeds it).
+      const muted = (e: NostrEvent): boolean => {
+        if (isMuted(e)) return true;
+        if (e.kind === 1 || e.kind === 1111) return false;
+        const refId = getReferencedEventId(e);
+        const target = refId ? queryClient.getQueryData<NostrEvent | null>(['event', refId]) : undefined;
+        return !!target && isInMutedThread(target);
+      };
+      const unread = events.filter((e) => e.pubkey !== user.pubkey && checkZap(e) === 'genuine' && !muted(e));
       const judged = new Map<string, NostrEvent>();
       for (const e of [...unread, ...loadedTextNotifications(queryClient, user.pubkey)]) {
-        if (FLOOD_KINDS.has(e.kind)) judged.set(e.id, e);
+        if (FLOOD_KINDS.has(e.kind) && !isMuted(e)) judged.set(e.id, e);
       }
       const flooded = judged.size > 0 ? floodIds([...judged.values()]) : new Set<string>();
       const left = unread.filter((e) => !flooded.has(e.id));
