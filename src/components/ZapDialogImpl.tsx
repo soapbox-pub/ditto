@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, forwardRef } from 'react';
-import { Copy, Check, ExternalLink, X, Loader2, ChevronDown, MessageCircle } from 'lucide-react';
+import { Copy, Check, ExternalLink, X, Loader2, ChevronDown, MessageCircle, WifiOff } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { openUrl } from '@/lib/downloadFile';
@@ -391,7 +391,7 @@ export function ZapDialogImpl({
     [],
   );
 
-  const { zap, payInvoiceWithWebLN, isZapping, invoice, resetInvoice, nonstandardInvoiceFrom } = useZaps(
+  const { zap, payInvoiceWithWebLN, isZapping, invoice, resetInvoice, nonstandardInvoiceFrom, walletNoReply } = useZaps(
     target,
     webln,
     activeNWC,
@@ -664,6 +664,19 @@ export function ZapDialogImpl({
           </button>
         </div>
         <div className="overflow-y-auto max-h-[calc(95vh-3rem)]">
+          {walletNoReply && invoice && !success && (
+            <div className="px-4 pt-2">
+              <div role="status" className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-foreground">
+                <WifiOff className="mt-px size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+                <span className="min-w-0">
+                  <FormattedMessage
+                    id="zapDialog.walletNoReply"
+                    defaultMessage="Your connected wallet didn't answer, so it may be offline. Check it hasn't already paid, then pay this invoice another way. It can only be paid once."
+                  />
+                </span>
+              </div>
+            </div>
+          )}
           {nonstandardInvoiceFrom && (invoice || success?.kind === 'lightning') && (
             <div className="px-4 pt-2">
               <NonstandardInvoiceNotice callback={nonstandardInvoiceFrom} />

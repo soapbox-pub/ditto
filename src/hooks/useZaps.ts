@@ -45,6 +45,11 @@ export function useZaps(
    * bound to the zap request as NIP-57 specifies, so the UI can say so.
    */
   const [nonstandardInvoiceFrom, setNonstandardInvoiceFrom] = useState<string | null>(null);
+  /**
+   * The connected NWC wallet was sent the current invoice but never answered,
+   * so the invoice on screen may already be on its way through that wallet.
+   */
+  const [walletNoReply, setWalletNoReply] = useState(false);
 
   // Cleanup state when component unmounts
   useEffect(() => {
@@ -52,6 +57,7 @@ export function useZaps(
       setIsZapping(false);
       setInvoice(null);
       setNonstandardInvoiceFrom(null);
+      setWalletNoReply(false);
     };
   }, []);
 
@@ -133,6 +139,7 @@ export function useZaps(
     setIsZapping(true);
     setInvoice(null); // Clear any previous invoice at the start
     setNonstandardInvoiceFrom(null);
+    setWalletNoReply(false);
 
     if (!user) {
       toast({
@@ -342,10 +349,13 @@ export function useZaps(
             console.error('NWC payment failed:', nwcError);
 
             if (nwcError instanceof NWCPaymentPendingError) {
-              toast({
-                title: intl.formatMessage({ id: 'zaps.toast.pendingTitle', defaultMessage: 'Zap pending' }),
-                description: intl.formatMessage({ id: 'zaps.toast.pending', defaultMessage: 'Your wallet has not confirmed this zap yet, so it may still go through. Check your wallet before zapping again.' }),
-              });
+              // Show the invoice rather than ending on a toast: when the
+              // wallet is offline for good (a node that went down, a deleted
+              // connection), this was a dead end on every zap. Paying the
+              // same invoice elsewhere can't charge twice — an invoice settles
+              // once — and the notice asks the user to check their wallet.
+              setWalletNoReply(true);
+              setInvoice(newInvoice);
               setIsZapping(false);
               return;
             }
@@ -397,6 +407,7 @@ export function useZaps(
   const resetInvoice = useCallback(() => {
     setInvoice(null);
     setNonstandardInvoiceFrom(null);
+    setWalletNoReply(false);
   }, []);
 
   return {
@@ -407,5 +418,6 @@ export function useZaps(
     setInvoice,
     resetInvoice,
     nonstandardInvoiceFrom,
+    walletNoReply,
   };
 }

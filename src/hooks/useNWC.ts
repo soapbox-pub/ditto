@@ -33,6 +33,46 @@ export interface NWCInfo {
   notifications?: string[];
 }
 
+/** How long a wallet gets to answer `get_info` before it is treated as unreachable. */
+const PROBE_TIMEOUT_MS = 15_000;
+
+/**
+ * Confirm a wallet answers over NWC. Resolves with its `get_info` details, or
+ * with `undefined` when the wallet replied but declined `get_info` (it is
+ * reachable, it just doesn't share that). Rejects with `noReplyMessage` when
+ * nothing answers in time, and with the SDK's message for any other failure
+ * (unreachable relay, no NIP-47 info event, bad secret).
+ */
+export async function probeWallet(
+  connectionString: string,
+  noReplyMessage: string,
+  timeoutMs = PROBE_TIMEOUT_MS,
+): Promise<NWCInfo | undefined> {
+  const client = new nwc.NWCClient({ nostrWalletConnectUrl: connectionString });
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error(noReplyMessage)), timeoutMs);
+    });
+    const info = await Promise.race([client.getInfo(), timeout]);
+    return {
+      alias: info.alias || undefined,
+      color: info.color || undefined,
+      pubkey: info.pubkey || undefined,
+      network: info.network || undefined,
+      methods: info.methods,
+      notifications: info.notifications,
+    };
+  } catch (error) {
+    if (error instanceof nwc.Nip47WalletError) return undefined;
+    if (error instanceof nwc.Nip47ReplyTimeoutError) throw new Error(noReplyMessage);
+    throw error;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+    client.close();
+  }
+}
+
 export function useNWCInternal(userPubkey?: string) {
   const intl = useIntl();
   const { toast } = useToast();
@@ -86,41 +126,34 @@ export function useNWCInternal(userPubkey?: string) {
     }
 
     try {
-      let timeoutId: NodeJS.Timeout | undefined;
-      const testPromise = new Promise((resolve, reject) => {
-        try {
-          const client = new LN(parsed.connectionString);
-          resolve(client);
-        } catch (error) {
-          reject(error);
-        }
-      });
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(
-          () => reject(new Error(intl.formatMessage({ id: 'nwc.error.connectionTimeout', defaultMessage: 'Connection test timeout' }))),
-          10000,
-        );
-      });
+      // Ask the wallet itself to answer before calling it connected. Building
+      // a client only parses the string, so a wallet that is offline, deleted,
+      // or behind a dead node used to be saved as connected, and every zap then
+      // sat 60 s waiting for a reply that never came.
+      const info = await probeWallet(parsed.connectionString, intl.formatMessage({
+        id: 'nwc.error.noReply',
+        defaultMessage: "The wallet didn't answer. Check that it's online and the connection string is current.",
+      }));
 
-      try {
-        await Promise.race([testPromise, timeoutPromise]) as LN;
-        if (timeoutId) clearTimeout(timeoutId);
-      } catch (error) {
-        if (timeoutId) clearTimeout(timeoutId);
-        throw error;
+      if (info?.methods && !info.methods.includes('pay_invoice')) {
+        throw new Error(intl.formatMessage({
+          id: 'nwc.error.cannotPay',
+          defaultMessage: "This connection can't send payments. Create one with permission to pay invoices.",
+        }));
       }
 
       const connection: NWCConnection = {
         connectionString: parsed.connectionString,
-        alias: alias || 'NWC Wallet',
+        alias: alias || info?.alias || 'NWC Wallet',
         isConnected: true,
       };
 
       setConnectionInfo(prev => ({
         ...prev,
         [parsed.connectionString]: {
+          ...info,
           alias: connection.alias,
-          methods: ['pay_invoice'],
+          methods: info?.methods ?? ['pay_invoice'],
         },
       }));
 
