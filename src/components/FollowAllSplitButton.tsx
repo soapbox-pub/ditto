@@ -213,7 +213,9 @@ export function FollowAllSplitButton({
         <DropdownMenuTrigger asChild>
           <Button
             className={cn(
-              'rounded-l-none border-l border-l-primary-foreground/25 px-2',
+              // As wide as it is tall, a half-pill, with the chevron nudged left of
+              // the box's middle so it sits centred in the rounded shape you see.
+              'rounded-l-none border-l border-l-primary-foreground/25 aspect-square pl-2 pr-3',
               // When the main button is in "outline" (allFollowed + followedVariant=outline),
               // the divider should match the outline border instead.
               allFollowed && followedVariant === 'outline'
