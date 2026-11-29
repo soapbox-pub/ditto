@@ -39,7 +39,6 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { EmbeddedPost } from '@/components/EmbeddedPost';
-import { FLUSH_TOP_BUBBLE } from '@/lib/flushBubble';
 import { MenuAdvanced, MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { EventRecoveryDialog } from '@/components/EventRecoveryDialog';
 import { MountOnOpen } from '@/components/MountOnOpen';
@@ -575,21 +574,16 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
       <AdaptiveDialogContent
         className="max-w-md max-h-[85dvh] p-0 rounded-2xl [&>button]:hidden"
         overlayScrollbar
-        sheetTintTop
         aria-describedby={undefined}
       >
         <AdaptiveDialogTitle className="sr-only"><FormattedMessage id="note.moreMenu.title" defaultMessage="Post options" /></AdaptiveDialogTitle>
 
         {/* Post preview — delegates to the shared EmbeddedPost used by quote
             posts and reply indicators so every surface renders events the same way. */}
-        {/* Flush with the sheet's top and sides, rounded only below, so the
-            post reads as the sheet's header rather than a bubble inside it. */}
-        <div className="pb-4">
-          <EmbeddedPost
-            event={event}
-            disableHoverCards
-            className={FLUSH_TOP_BUBBLE}
-          />
+        {/* A little padding inside the card, and corners that match the
+            menu's own: 24px on the phone sheet, 16px in the desktop dialog. */}
+        <div className="px-4 pt-4 pb-6">
+          <EmbeddedPost event={event} disableHoverCards className="p-1 rounded-3xl sidebar:rounded-2xl" />
         </div>
 
         {/* Quick actions — the most-used things you do to a post, as round buttons. */}

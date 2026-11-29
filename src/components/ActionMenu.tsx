@@ -6,10 +6,9 @@ import { cn } from '@/lib/utils';
 
 /**
  * Building blocks for Ditto's action sheets — the post menu, the profile menu,
- * and anything else that opens from a "…" button. Open with whatever the menu
- * is about, run flush to the sheet's top and sides (see `FLUSH_TOP_BUBBLE`),
- * then a row of round quick actions, groups of rows split by inset dividers,
- * an "Advanced" fold and a Close button.
+ * and anything else that opens from a "…" button: a row of round quick
+ * actions, groups of rows split by inset dividers, an "Advanced" fold and a
+ * Close button.
  */
 
 interface MenuItemProps {

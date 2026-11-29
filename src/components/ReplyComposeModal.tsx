@@ -166,7 +166,7 @@ function ReplyComposeModalImpl({ event, quotedEvent, open, onOpenChange, onSucce
                 /* NIP-73 identifier root — no rich preview; the page context already shows it. */
                 null
               ) : (
-                <EmbeddedPost event={event} className="mx-4 mb-2" disableHoverCards fullContent />
+                <EmbeddedPost event={event} className="mx-4 mb-2 p-1" disableHoverCards fullContent />
               )}
             </div>
           )}

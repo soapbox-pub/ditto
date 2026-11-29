@@ -326,15 +326,6 @@
     background-color: hsl(var(--secondary) / 0.45);
   }
 
-  /* A bottom sheet whose first content is a flush embed-bubble: paints the
-     grab-handle strip above it (mt-3 + h-1.5 + mb-1 = 22px) in the same tint,
-     so the tinted header runs to the sheet's rounded top edge. */
-  .sheet-tint-top {
-    background-image: linear-gradient(hsl(var(--secondary) / 0.45), hsl(var(--secondary) / 0.45));
-    background-repeat: no-repeat;
-    background-size: 100% 22px;
-  }
-
   .object-card {
     @apply rounded-2xl overflow-hidden;
   }
