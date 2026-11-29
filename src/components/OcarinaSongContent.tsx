@@ -42,9 +42,7 @@ function OcarinaSongBody({ song, className }: { song: SongPost; className?: stri
           {playing ? <Square className="size-4 fill-current" /> : <Play className="ml-0.5 size-5 fill-current" />}
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold leading-snug">
-            {song.title ?? <FormattedMessage id="ocarinaSong.untitled" defaultMessage="Untitled song" />}
-          </p>
+          {song.title && <p className="truncate font-semibold leading-snug">{song.title}</p>}
           {song.link && <SongMadeOf link={song.link} className="truncate text-sm text-muted-foreground" />}
         </div>
       </div>

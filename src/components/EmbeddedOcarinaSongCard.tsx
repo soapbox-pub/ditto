@@ -29,9 +29,7 @@ export function EmbeddedOcarinaSongCard({ event, className, disableHoverCards }:
     >
       {song ? (
         <div className="pt-1">
-          <p className="truncate text-sm font-semibold leading-snug">
-            {song.title ?? <FormattedMessage id="ocarinaSong.untitled" defaultMessage="Untitled song" />}
-          </p>
+          {song.title && <p className="truncate text-sm font-semibold leading-snug">{song.title}</p>}
           {song.link && <SongMadeOf link={song.link} className="truncate text-xs text-muted-foreground" />}
           <OcarinaStaff notes={song.notes} className="mt-2 h-20" />
         </div>
