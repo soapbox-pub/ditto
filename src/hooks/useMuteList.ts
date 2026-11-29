@@ -38,6 +38,14 @@ interface CachedMuteList {
   items: MuteListItem[];
 }
 
+const MUTE_ITEM_TYPES = new Set(['pubkey', 'hashtag', 'word', 'thread']);
+
+function isMuteListItem(item: unknown): item is MuteListItem {
+  if (!item || typeof item !== 'object') return false;
+  const { type, value } = item as Record<string, unknown>;
+  return typeof type === 'string' && MUTE_ITEM_TYPES.has(type) && typeof value === 'string' && !!value;
+}
+
 /** Read the cached mute list from localStorage for a given user. */
 function getCachedMuteList(cacheKey: string, pubkey: string): CachedMuteList | undefined {
   try {
@@ -45,7 +53,10 @@ function getCachedMuteList(cacheKey: string, pubkey: string): CachedMuteList | u
     if (!raw) return undefined;
     const cached = JSON.parse(raw);
     if (cached.pubkey !== pubkey || !Array.isArray(cached.items)) return undefined;
-    return { eventId: typeof cached.eventId === 'string' ? cached.eventId : undefined, items: cached.items };
+    const items = (cached.items as unknown[]).filter(isMuteListItem);
+    // A cache that held malformed items is not the event's full contents.
+    const eventId = typeof cached.eventId === 'string' && items.length === cached.items.length ? cached.eventId : undefined;
+    return { eventId, items };
   } catch {
     return undefined;
   }
@@ -79,11 +90,15 @@ export function clearCachedMuteItems(appId: string, pubkey: string): void {
 }
 
 /** Parse decrypted mute list tags into structured items. */
-export function parseMuteTags(tags: string[][]): MuteListItem[] {
+export function parseMuteTags(tags: unknown): MuteListItem[] {
   const items: MuteListItem[] = [];
+  // Decrypted private tags are whatever the writing client put there; only
+  // string pairs survive, or a numeric word would crash every feed's matcher.
+  if (!Array.isArray(tags)) return items;
   for (const tag of tags) {
+    if (!Array.isArray(tag)) continue;
     const [tagName, value] = tag;
-    if (!value) continue;
+    if (typeof value !== 'string' || !value) continue;
     switch (tagName) {
       // Pubkey and event-id mute entries must be valid 64-char hex — anything
       // else would crash nip19 encoders in the mute-list management UI.
