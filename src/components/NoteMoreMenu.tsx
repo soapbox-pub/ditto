@@ -6,7 +6,10 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import {
   Bookmark,
-  ClipboardCopy,
+  ChevronDown,
+  Link,
+  Share2,
+  Wrench,
   AtSign,
   Bell,
   BellOff,
@@ -35,7 +38,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -70,6 +72,7 @@ import { toast } from '@/hooks/useToast';
 import { impactLight } from '@/lib/haptics';
 import { primeOcarina } from '@/lib/ocarinaAudio';
 import { OCARINA_SONG_KIND } from '@/lib/ocarinaSong';
+import { canShare, shareOrCopy } from '@/lib/share';
 import { cn } from '@/lib/utils';
 import type { NostrEvent } from '@nostrify/nostrify';
 
@@ -104,6 +107,70 @@ function MenuItem({ icon, label, onClick, destructive }: MenuItemProps) {
       <span className="shrink-0">{icon}</span>
       <span className="min-w-0 truncate">{label}</span>
     </button>
+  );
+}
+
+interface QuickActionProps {
+  icon: React.ReactNode;
+  label: string;
+  /** Spoken instead of `label` when the visible label names a state, not the action. */
+  ariaLabel?: string;
+  /** Filled with the primary colour while the action is on (e.g. bookmarked). */
+  active?: boolean;
+  onClick: () => void;
+}
+
+/** A round icon button with its label underneath, for the menu's top row. */
+function QuickAction({ icon, label, ariaLabel, active, onClick }: QuickActionProps) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      aria-pressed={active}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className={cn(
+        'group flex w-20 flex-col items-center gap-1.5 text-xs focus-visible:outline-none',
+        active ? 'text-primary' : 'text-muted-foreground',
+      )}
+    >
+      <span
+        className={cn(
+          'flex size-12 items-center justify-center rounded-full transition-colors group-focus-visible:ring-2 group-focus-visible:ring-ring',
+          active
+            ? 'bg-primary text-primary-foreground group-hover:bg-primary/90'
+            : 'bg-secondary group-hover:bg-secondary/70',
+        )}
+      >
+        {icon}
+      </span>
+      <span className="max-w-full truncate">{label}</span>
+    </button>
+  );
+}
+
+/**
+ * Splits the menu's groups. With a label, the label breaks the line
+ * ("— YOUR FEED ———") and names the group below; without one it's a plain
+ * line inset from the menu's edges.
+ */
+function MenuDivider({ label, uppercase }: { label?: string; uppercase?: boolean }) {
+  if (!label) return <div role="separator" className="mx-5 h-px bg-border-subtle" />;
+  return (
+    <div role="separator" aria-label={label} className="flex items-center gap-2.5 px-5 pt-3 pb-1">
+      <span className="h-px w-3 shrink-0 bg-border-subtle" />
+      <span
+        className={cn(
+          'min-w-0 truncate text-xs font-semibold text-muted-foreground',
+          uppercase && 'uppercase tracking-wide',
+        )}
+      >
+        {label}
+      </span>
+      <span className="h-px flex-1 bg-border-subtle" />
+    </div>
   );
 }
 
@@ -543,6 +610,7 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
   const isOwnPost = user?.pubkey === event.pubkey;
   const isRestorable = isOwnPost && isReplaceableLikeKind(event.kind);
   const { addToSidebar, removeFromSidebar, orderedItems } = useFeedSettings();
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const nip19Id = encodeEventNip19(event);
   const nostrUri = `nostr:${nip19Id}`;
@@ -567,6 +635,16 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
     navigator.clipboard.writeText(url);
     toast({ title: intl.formatMessage({ id: 'note.moreMenu.linkCopied', defaultMessage: 'Link copied to clipboard' }) });
     close();
+  };
+
+  const handleShare = () => {
+    const url = `${shareOrigin}/${nip19Id}`;
+    close();
+    shareOrCopy(url).then((result) => {
+      if (result === 'copied') {
+        toast({ title: intl.formatMessage({ id: 'note.moreMenu.linkCopied', defaultMessage: 'Link copied to clipboard' }) });
+      }
+    }).catch(() => {});
   };
 
   const handleToggleSidebar = () => {
@@ -594,7 +672,30 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
           <EmbeddedPost event={event} disableHoverCards />
         </div>
 
-        <Separator />
+        {/* Quick actions — the most-used things you do to a post, as round buttons. */}
+        <div className="flex justify-evenly gap-2 px-4 pb-4">
+          <QuickAction
+            icon={<Bookmark className={cn('size-5', bookmarked && 'fill-current')} />}
+            label={bookmarked ? intl.formatMessage({ id: 'note.moreMenu.bookmarked', defaultMessage: 'Bookmarked' }) : intl.formatMessage({ id: 'note.moreMenu.bookmark', defaultMessage: 'Bookmark' })}
+            ariaLabel={bookmarked ? intl.formatMessage({ id: 'note.moreMenu.removeBookmark', defaultMessage: 'Remove Bookmark' }) : undefined}
+            active={bookmarked}
+            onClick={onBookmark}
+          />
+          <QuickAction
+            icon={<Link className="size-5" />}
+            label={intl.formatMessage({ id: 'note.moreMenu.copyLink', defaultMessage: 'Copy link' })}
+            onClick={handleCopyLink}
+          />
+          {canShare() && (
+            <QuickAction
+              icon={<Share2 className="size-5" />}
+              label={intl.formatMessage({ id: 'note.moreMenu.share', defaultMessage: 'Share' })}
+              onClick={handleShare}
+            />
+          )}
+        </div>
+
+        <MenuDivider />
 
         <div className="py-1">
           <MenuItem
@@ -602,28 +703,6 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
             label={intl.formatMessage({ id: 'note.moreMenu.viewDetails', defaultMessage: 'View post details' })}
             onClick={handleViewPostDetails}
           />
-          <MenuItem
-            icon={<ClipboardCopy className="size-5" />}
-            label={intl.formatMessage({ id: 'note.moreMenu.copyLink', defaultMessage: 'Copy Link to Post' })}
-            onClick={handleCopyLink}
-          />
-          <MenuItem
-            icon={<FileJson className="size-5" />}
-            label={intl.formatMessage({ id: 'note.moreMenu.viewJson', defaultMessage: 'View Event JSON' })}
-            onClick={onViewEventJson}
-          />
-          <MenuItem
-            icon={<Bookmark className={cn("size-5", bookmarked && "fill-current")} />}
-            label={bookmarked ? intl.formatMessage({ id: 'note.moreMenu.removeBookmark', defaultMessage: 'Remove Bookmark' }) : intl.formatMessage({ id: 'note.moreMenu.bookmark', defaultMessage: 'Bookmark' })}
-            onClick={onBookmark}
-          />
-          {user && (
-            <MenuItem
-              icon={<ListPlus className="size-5" />}
-              label={intl.formatMessage({ id: 'note.moreMenu.addToList', defaultMessage: 'Add to list' })}
-              onClick={() => { onAddToList(); }}
-            />
-          )}
           <MenuItem
             icon={isInSidebar ? <Trash2 className="size-5" /> : <PanelLeft className="size-5" />}
             label={isInSidebar ? intl.formatMessage({ id: 'note.moreMenu.removeFromSidebar', defaultMessage: 'Remove from sidebar' }) : intl.formatMessage({ id: 'note.moreMenu.addToSidebar', defaultMessage: 'Add to sidebar' })}
@@ -638,82 +717,72 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
           )}
         </div>
 
-        <Separator />
-
-        <div className="py-1">
-          {hideFromFeedType && (
-            <MenuItem
-              icon={<EyeOff className="size-5" />}
-              label={intl.formatMessage(
-                { id: 'note.moreMenu.hideFromFeed.action', defaultMessage: 'Stop showing {type} in my feed' },
-                { type: hideFromFeedType },
-              )}
-              onClick={onHideFromFeed}
-            />
-          )}
-          {!isOwnPost && (
-            <MenuItem
-              icon={conversationMuted ? <Bell className="size-5" /> : <BellOff className="size-5" />}
-              label={conversationMuted ? intl.formatMessage({ id: 'note.moreMenu.unmuteConversation', defaultMessage: 'Unmute Conversation' }) : intl.formatMessage({ id: 'note.moreMenu.muteConversation', defaultMessage: 'Mute Conversation' })}
-              onClick={onMuteConversation}
-            />
-          )}
-          {isOwnPost && (
-            <MenuItem
-              icon={<Pin className={cn("size-5", pinned && "fill-current")} />}
-              label={pinned ? intl.formatMessage({ id: 'note.moreMenu.unpin', defaultMessage: 'Unpin from profile' }) : intl.formatMessage({ id: 'note.moreMenu.pin', defaultMessage: 'Pin on profile' })}
-              onClick={onTogglePin}
-            />
-          )}
-          {isRestorable && (
-            <MenuItem
-              icon={<FilePenLine className="size-5" />}
-              label={intl.formatMessage({ id: 'note.moreMenu.editJson', defaultMessage: 'Edit Event JSON' })}
-              onClick={onEditEventJson}
-            />
-          )}
-          {isRestorable && (
-            <MenuItem
-              icon={<RotateCcw className="size-5" />}
-              label={intl.formatMessage({ id: 'note.moreMenu.restore', defaultMessage: 'Restore previous version' })}
-              onClick={onRestore}
-            />
-          )}
-          {isOwnPost && (
-            <MenuItem
-              icon={<Trash2 className="size-5" />}
-              label={intl.formatMessage({ id: 'note.moreMenu.delete', defaultMessage: 'Delete post' })}
-              onClick={onDelete}
-              destructive
-            />
-          )}
-          {!isOwnPost && (
-            <MenuItem
-              icon={<AtSign className="size-5" />}
-              label={intl.formatMessage({ id: 'note.moreMenu.mention', defaultMessage: 'Mention @{name}' }, { name: displayName })}
-              onClick={onMention}
-            />
-          )}
-          <MenuItem
-            icon={<Bug className="size-5" />}
-            label={intl.formatMessage({ id: 'note.moreMenu.reportBug', defaultMessage: 'Report a bug with this post' })}
-            onClick={onReportBug}
-          />
-        </div>
-
-        {!isOwnPost && (
+        {(hideFromFeedType || !isOwnPost) && (
           <>
-            <Separator />
+            <MenuDivider label={intl.formatMessage({ id: 'note.moreMenu.section.feed', defaultMessage: 'Your feed' })} uppercase />
+            <div className="py-1">
+              {!isOwnPost && (
+                <MenuItem
+                  icon={conversationMuted ? <Bell className="size-5" /> : <BellOff className="size-5" />}
+                  label={conversationMuted ? intl.formatMessage({ id: 'note.moreMenu.unmuteConversation', defaultMessage: 'Unmute Conversation' }) : intl.formatMessage({ id: 'note.moreMenu.muteConversation', defaultMessage: 'Mute Conversation' })}
+                  onClick={onMuteConversation}
+                />
+              )}
+              {hideFromFeedType && (
+                <MenuItem
+                  icon={<EyeOff className="size-5" />}
+                  label={intl.formatMessage(
+                    { id: 'note.moreMenu.hideFromFeed.action', defaultMessage: 'Stop showing {type}' },
+                    { type: hideFromFeedType },
+                  )}
+                  onClick={onHideFromFeed}
+                />
+              )}
+            </div>
+          </>
+        )}
 
+        {isOwnPost ? (
+          <>
+            <MenuDivider label={intl.formatMessage({ id: 'note.moreMenu.section.post', defaultMessage: 'Your post' })} uppercase />
             <div className="py-1">
               <MenuItem
+                icon={<Pin className={cn('size-5', pinned && 'fill-current')} />}
+                label={pinned ? intl.formatMessage({ id: 'note.moreMenu.unpin', defaultMessage: 'Unpin from profile' }) : intl.formatMessage({ id: 'note.moreMenu.pin', defaultMessage: 'Pin on profile' })}
+                onClick={onTogglePin}
+              />
+              <MenuItem
+                icon={<Trash2 className="size-5" />}
+                label={intl.formatMessage({ id: 'note.moreMenu.delete', defaultMessage: 'Delete post' })}
+                onClick={onDelete}
+                destructive
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <MenuDivider label={intl.formatMessage({ id: 'note.moreMenu.section.user', defaultMessage: '@{name}' }, { name: displayName })} />
+            <div className="py-1">
+              <MenuItem
+                icon={<AtSign className="size-5" />}
+                label={intl.formatMessage({ id: 'note.moreMenu.mention', defaultMessage: 'Mention' })}
+                onClick={onMention}
+              />
+              {user && (
+                <MenuItem
+                  icon={<ListPlus className="size-5" />}
+                  label={intl.formatMessage({ id: 'note.moreMenu.addToList', defaultMessage: 'Add to list' })}
+                  onClick={onAddToList}
+                />
+              )}
+              <MenuItem
                 icon={<VolumeX className="size-5" />}
-                label={userMuted ? intl.formatMessage({ id: 'note.moreMenu.unmuteUser', defaultMessage: 'Unmute @{name}' }, { name: displayName }) : intl.formatMessage({ id: 'note.moreMenu.muteUser', defaultMessage: 'Mute @{name}' }, { name: displayName })}
+                label={userMuted ? intl.formatMessage({ id: 'note.moreMenu.unmuteUser', defaultMessage: 'Unmute' }) : intl.formatMessage({ id: 'note.moreMenu.muteUser', defaultMessage: 'Mute' })}
                 onClick={onMuteUser}
               />
               <MenuItem
                 icon={<Flag className="size-5" />}
-                label={intl.formatMessage({ id: 'note.moreMenu.report', defaultMessage: 'Report @{name}' }, { name: displayName })}
+                label={intl.formatMessage({ id: 'note.moreMenu.report', defaultMessage: 'Report' })}
                 onClick={onReport}
                 destructive
               />
@@ -721,7 +790,56 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
           </>
         )}
 
-        <Separator />
+        <MenuDivider />
+
+        {/* Advanced — developer-ish tools, folded away until asked for. */}
+        <div className="py-1">
+          <button
+            type="button"
+            aria-expanded={advancedOpen}
+            onClick={(e) => {
+              e.stopPropagation();
+              setAdvancedOpen((v) => !v);
+            }}
+            className="flex items-center gap-4 w-full px-5 py-3 text-[15px] text-muted-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:bg-secondary/60"
+          >
+            <Wrench className="size-5 shrink-0" />
+            <span className="min-w-0 truncate">
+              <FormattedMessage id="note.moreMenu.advanced" defaultMessage="Advanced" />
+            </span>
+            <ChevronDown className={cn('ml-auto size-4 shrink-0 opacity-70 motion-safe:transition-transform', advancedOpen && 'rotate-180')} />
+          </button>
+          {advancedOpen && (
+            <div className="pb-1 [&>button]:pl-14 [&>button]:py-2.5 [&>button]:text-sm">
+              <MenuItem
+                icon={<FileJson className="size-5" />}
+                label={intl.formatMessage({ id: 'note.moreMenu.viewJson', defaultMessage: 'View Event JSON' })}
+                onClick={onViewEventJson}
+              />
+              {isRestorable && (
+                <MenuItem
+                  icon={<FilePenLine className="size-5" />}
+                  label={intl.formatMessage({ id: 'note.moreMenu.editJson', defaultMessage: 'Edit Event JSON' })}
+                  onClick={onEditEventJson}
+                />
+              )}
+              {isRestorable && (
+                <MenuItem
+                  icon={<RotateCcw className="size-5" />}
+                  label={intl.formatMessage({ id: 'note.moreMenu.restore', defaultMessage: 'Restore previous version' })}
+                  onClick={onRestore}
+                />
+              )}
+              <MenuItem
+                icon={<Bug className="size-5" />}
+                label={intl.formatMessage({ id: 'note.moreMenu.reportBug', defaultMessage: 'Report a bug with this post' })}
+                onClick={onReportBug}
+              />
+            </div>
+          )}
+        </div>
+
+        <MenuDivider />
 
         <div className="py-1">
           <Button
