@@ -21,14 +21,13 @@ export const OcarinaIcon = React.forwardRef<SVGSVGElement, React.SVGProps<SVGSVG
       className={className}
       {...props}
     >
-      {/* Tipped up at the far end, as it sits when played. */}
-      <g transform="rotate(-14 12 12) translate(0 .6)">
-        <path d="M2.6 12.4 6.6 11.2C7.6 8.4 10.4 6.8 14 7c3.6.2 6.8 1.4 7.4 3 .6 1.7-2.4 4.6-6.4 6.2-3.6 1.4-7 1.2-8.2-.9L3.2 15.3c-1-.2-1.4-1-1.2-1.8.1-.5.3-.9.6-1.1Z" />
-        <path d="M10 10.6h.01" />
-        <path d="M13 9.9h.01" />
-        <path d="M16 10.1h.01" />
-        <path d="M18.6 10.9h.01" />
-      </g>
+      {/* Tipped up at the far end, as it sits when played, and filling the
+          same 2–22 live area as lucide's icons. */}
+      <path d="M2.18 16.68L5.92 13.38C5.56 9.33 7.78 6.04 11.81 4.71C15.84 3.38 19.96 3.52 21.44 5.31C22.98 7.23 21.22 12.29 17.69 16.11C14.49 19.5 10.67 20.74 8.27 18.57L4.35 20.15C3.15 20.34 2.3 19.48 2.1 18.36C1.95 17.68 1.96 17.07 2.18 16.68Z" />
+      <path d="M9.32 11.11h.01" />
+      <path d="M12.23 8.88h.01" />
+      <path d="M15.6 7.82h.01" />
+      <path d="M18.86 7.7h.01" />
     </svg>
   ),
 );
