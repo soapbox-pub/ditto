@@ -29,6 +29,7 @@ import { toast } from '@/hooks/useToast';
 import { parseProfileImeta } from '@/lib/profileImeta';
 import type { NostrMetadata } from '@nostrify/nostrify';
 import type { ImetaEntry } from '@/lib/imeta';
+import { MenuDivider } from '@/components/ActionMenu';
 
 interface EditMembersDialogProps {
   open: boolean;
@@ -195,7 +196,7 @@ export function EditMembersDialog({ open, onOpenChange, listId, listKind = 30000
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md max-h-[70dvh] p-0 gap-0 rounded-2xl overflow-hidden [&>button]:hidden flex flex-col">
-        <div className="px-4 py-3 border-b border-border shrink-0">
+        <div className="px-4 py-3 shrink-0">
           <DialogHeader className="p-0 space-y-0 mb-3">
             <DialogTitle className="text-base font-bold"><FormattedMessage id="editMembers.title" defaultMessage="Edit Members" /></DialogTitle>
           </DialogHeader>
@@ -215,6 +216,7 @@ export function EditMembersDialog({ open, onOpenChange, listId, listKind = 30000
           </div>
         </div>
 
+        <MenuDivider className="mx-4 shrink-0" />
         <div ref={listRef} className="overflow-y-auto flex-1">
           {!isSearching ? (
             // ── Current members ────────────────────────────────────────────

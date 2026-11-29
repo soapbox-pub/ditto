@@ -23,6 +23,7 @@ import { timeAgo } from '@/lib/timeAgo';
 import { formatNumber } from '@/lib/formatNumber';
 import { useFormatMoney } from '@/hooks/useFormatMoney';
 import { cn } from '@/lib/utils';
+import { MenuDivider } from '@/components/ActionMenu';
 
 export type InteractionTab = 'reposts' | 'quotes' | 'reactions' | 'zaps';
 
@@ -119,7 +120,7 @@ export function InteractionsModal({ target, open, onOpenChange, initialTab = 're
         </div>
 
         {/* Tab bar */}
-        <div className="flex border-b border-border shrink-0">
+        <div className="flex shrink-0">
           {tabConfig.map(({ key, label, count, icon }) => (
             <button
               key={key}
@@ -146,10 +147,12 @@ export function InteractionsModal({ target, open, onOpenChange, initialTab = 're
           ))}
         </div>
 
+        <MenuDivider className="mx-4 shrink-0" />
+
         {/* Content */}
         <div className="min-h-0 overflow-y-auto overscroll-contain sidebar:max-h-[60vh]">
           {isLoading || (activeTab === 'zaps' && isLoadingOnchain && unifiedZaps.length === 0) ? (
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border-subtle">
               {Array.from({ length: 4 }).map((_, i) => (
                 <InteractionRowSkeleton key={i} />
               ))}
@@ -176,7 +179,7 @@ function RepostsTab({ reposts }: { reposts: RepostEntry[] }) {
   }
 
   return (
-    <div className="divide-y divide-border">
+    <div className="divide-y divide-border-subtle">
       {reposts.map((repost, i) => (
         <RepostRow key={`${repost.pubkey}-${i}`} entry={repost} />
       ))}
@@ -191,7 +194,7 @@ function QuotesTab({ quotes }: { quotes: QuoteEntry[] }) {
   }
 
   return (
-    <div className="divide-y divide-border">
+    <div className="divide-y divide-border-subtle">
       {quotes.map((quote, i) => (
         <QuoteRow key={`${quote.pubkey}-${i}`} quote={quote} />
       ))}
@@ -239,7 +242,7 @@ function ReactionsTab({ reactions }: { reactions: ReactionEntry[] }) {
     <div>
       {/* Emoji summary bar */}
       {emojiSummary.length > 1 && (
-        <div className="flex items-center gap-2 px-4 py-2.5 bg-secondary/30 border-b border-border flex-wrap">
+        <div className="flex items-center gap-2 px-4 py-2.5 bg-secondary/30 border-b border-border-subtle flex-wrap">
           {emojiSummary.map(([emoji, { count, url }]) => {
             const customName = isCustomEmoji(emoji) ? emoji.slice(1, -1) : undefined;
             return (
@@ -259,7 +262,7 @@ function ReactionsTab({ reactions }: { reactions: ReactionEntry[] }) {
       {/* Custom-emoji pack attribution — name each source pack and let the user
           add it in a tap. Renders only for emojis whose pack we can resolve. */}
       {customEmojis.length > 0 && (
-        <div className="divide-y divide-border border-b border-border">
+        <div className="divide-y divide-border-subtle border-b border-border-subtle">
           {customEmojis.map((e, i) => (
             <EmojiSourceFooter
               key={e.url}
@@ -275,7 +278,7 @@ function ReactionsTab({ reactions }: { reactions: ReactionEntry[] }) {
       )}
 
       {/* Flat list — each row shows the emoji badge inline */}
-      <div className="divide-y divide-border">
+      <div className="divide-y divide-border-subtle">
         {reactions.map((entry, i) => (
           <ReactionRow key={`${entry.pubkey}-${i}`} entry={entry} />
         ))}
@@ -303,7 +306,7 @@ function ZapsTab({ zaps }: { zaps: UnifiedZap[] }) {
   return (
     <div>
       {/* Total */}
-      <div className="flex items-center justify-center gap-2 px-4 py-3 bg-secondary/30 border-b border-border">
+      <div className="flex items-center justify-center gap-2 px-4 py-3 bg-secondary/30 border-b border-border-subtle">
         <Zap className="size-4 text-amber-500 fill-amber-500" />
         <span className="text-sm font-bold text-amber-500">{formatMoney(totalSats)}</span>
         <span className="text-xs text-muted-foreground">
@@ -315,7 +318,7 @@ function ZapsTab({ zaps }: { zaps: UnifiedZap[] }) {
         </span>
       </div>
 
-      <div className="divide-y divide-border">
+      <div className="divide-y divide-border-subtle">
         {zaps.map((zap) => (
           <ZapRow key={zap.key} zap={zap} />
         ))}

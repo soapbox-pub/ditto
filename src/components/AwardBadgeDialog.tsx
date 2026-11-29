@@ -18,6 +18,7 @@ import { useSearchProfiles, type SearchProfile } from '@/hooks/useSearchProfiles
 import { useAwardBadge } from '@/hooks/useAwardBadge';
 import { useToast } from '@/hooks/useToast';
 import { parseProfileImeta } from '@/lib/profileImeta';
+import { MenuDivider } from '@/components/ActionMenu';
 
 interface AwardBadgeDialogProps {
   open: boolean;
@@ -151,13 +152,14 @@ export function AwardBadgeDialog({ open, onOpenChange, badgeATag, badgeName }: A
         )}
 
         {/* Search results */}
-        <ScrollArea className="border-t border-border" style={{ height: 280 }}>
+        <MenuDivider className="mx-4 shrink-0" />
+        <ScrollArea style={{ height: 280 }}>
           {isSearching && query.trim().length > 0 ? (
             <div className="flex items-center justify-center py-10 text-muted-foreground">
               <Loader2 className="size-5 animate-spin" />
             </div>
           ) : filteredResults.length > 0 ? (
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border-subtle">
               {filteredResults.map((profile) => (
                 <SearchResultItem
                   key={profile.pubkey}
@@ -180,7 +182,8 @@ export function AwardBadgeDialog({ open, onOpenChange, badgeATag, badgeName }: A
         </ScrollArea>
 
         {/* Footer */}
-        <div className="px-4 py-3 border-t border-border bg-secondary/5">
+        <MenuDivider className="mx-4 shrink-0" />
+        <div className="px-4 py-3 bg-secondary/5">
           <Button
             onClick={handleAward}
             disabled={selected.length === 0 || isAwarding}

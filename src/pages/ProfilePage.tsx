@@ -1384,7 +1384,7 @@ function FollowersListModal({ pubkey, open, onOpenChange, displayName }: Followe
   return (
     <AdaptiveDialog open={open} onOpenChange={onOpenChange}>
       <AdaptiveDialogContent className="max-w-md p-0 gap-0 rounded-2xl overflow-hidden [&>button]:hidden" aria-describedby={undefined}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
+        <div className="flex items-center justify-between px-4 py-3 shrink-0">
           <AdaptiveDialogTitle className="text-base font-bold">
             <FormattedMessage id="profile.followers.title" defaultMessage="{name}'s followers" values={{ name: displayName }} />
           </AdaptiveDialogTitle>
@@ -1398,6 +1398,7 @@ function FollowersListModal({ pubkey, open, onOpenChange, displayName }: Followe
             <X className="size-4" />
           </Button>
         </div>
+        <MenuDivider className="mx-4 shrink-0" />
         <div className="min-h-0 overflow-y-auto overscroll-contain sidebar:max-h-[60vh]">
           {isLoading ? (
             <div className="py-12 flex justify-center">

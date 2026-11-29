@@ -19,6 +19,7 @@ import { useAppContext } from '@/hooks/useAppContext';
 import { resizeImage } from '@/lib/resizeImage';
 import { extractHashtags } from '@/lib/hashtag';
 import { cn } from '@/lib/utils';
+import { MenuDivider } from '@/components/ActionMenu';
 
 const MAX_CAPTION_CHARS = 2000;
 
@@ -283,7 +284,7 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
         onPaste={handlePaste}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 h-12 shrink-0 border-b border-border/50">
+        <div className="flex items-center justify-between px-4 h-12 shrink-0">
           <DialogTitle className="text-base font-semibold">
             <FormattedMessage id="photoCompose.title" defaultMessage="New photo" />
           </DialogTitle>
@@ -294,6 +295,8 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
             <X className="size-5" />
           </button>
         </div>
+
+        <MenuDivider className="mx-4 shrink-0" />
 
         {/* Scrollable body */}
         <div className="flex-1 min-h-0 overflow-y-auto">
@@ -478,8 +481,9 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
           </div>
         </div>
 
+        <MenuDivider className="mx-4 shrink-0" />
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-4 py-3 border-t border-border/50 shrink-0">
+        <div className="flex items-center justify-end gap-3 px-4 py-3 shrink-0">
           <Button
             variant="ghost"
             size="sm"

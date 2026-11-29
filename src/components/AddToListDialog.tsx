@@ -12,13 +12,13 @@ import { DialogHeader } from '@/components/ui/dialog';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUserLists } from '@/hooks/useUserLists';
 import { useFollowPacks, useFollowPackActions } from '@/hooks/useFollowPacks';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { toast } from '@/hooks/useToast';
 import type { FollowPack } from '@/hooks/useFollowPacks';
+import { MenuDivider } from '@/components/ActionMenu';
 
 interface AddToListDialogProps {
   /** Hex pubkey of the user to add */
@@ -169,7 +169,7 @@ export function AddToListDialog({ pubkey, displayName, open, onOpenChange }: Add
               {/* Follow Packs */}
               {followPacks.length > 0 && (
                 <>
-                  {lists.length > 0 && <Separator className="my-1" />}
+                  {lists.length > 0 && <MenuDivider className="mx-4 my-1" />}
                   <p className="px-4 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     <FormattedMessage id="addToList.followPacks" defaultMessage="Follow Packs" />
                   </p>
@@ -195,7 +195,7 @@ export function AddToListDialog({ pubkey, displayName, open, onOpenChange }: Add
           )}
         </div>
 
-        <Separator />
+        <MenuDivider className="mx-4 shrink-0" />
 
         {/* Create new list */}
         <div className="p-3 space-y-2 shrink-0">

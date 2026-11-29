@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useAppContext } from '@/hooks/useAppContext';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { MenuDivider } from '@/components/ActionMenu';
 import {
   clearNsitePermissions,
   getNsiteAllowance,
@@ -113,7 +114,7 @@ export function NsitePermissionManager({ siteId }: NsitePermissionManagerProps) 
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b">
+        <div className="flex items-center justify-between px-4 py-3">
           <p className="text-sm font-medium truncate"><FormattedMessage id="nsitePermissions.title" defaultMessage="Permissions" /></p>
           {hasPermissions && (
             <Button
@@ -126,6 +127,8 @@ export function NsitePermissionManager({ siteId }: NsitePermissionManagerProps) 
             </Button>
           )}
         </div>
+
+        <MenuDivider className="mx-4 shrink-0" />
 
         {/* Permission list */}
         <div className="max-h-64 overflow-y-auto">
