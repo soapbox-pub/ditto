@@ -53,7 +53,10 @@ function buildInnerDraftEvent(draft: ArticleFields, publishedAt?: number): Recor
 
 /** Parse a decrypted inner draft event back into a Draft. */
 export function parseDraftPayload(inner: Record<string, unknown>, wrapEvent: NostrEvent): Draft {
-  const tags = (inner.tags ?? []) as string[][];
+  // Other clients write these drafts too; a non-string title would reach render.
+  const tags = (Array.isArray(inner.tags) ? inner.tags : []).filter(
+    (t): t is string[] => Array.isArray(t) && t.every((v) => typeof v === 'string'),
+  );
   const getTag = (name: string) => tags.find(t => t[0] === name)?.[1] || '';
   const getTags = (name: string) => tags.filter(t => t[0] === name).map(t => t[1]);
   const publishedAt = parseInt(getTag('published_at'));
@@ -63,7 +66,7 @@ export function parseDraftPayload(inner: Record<string, unknown>, wrapEvent: Nos
     eventId: wrapEvent.id,
     title: getTag('title'),
     summary: getTag('summary'),
-    content: (inner.content as string) || '',
+    content: typeof inner.content === 'string' ? inner.content : '',
     image: getTag('image'),
     tags: getTags('t'),
     slug: getTag('d'),

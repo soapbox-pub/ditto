@@ -529,6 +529,32 @@ export interface LetterPreferences {
   seal?: WaxSeal;
 }
 
+/**
+ * Validate synced letter preferences. They ride in the encrypted settings
+ * event, which other clients and older versions also write, and the schema
+ * passes this key through untyped — a numeric closing or a malformed
+ * stationery would otherwise crash compose.
+ */
+export function parseLetterPreferences(raw: unknown): LetterPreferences {
+  if (!isObject(raw)) return {};
+  const stationery = parseStationery(raw.stationery);
+  const seal = raw.seal !== undefined ? parseSeal(raw.seal) : undefined;
+  const closing = str(raw.closing, 200);
+  const signature = str(raw.signature, 200);
+  const font = str(raw.font, 100);
+  return {
+    ...(font !== undefined && { font }),
+    ...(stationery && { stationery }),
+    ...(raw.frame !== undefined && { frame: frameOrNone(raw.frame) }),
+    ...(typeof raw.frameTint === 'boolean' && { frameTint: raw.frameTint }),
+    ...(closing !== undefined && { closing }),
+    ...(signature !== undefined && { signature }),
+    ...(typeof raw.friendsOnlyInbox === 'boolean' && { friendsOnlyInbox: raw.friendsOnlyInbox }),
+    ...(typeof raw.friendsOnlySearch === 'boolean' && { friendsOnlySearch: raw.friendsOnlySearch }),
+    ...(seal && { seal }),
+  };
+}
+
 /** Build a Stationery from a preset key */
 export function presetToStationery(key: string): Stationery | undefined {
   const preset = STATIONERY_PRESETS[key];
