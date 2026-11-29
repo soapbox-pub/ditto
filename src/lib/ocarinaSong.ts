@@ -299,19 +299,56 @@ function pick<T>(random: () => number, items: readonly T[]): T {
 }
 
 /**
+ * Words that only hold others together: who, what, which, that, this, with.
+ * A song is named after one only when its words have nothing else. In the
+ * languages Ditto and oota speak; four letters and up, as a name has to be.
+ */
+const PLAIN_WORDS = new Set([
+  // English
+  'what', 'whats', 'when', 'where', 'which', 'while', 'whom', 'whose', 'that', 'thats', 'this', 'these', 'those',
+  'them', 'they', 'their', 'theirs', 'there', 'then', 'than', 'with', 'without', 'have', 'having', 'been', 'being',
+  'were', 'will', 'would', 'could', 'should', 'shall', 'might', 'must', 'just', 'your', 'yours', 'youre', 'from',
+  'into', 'onto', 'about', 'also', 'some', 'such', 'very', 'only', 'even', 'more', 'most', 'much', 'many', 'here',
+  'does', 'doing', 'done', 'dont', 'didnt', 'doesnt', 'cant', 'wont', 'isnt', 'arent', 'because', 'before', 'after',
+  'again', 'over', 'under', 'still', 'each', 'every', 'other', 'others', 'both', 'ours', 'mine', 'maybe', 'really',
+  'like', 'make', 'made', 'know', 'think', 'thing', 'things', 'something', 'anything', 'nothing', 'everything',
+  'someone', 'anyone', 'everyone', 'well', 'yeah', 'okay', 'through', 'though', 'although', 'until', 'upon',
+  'whether', 'ever', 'never', 'always', 'already', 'another', 'same', 'myself', 'yourself', 'itself',
+  // What's left of a contraction once its apostrophe parts it: shouldn't, couldn't, haven't.
+  'shouldn', 'couldn', 'wouldn', 'didn', 'doesn', 'aren', 'wasn', 'weren', 'haven', 'hasn', 'hadn', 'mustn',
+  // German
+  'aber', 'auch', 'dass', 'denn', 'dein', 'deine', 'diese', 'dieser', 'dieses', 'doch', 'eine', 'einer', 'eines',
+  'einem', 'einen', 'haben', 'hast', 'habe', 'hier', 'ihre', 'immer', 'jetzt', 'kann', 'mein', 'meine', 'mich',
+  'mehr', 'nach', 'nicht', 'noch', 'oder', 'schon', 'sein', 'seine', 'sich', 'sind', 'über', 'unter', 'viel',
+  'wenn', 'werden', 'wird', 'wieder', 'wurde', 'warum', 'welche', 'weil', 'wäre', 'zwischen',
+  // Spanish, Portuguese, French
+  'para', 'pero', 'como', 'cuando', 'donde', 'porque', 'esta', 'este', 'esto', 'estos', 'estas', 'esse', 'essa',
+  'isso', 'isto', 'mais', 'muito', 'todo', 'todos', 'tudo', 'pelo', 'pela', 'sobre', 'entre', 'tiene',
+  'tengo', 'ainda', 'quando', 'onde', 'você', 'voce', 'dans', 'avec', 'pour', 'sans', 'quoi', 'quand',
+  'cette', 'sont', 'nous', 'vous', 'elle', 'elles', 'leur', 'leurs', 'tout', 'tous', 'très', 'aussi', 'comme',
+]);
+
+/**
  * A word to name the song after: letters only, no links, mentions, ids or
- * hashes. From the first of the texts that has one.
+ * hashes, and one that says something rather than one that only holds
+ * words together. From the first of the texts that has one.
  */
 function pickWord(texts: readonly string[], random: () => number): string | undefined {
   for (const text of texts) {
-    const words = text
+    const found = text
       .replace(/(?:https?:\/\/|nostr:)\S+/g, ' ')
       .replace(/\b(?:npub|nprofile|note|nevent|naddr)1[02-9ac-hj-np-z]+/g, ' ')
       .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{0,12}/gi, ' ')
       .replace(/\b[0-9a-f]{8,}\b/gi, ' ')
       .replace(/\b[a-z2-7]{16,}\.onion\b/gi, ' ')
       .match(/\p{L}{4,}/gu);
-    if (words) return pick(random, words).slice(0, 12).toLocaleLowerCase();
+    if (!found) continue;
+    const words = found.map((word) => word.toLocaleLowerCase());
+    // Cast as it always was, so a song keeps the name it had; cast again
+    // only when that falls on a word that says nothing, and there's better.
+    const word = pick(random, words);
+    const telling = PLAIN_WORDS.has(word) ? words.filter((other) => !PLAIN_WORDS.has(other)) : [];
+    return (telling.length ? pick(random, telling) : word).slice(0, 12);
   }
   return undefined;
 }
