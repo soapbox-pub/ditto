@@ -126,7 +126,7 @@ export interface WelcomeSection {
 
 const REGULARS_LABEL = defineMessage({ id: 'onboarding.people.regulars', defaultMessage: 'Ditto regulars' });
 
-interface Archetype {
+export interface Archetype {
   id: string;
   label: MessageDescriptor;
   preview: PreviewType;
@@ -152,7 +152,8 @@ interface Archetype {
   vetted?: boolean;
 }
 
-const ARCHETYPES: Archetype[] = [
+/** Exported for tests. */
+export const ARCHETYPES: Archetype[] = [
   {
     id: 'themes', preview: 'themes', kinds: [THEME_DEFINITION_KIND], days: 365, recentDays: 60,
     label: defineMessage({ id: 'onboarding.people.themes', defaultMessage: 'Theme makers' }),
@@ -499,7 +500,8 @@ async function enrich({ candidates }: Discovery, nostr: Nostr, signal: AbortSign
 }
 
 /** Place people into sections. Pure, so it runs on discovery alone and again once enriched. */
-function buildSections(events: NostrEvent[], candidates: Record<string, string[]>, network: Set<string>): WelcomeSection[] {
+/** Exported for tests. */
+export function buildSections(events: NostrEvent[], candidates: Record<string, string[]>, network: Set<string>): WelcomeSection[] {
   // Each person lands in the first section that can preview them.
   const placed = new Set<string>();
   // Themes get copied and republished under new titles; show each background once.
