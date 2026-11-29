@@ -668,8 +668,14 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
 
         {/* Post preview — delegates to the shared EmbeddedPost used by quote
             posts and reply indicators so every surface renders events the same way. */}
-        <div className="p-4">
-          <EmbeddedPost event={event} disableHoverCards />
+        {/* Flush with the sheet's top and sides, rounded only below, so the
+            post reads as the sheet's header rather than a bubble inside it. */}
+        <div className="pb-4">
+          <EmbeddedPost
+            event={event}
+            disableHoverCards
+            className="rounded-t-none border-x-0 border-t-0"
+          />
         </div>
 
         {/* Quick actions — the most-used things you do to a post, as round buttons. */}
@@ -693,6 +699,14 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
               onClick={handleShare}
             />
           )}
+          {event.kind !== OCARINA_SONG_KIND && (
+            <QuickAction
+              icon={<OcarinaIcon className="size-5" />}
+              label={intl.formatMessage({ id: 'note.moreMenu.playAsSong', defaultMessage: 'Play as song' })}
+              ariaLabel={intl.formatMessage({ id: 'note.moreMenu.playOcarina', defaultMessage: 'Play as an ocarina song' })}
+              onClick={onPlayOcarina}
+            />
+          )}
         </div>
 
         <MenuDivider />
@@ -708,13 +722,6 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
             label={isInSidebar ? intl.formatMessage({ id: 'note.moreMenu.removeFromSidebar', defaultMessage: 'Remove from sidebar' }) : intl.formatMessage({ id: 'note.moreMenu.addToSidebar', defaultMessage: 'Add to sidebar' })}
             onClick={handleToggleSidebar}
           />
-          {event.kind !== OCARINA_SONG_KIND && (
-            <MenuItem
-              icon={<OcarinaIcon className="size-5" />}
-              label={intl.formatMessage({ id: 'note.moreMenu.playOcarina', defaultMessage: 'Play as an ocarina song' })}
-              onClick={onPlayOcarina}
-            />
-          )}
         </div>
 
         {(hideFromFeedType || !isOwnPost) && (

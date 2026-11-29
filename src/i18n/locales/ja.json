@@ -3291,6 +3291,7 @@
   "note.moreMenu.pin": "プロフィールに固定",
   "note.moreMenu.pinFailed": "固定した投稿を更新できませんでした",
   "note.moreMenu.pinned": "プロフィールに固定しました",
+  "note.moreMenu.playAsSong": "曲として演奏",
   "note.moreMenu.playOcarina": "オカリナの曲として演奏",
   "note.moreMenu.postDeleted": "投稿を削除しました",
   "note.moreMenu.removeBookmark": "ブックマークを解除",
