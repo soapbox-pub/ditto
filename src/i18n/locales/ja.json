@@ -5651,6 +5651,8 @@
   "themesPage.tabs.mine": "マイテーマ",
   "thread.floodHide": "スパムとしてマークされた{count}件の{count, plural, one {返信} other {返信}}を非表示",
   "thread.floodShow": "…ほか、スパムとしてマークされた{count}件の{count, plural, one {返信} other {返信}}",
+  "thread.untrustedHide": "ネットワーク外からのリンク付き{count}件の{count, plural, one {返信} other {返信}}を非表示",
+  "thread.untrustedShow": "…ほか、ネットワーク外からのリンク付き{count}件の{count, plural, one {返信} other {返信}}",
   "threadedReplies.showMore": "返信をあと{count}件表示",
   "timeAgo.days": "{count}日",
   "timeAgo.hours": "{count}時間",

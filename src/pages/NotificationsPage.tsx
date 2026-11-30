@@ -24,6 +24,8 @@ import { useNotifications, type GroupedNotificationItem, type NotificationItem }
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useNotificationFlood } from '@/hooks/useNotificationFlood';
 import { useUnknownAuthors } from '@/hooks/useUnknownAuthors';
+import { useTrustNetwork } from '@/hooks/useTrustNetwork';
+import { untrustedLinkIds } from '@/lib/untrustedLinks';
 import { nip19 } from 'nostr-tools';
 import { isReplyEvent } from '@/lib/nostrEvents';
 import { getAvatarShape, emojiAvatarBorderStyle } from '@/lib/avatarShape';
@@ -388,13 +390,29 @@ export function NotificationsPage() {
   }, [filteredGroups, floodedIds]);
   const unknownAuthors = useUnknownAuthors(strangerPubkeys);
 
+  // Links from outside the reader's web of trust fold under the same line:
+  // that's reply spam's shape however it's worded, and an account with a
+  // profile slips past `useUnknownAuthors`. See `untrustedLinks.ts`.
+  const { isTrusted } = useTrustNetwork();
+  const untrustedIds = useMemo(() => {
+    if (!isTrusted) return new Set<string>();
+    const events: NostrEvent[] = [];
+    for (const group of filteredGroups) {
+      if (!FLOOD_KINDS.has(group.kind)) continue;
+      for (const actor of group.actors) {
+        if (!floodedIds.has(actor.event.id)) events.push(actor.event);
+      }
+    }
+    return untrustedLinkIds(events, { isTrusted });
+  }, [filteredGroups, floodedIds, isTrusted]);
+
   // Fold each contiguous run of flagged groups into one collapsed row, in
   // place. A thread can push its flood to the bottom because it has a fixed
   // root; an inbox is a chronology that keeps growing as pages load, so folding
   // where the run happens is the only placement that leaves the surrounding
   // notifications where the reader last saw them.
   const rows = useMemo<NotificationRow[]>(() => {
-    if (floodedIds.size === 0 && unknownAuthors.size === 0) {
+    if (floodedIds.size === 0 && unknownAuthors.size === 0 && untrustedIds.size === 0) {
       return filteredGroups.map((group) => ({ type: 'group', key: group.key, group }));
     }
     const out: NotificationRow[] = [];
@@ -403,7 +421,7 @@ export function NotificationsPage() {
       // is a conversation the reader should see, not a wall.
       const flooded = group.actors.every((actor) => floodedIds.has(actor.event.id));
       const unknown = !flooded && FLOOD_KINDS.has(group.kind) && group.actors.every((actor) =>
-        floodedIds.has(actor.event.id) || unknownAuthors.has(actor.event.pubkey),
+        floodedIds.has(actor.event.id) || unknownAuthors.has(actor.event.pubkey) || untrustedIds.has(actor.event.id),
       );
       const type = flooded ? 'flood' : unknown ? 'unknown' : undefined;
       const last = out[out.length - 1];
@@ -416,7 +434,7 @@ export function NotificationsPage() {
       }
     }
     return out;
-  }, [filteredGroups, floodedIds, unknownAuthors]);
+  }, [filteredGroups, floodedIds, unknownAuthors, untrustedIds]);
 
   const tabs: { key: NotificationTab; label: string }[] = [
     { key: 'all', label: intl.formatMessage({ id: 'notifications.tab.all', defaultMessage: 'All' }) },

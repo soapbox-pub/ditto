@@ -9,6 +9,7 @@ import { useFollowList } from './useFollowActions';
 import { useNostrStorage } from './useNostrStorage';
 import { useMuteFilter } from './useMuteFilter';
 import { useNotificationFlood } from './useNotificationFlood';
+import { useTrustNetwork } from './useTrustNetwork';
 import { useZapReceiptCheck } from './useZapReceiptCheck';
 import type { AppPool } from '@/lib/AppPool';
 import {
@@ -18,6 +19,7 @@ import {
 } from '@/lib/notificationKinds';
 import { getReferencedEventId } from '@/lib/notificationTarget';
 import { findUnknownAuthors } from '@/lib/unknownAuthors';
+import { untrustedLinkIds } from '@/lib/untrustedLinks';
 
 /** Unread events to sample per check — enough to let flood detection see the crowd. */
 const UNREAD_BATCH = 10;
@@ -55,7 +57,8 @@ function loadedTextNotifications(queryClient: QueryClient, pubkey: string): Nost
  * runs over the batch and the dot only lights if an unread event SURVIVES the
  * filter, so a wall of throwaway-key spam mentions never lights the dot. The reader's own events and events from people
  * they follow are never treated as spam. Nor do mentions and replies from
- * accounts the reader has no reason to know (`findUnknownAuthors`), which the
+ * accounts the reader has no reason to know (`findUnknownAuthors`), nor links
+ * from outside their web of trust (`untrustedLinks.ts`), which the
  * notifications page folds the same way.
  *
  * Real-time updates are handled by the always-mounted NotificationStream
@@ -73,6 +76,7 @@ export function useHasUnreadNotifications(): boolean {
   const { user } = useCurrentUser();
   const { settings } = useEncryptedSettings();
   const { floodIds } = useNotificationFlood();
+  const { isTrusted, key: trustKey } = useTrustNetwork();
   const { muteItems, isMuted, isInMutedThread } = useMuteFilter();
   // Re-check when the mute list changes, so muting the account behind a lit
   // dot puts it out.
@@ -114,7 +118,7 @@ export function useHasUnreadNotifications(): boolean {
   const { data: hasUnread = false } = useQuery<boolean>({
     // The cursor is in the key so a cursor moved on another device (picked up
     // live by NotificationStream) re-checks against the new cursor.
-    queryKey: ['notifications-unread', user?.pubkey ?? '', kindsKey, authorsKey, zapCheckKey, muteKey, notificationsCursor],
+    queryKey: ['notifications-unread', user?.pubkey ?? '', kindsKey, authorsKey, zapCheckKey, muteKey, trustKey, notificationsCursor],
     queryFn: async ({ signal }) => {
       if (!user || notificationsCursor === null) return false;
 
@@ -158,7 +162,9 @@ export function useHasUnreadNotifications(): boolean {
         if (FLOOD_KINDS.has(e.kind) && !isMuted(e)) judged.set(e.id, e);
       }
       const flooded = judged.size > 0 ? floodIds([...judged.values()]) : new Set<string>();
-      const left = unread.filter((e) => !flooded.has(e.id));
+      // Links from outside the reader's web of trust fold on the page too.
+      const untrusted = isTrusted ? untrustedLinkIds(unread.filter((e) => FLOOD_KINDS.has(e.kind)), { isTrusted }) : undefined;
+      const left = unread.filter((e) => !flooded.has(e.id) && !untrusted?.has(e.id));
       // Anything but a mention or reply lights the dot as it is. Those are
       // what the page folds from unknown accounts, so only an unread one from
       // someone the reader could know lights it.

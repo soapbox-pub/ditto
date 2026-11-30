@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useNostr } from '@nostrify/react';
-import { useQuery } from '@tanstack/react-query';
+import type { NPool } from '@nostrify/nostrify';
+import type { NIndexedDB } from '@nostrify/indexeddb';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { useAppContext } from './useAppContext';
 import { useCurrentUser } from './useCurrentUser';
@@ -11,6 +13,7 @@ import { useNostrStorage } from './useNostrStorage';
 import { curatorsKey, type DiscoverCurator } from '@/lib/discoverCurators';
 import { fetchDiscoverNetwork } from '@/lib/discoverNetwork';
 import { getStorageKey } from '@/lib/storageKey';
+import { saveTrustNetwork } from '@/lib/trustNetwork';
 
 /** How long a computed network is used before it's rebuilt. */
 const NETWORK_TTL = 24 * 60 * 60 * 1000;
@@ -47,31 +50,41 @@ interface NetworkQueryOptions {
   sources: DiscoverCurator[];
   excludeDirect: boolean;
   /** localStorage name the newest network is kept under. */
-  storageName: string;
-  enabled: boolean;
+  storageName: NetworkStorageName;
+}
+
+/** Where a network is kept: the reader's own, or the curators'. */
+export type NetworkStorageName = 'discoverNetwork' | 'curatorNetwork';
+
+/** The key the whole network behind a Discover network is kept under in `trustNetwork.ts`. */
+export function trustNetworkKey(storageName: NetworkStorageName, seed: string): string {
+  return `${storageName}:${seed}`;
 }
 
 /**
- * Build a friends-of-friends network (see `fetchDiscoverNetwork`). Building one
- * downloads hundreds of contact lists, so the result is kept in localStorage
- * and rebuilt at most once a day.
+ * The query that builds a friends-of-friends network (see
+ * `fetchDiscoverNetwork`). Building one downloads hundreds of contact lists, so
+ * the result is kept in localStorage and rebuilt at most once a day. The same
+ * download also stores the whole network as the reader's web of trust
+ * (`useTrustNetwork`), so the two never download it twice.
  */
-function useNetworkQuery({ seed, sources, excludeDirect, storageName, enabled }: NetworkQueryOptions) {
-  const { nostr } = useNostr();
-  const { store } = useNostrStorage();
-  const { config } = useAppContext();
-  const storageKey = getStorageKey(config.appId, storageName);
-
-  return useQuery<string[]>({
+export function networkQueryOptions(
+  nostr: NPool,
+  store: NIndexedDB,
+  storageKey: string,
+  { seed, sources, excludeDirect, storageName }: NetworkQueryOptions,
+) {
+  return queryOptions<string[]>({
     queryKey: ['discover-network', seed ?? ''],
     queryFn: async ({ signal }) => {
-      const authors = await fetchDiscoverNetwork(nostr, store, sources, signal, { excludeDirect });
+      const { authors, trusted } = await fetchDiscoverNetwork(nostr, store, sources, signal, { excludeDirect });
       try {
         const cached: CachedNetwork = { seed: seed!, updatedAt: Date.now(), authors: authors.join('') };
         localStorage.setItem(storageKey, JSON.stringify(cached));
       } catch {
         // Quota exceeded; the in-memory copy still works.
       }
+      await saveTrustNetwork(trustNetworkKey(storageName, seed!), trusted);
       return authors;
     },
     initialData: () => {
@@ -79,10 +92,21 @@ function useNetworkQuery({ seed, sources, excludeDirect, storageName, enabled }:
       return cached ? splitAuthors(cached.authors) : undefined;
     },
     initialDataUpdatedAt: () => (seed ? readCachedNetwork(storageKey, seed)?.updatedAt : undefined),
-    enabled: enabled && !!seed,
     staleTime: NETWORK_TTL,
     gcTime: Infinity,
     retry: 2,
+  });
+}
+
+function useNetworkQuery(opts: NetworkQueryOptions & { enabled: boolean }) {
+  const { nostr } = useNostr();
+  const { store } = useNostrStorage();
+  const { config } = useAppContext();
+  const storageKey = getStorageKey(config.appId, opts.storageName);
+
+  return useQuery({
+    ...networkQueryOptions(nostr, store, storageKey, opts),
+    enabled: opts.enabled && !!opts.seed,
   });
 }
 

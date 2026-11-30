@@ -1,7 +1,7 @@
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { ShieldAlert } from 'lucide-react';
+import { ShieldAlert, UserX } from 'lucide-react';
 import { NoteCard } from '@/components/NoteCard';
 import { ZAP_KINDS } from '@/lib/feedUtils';
 import { cn } from '@/lib/utils';
@@ -32,8 +32,11 @@ export function ThreadedReplyList({ roots }: { roots: ReplyNode[] }) {
  * line — "…and N other replies marked as spam" — that reveals the replies as a
  * normal threaded list on click. A DISPLAY fold only: nothing is dropped, and
  * one click shows every flagged reply.
+ *
+ * With `reason="network"` it holds link replies from outside the reader's web
+ * of trust instead (`src/lib/untrustedLinks.ts`), and says so.
  */
-export function CollapsedFloodReplies({ roots }: { roots: ReplyNode[] }) {
+export function CollapsedFloodReplies({ roots, reason = 'spam' }: { roots: ReplyNode[]; reason?: 'spam' | 'network' }) {
   const [expanded, setExpanded] = useState(false);
 
   if (roots.length === 0) return null;
@@ -44,9 +47,23 @@ export function CollapsedFloodReplies({ roots }: { roots: ReplyNode[] }) {
         onClick={() => setExpanded((v) => !v)}
         className="flex items-center gap-2 px-4 py-3 w-full text-left text-sm text-muted-foreground hover:text-foreground transition-colors group border-b border-border-subtle"
       >
-        <ShieldAlert className="size-4 shrink-0" />
+        {reason === 'network' ? <UserX className="size-4 shrink-0" /> : <ShieldAlert className="size-4 shrink-0" />}
         <span className="group-hover:underline">
-          {expanded ? (
+          {reason === 'network' ? (
+            expanded ? (
+              <FormattedMessage
+                id="thread.untrustedHide"
+                defaultMessage="Hide {count} {count, plural, one {reply} other {replies}} with links from outside your network"
+                values={{ count: roots.length }}
+              />
+            ) : (
+              <FormattedMessage
+                id="thread.untrustedShow"
+                defaultMessage="…and {count} {count, plural, one {reply} other {replies}} with links from outside your network"
+                values={{ count: roots.length }}
+              />
+            )
+          ) : expanded ? (
             <FormattedMessage
               id="thread.floodHide"
               defaultMessage="Hide {count} {count, plural, one {reply} other {replies}} marked as spam"

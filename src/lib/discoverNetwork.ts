@@ -5,6 +5,7 @@ import { DITTO_RELAYS } from '@/lib/appRelays';
 import { contactListPubkeys } from '@/lib/contactList';
 import { curatorPubkeys, fetchCuratorEvents, type DiscoverCurator } from '@/lib/discoverCurators';
 import { isNostrId } from '@/lib/nostrId';
+import { TRUST_NETWORK_LIMIT } from '@/lib/trustNetwork';
 
 /** Most authors a Discover network holds. */
 export const DISCOVER_NETWORK_LIMIT = 5000;
@@ -102,11 +103,23 @@ export function rankDiscoverNetwork(
   return ranked;
 }
 
+/** What one download of a network's contact lists yields. */
+export interface DiscoverNetwork {
+  /** Discover's authors: the top of the network, ranked (see {@link rankDiscoverNetwork}). */
+  authors: string[];
+  /**
+   * The whole network, seeds and their follows included, for the web of trust
+   * (see `trustNetwork.ts`). Most-followed first, up to `TRUST_NETWORK_LIMIT`.
+   */
+  trusted: string[];
+}
+
 /**
  * Fetch the lists behind the network of `curators` (or of a viewer, as their
- * own sole curator) and rank it with {@link rankDiscoverNetwork}. Throws when
- * none of the curators' lists can be found or none of their follows' lists
- * arrive, so a relay outage isn't cached as a tiny network.
+ * own sole curator) and rank it with {@link rankDiscoverNetwork}, once for
+ * Discover and once whole for the web of trust. Throws when none of the
+ * curators' lists can be found or none of their follows' lists arrive, so a
+ * relay outage isn't cached as a tiny network.
  */
 export async function fetchDiscoverNetwork(
   nostr: NPool,
@@ -114,7 +127,7 @@ export async function fetchDiscoverNetwork(
   curators: DiscoverCurator[],
   signal: AbortSignal,
   opts: { excludeDirect?: boolean } = {},
-): Promise<string[]> {
+): Promise<DiscoverNetwork> {
   const seedLists = await fetchCuratorEvents(nostr, store, curators, signal);
   if (seedLists.length === 0) throw new Error('No curator lists found');
 
@@ -137,5 +150,9 @@ export async function fetchDiscoverNetwork(
     throw new Error('No follow lists found');
   }
 
-  return rankDiscoverNetwork(curatorPubkeys(curators), seedLists, followLists, opts);
+  const seeds = curatorPubkeys(curators);
+  return {
+    authors: rankDiscoverNetwork(seeds, seedLists, followLists, opts),
+    trusted: rankDiscoverNetwork(seeds, seedLists, followLists, { limit: TRUST_NETWORK_LIMIT }),
+  };
 }

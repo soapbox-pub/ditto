@@ -5651,6 +5651,8 @@
   "themesPage.tabs.mine": "Meine Themes",
   "thread.floodHide": "{count} als Spam markierte {count, plural, one {Antwort} other {Antworten}} ausblenden",
   "thread.floodShow": "…und {count} weitere als Spam markierte {count, plural, one {Antwort} other {Antworten}}",
+  "thread.untrustedHide": "{count} {count, plural, one {Antwort} other {Antworten}} mit Links von außerhalb deines Netzwerks ausblenden",
+  "thread.untrustedShow": "…und {count} {count, plural, one {Antwort} other {Antworten}} mit Links von außerhalb deines Netzwerks",
   "threadedReplies.showMore": "{count, plural, one {# weitere Antwort} other {# weitere Antworten}} anzeigen",
   "timeAgo.days": "{count} T.",
   "timeAgo.hours": "{count} Std.",
