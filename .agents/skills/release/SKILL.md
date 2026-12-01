@@ -212,13 +212,15 @@ This applies to more than just bugs:
 
 Update the version string in these files:
 
-#### 6a. `package.json`
+#### 6a. `package.json` and `package-lock.json`
 
-Update the `version` field:
+Bump both with npm so the lockfile's top-level `version` and `packages[""].version` stay in sync with `package.json`. Do NOT hand-edit `package.json` alone — that leaves `package-lock.json` one version behind, and it then shows up as a stray uncommitted change the next time anyone runs `npm install`.
 
-```json
-"version": "X.Y.Z"
+```bash
+npm version X.Y.Z --no-git-tag-version
 ```
+
+`--no-git-tag-version` stops npm from committing and tagging on its own; Steps 9–10 do that.
 
 #### 6b. `android/app/build.gradle`
 
@@ -263,8 +265,9 @@ If there are merge conflicts with the pulled changes, resolve them before procee
 ### Step 9: Commit the Release
 
 ```bash
-git add package.json CHANGELOG.md public/CHANGELOG.md android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
+git add package.json package-lock.json CHANGELOG.md public/CHANGELOG.md android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
 git commit -m "release: vX.Y.Z"
+git status --short   # must be empty — anything left over belongs in the release commit
 ```
 
 ### Step 10: Tag the Release
@@ -303,7 +306,8 @@ After pushing, inform the user:
 
 | File | What to update | Notes |
 |------|---------------|-------|
-| `package.json` | `version` field | Source of truth for the version |
+| `package.json` | `version` field | Source of truth for the version; bump via `npm version X.Y.Z --no-git-tag-version` |
+| `package-lock.json` | `version` + `packages[""].version` | Updated by the same `npm version` command; must be committed |
 | `CHANGELOG.md` | Prepend new section | User-facing changelog |
 | `public/CHANGELOG.md` | Copy from `CHANGELOG.md` | Served at runtime by the app |
 | `android/app/build.gradle` | `versionName` on line 17 | `versionCode` is managed by CI |
