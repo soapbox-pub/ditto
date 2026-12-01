@@ -247,8 +247,10 @@ export function ColorMomentEyeButton({ event }: { event: NostrEvent }) {
       onClick={handleSetTheme}
       className="flex items-center gap-1.5 hover:opacity-80 active:scale-95 transition-all shrink-0"
       title={intl.formatMessage({ id: 'themeContent.tryTheme', defaultMessage: 'Try this theme' })}
+      aria-label={intl.formatMessage({ id: 'themeContent.tryTheme', defaultMessage: 'Try this theme' })}
     >
-      <span className="text-[11px] font-medium text-muted-foreground">
+      {/* Label only where there's room — on phones it crowds the author's name and handle. */}
+      <span className="hidden sm:inline text-[11px] font-medium text-muted-foreground whitespace-nowrap" aria-hidden="true">
         <FormattedMessage id="themeContent.tryTheme" defaultMessage="Try this theme" />
       </span>
       {/* Eye container — overflow-hidden clips the eyelid, doesn't touch siblings */}

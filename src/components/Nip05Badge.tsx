@@ -91,7 +91,7 @@ export const Nip05Badge = memo(function Nip05Badge({ nip05, pubkey, className, i
           {domain && (
             <Link
               to={`/feed/${domain}`}
-              className="shrink-0 hover:underline"
+              className="truncate min-w-0 hover:underline"
               onClick={(e) => e.stopPropagation()}
               title={feedTitle}
             >
