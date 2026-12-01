@@ -1,24 +1,19 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Copy, Crown, QrCode, ExternalLink, Bitcoin, ShieldAlert, Mail } from 'lucide-react';
+import { Crown, ShieldAlert, Mail } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { LinkFooter } from '@/components/LinkFooter';
 import { BlurhashPlaceholder } from '@/components/BlurhashPlaceholder';
-import { MountOnOpen } from '@/components/MountOnOpen';
 import { cn } from '@/lib/utils';
 import { BLANK_POSTER } from '@/lib/blankPoster';
 import { isValidBlurhash } from '@/lib/blurhash';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ExternalFavicon } from '@/components/ExternalFavicon';
 import { EmbeddedNote } from '@/components/EmbeddedNote';
 import { EmbeddedNaddr } from '@/components/EmbeddedNaddr';
-import { useToast } from '@/hooks/useToast';
 import { nip19 } from 'nostr-tools';
 import type { NostrEvent } from '@nostrify/nostrify';
 import type { AddrCoords } from '@/hooks/useEvent';
-import QRCode from 'qrcode';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppContext } from '@/hooks/useAppContext';
@@ -34,7 +29,8 @@ import { mimeFromExt } from '@/lib/mediaUrls';
 import { isWeatherFieldLabel } from '@/lib/weatherStation';
 import { WeatherStationCard } from '@/components/WeatherStationCard';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
-import { validateBitcoinAddress } from '@/lib/bitcoinAddress';
+import { parseWalletField } from '@/lib/walletFields';
+import { WalletField } from '@/components/WalletField';
 import { parseImetaEntries } from '@/lib/imeta';
 import { companionEncryption, type FileEncryption } from '@/lib/encryptedFile';
 import { DecryptedImage } from '@/components/DecryptedImage';
@@ -306,133 +302,13 @@ function eventLink(item: MediaItem): string {
   return `/${nip19.neventEncode({ id: item.eventId, author: item.authorPubkey })}`;
 }
 
-/** Bitcoin QR code modal */
-function BitcoinQRModal({ address }: { address: string }) {
-  const [qrUrl, setQrUrl] = useState('');
-  const [copied, setCopied] = useState(false);
+/** A single profile field row. Wallet addresses (`$BTC`, `$XMR`, …) get their own card. */
+function ProfileFieldRow({ field, ownerPubkey }: { field: ProfileField; ownerPubkey?: string }) {
   const intl = useIntl();
-  const { toast } = useToast();
 
-  useEffect(() => {
-    QRCode.toDataURL(`bitcoin:${address}`, {
-      width: 280,
-      margin: 2,
-      color: { dark: '#000000', light: '#FFFFFF' },
-    }).then(setQrUrl).catch(console.error);
-  }, [address]);
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(address);
-    setCopied(true);
-    toast({
-      title: intl.formatMessage({ id: 'profileSidebar.copied', defaultMessage: 'Copied' }),
-      description: intl.formatMessage({ id: 'profileSidebar.btcCopied', defaultMessage: 'Bitcoin address copied to clipboard' }),
-    });
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  return (
-    <DialogContent className="sm:max-w-[360px] p-6 overflow-hidden rounded-2xl [&>button]:top-6 [&>button]:right-6">
-      <div className="min-w-0">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <div className="size-7 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
-              <Bitcoin className="size-4 text-white" />
-            </div>
-            <span>Bitcoin</span>
-          </DialogTitle>
-        </DialogHeader>
-
-        {/* QR Code */}
-        <div className="flex justify-center my-5">
-          <div className="bg-white p-3 rounded-xl">
-            {qrUrl ? (
-              <img src={qrUrl} alt={intl.formatMessage({ id: 'profileSidebar.btcQrAlt', defaultMessage: 'Bitcoin QR' })} className="size-[220px]" decoding="async" />
-            ) : (
-              <div className="size-[220px] bg-muted animate-pulse rounded" />
-            )}
-          </div>
-        </div>
-
-        {/* Address + Copy */}
-        <button
-          onClick={handleCopy}
-          className="flex items-center gap-2 w-full bg-secondary/60 hover:bg-secondary/80 transition-colors rounded-lg pl-3 pr-2.5 py-2.5 text-left cursor-pointer overflow-hidden"
-        >
-          <span className="min-w-0 font-mono text-xs truncate">{address}</span>
-          <span className="shrink-0 ml-auto">
-            {copied ? <Check className="size-4 text-green-500" /> : <Copy className="size-4 text-muted-foreground" />}
-          </span>
-        </button>
-      </div>
-    </DialogContent>
-  );
-}
-
-/** A single profile field row. Handles $BTC specially. */
-function ProfileFieldRow({ field }: { field: ProfileField }) {
-  const [copied, setCopied] = useState(false);
-  const [qrOpen, setQrOpen] = useState(false);
-  const intl = useIntl();
-  const { toast } = useToast();
-  const isBtc = field.label === '$BTC';
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(field.value);
-    setCopied(true);
-    toast({
-      title: intl.formatMessage({ id: 'profileSidebar.copied', defaultMessage: 'Copied' }),
-      description: intl.formatMessage({ id: 'profileSidebar.btcCopied', defaultMessage: 'Bitcoin address copied to clipboard' }),
-    });
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  if (isBtc) {
-    return (
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <div className="size-5 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
-            <Bitcoin className="size-3 text-white" />
-          </div>
-          <span className="font-semibold text-sm">Bitcoin</span>
-          <div className="ml-auto flex items-center gap-1">
-            <Dialog open={qrOpen} onOpenChange={setQrOpen}>
-              <DialogTrigger asChild>
-                <button className="p-1 rounded hover:bg-secondary transition-colors text-muted-foreground hover:text-primary">
-                  <QrCode className="size-4" />
-                </button>
-              </DialogTrigger>
-              {/* The modal draws its QR code on mount; a closed dialog still mounts it. */}
-              <MountOnOpen open={qrOpen}>
-                <BitcoinQRModal address={field.value} />
-              </MountOnOpen>
-            </Dialog>
-            {validateBitcoinAddress(field.value) && (
-              <a
-                href={`https://mempool.space/address/${field.value}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="p-1 rounded hover:bg-secondary transition-colors text-muted-foreground hover:text-primary"
-              >
-                <ExternalLink className="size-4" />
-              </a>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex-1 bg-secondary/60 rounded-lg px-3 py-2 font-mono text-xs truncate">
-            {field.value}
-          </div>
-          <Button
-            onClick={handleCopy}
-            size="sm"
-            className="shrink-0 rounded-lg font-semibold text-xs h-8"
-          >
-            {copied ? <Check className="size-3.5" /> : <FormattedMessage id="profileSidebar.copy" defaultMessage="Copy" />}
-          </Button>
-        </div>
-      </div>
-    );
+  const wallet = parseWalletField(field.label, field.value);
+  if (wallet) {
+    return <WalletField info={wallet} ownerPubkey={ownerPubkey} variant="card" />;
   }
 
   if (isWeatherFieldLabel(field.label)) {
@@ -752,7 +628,7 @@ export function ProfileRightSidebar({ fields, pubkey, onMediaClick, className }:
           </h2>
           <div className="space-y-4">
             {fields.map((field, i) => (
-              <ProfileFieldRow key={i} field={field} />
+              <ProfileFieldRow key={i} field={field} ownerPubkey={pubkey} />
             ))}
           </div>
         </section>

@@ -8,7 +8,7 @@ import { useNostr } from '@nostrify/react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { nip19 } from 'nostr-tools';
-import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, ExternalLink, VolumeX, Volume2, Flag, Bitcoin, Pin, X, QrCode, Check, Copy, Loader2, Download, Palette, Pencil, Trash2, Eye, EyeOff, RefreshCw, RotateCcw, MessageSquare, Heart, Mail, Plus, GripVertical, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
+import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, X, QrCode, Check, Copy, Loader2, Download, Palette, Pencil, Trash2, Eye, EyeOff, RefreshCw, RotateCcw, MessageSquare, Heart, Mail, Plus, GripVertical, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
 
 import { LazyFeedItem } from '@/components/LazyFeedItem';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -22,7 +22,7 @@ import { getAvatarShape, isEmoji, emojiAvatarBorderStyle } from '@/lib/avatarSha
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -93,7 +93,6 @@ import { useProfileTabs } from '@/hooks/useProfileTabs';
 import { usePublishProfileTabs } from '@/hooks/usePublishProfileTabs';
 
 import { FollowQRDialog } from '@/components/FollowQRDialog';
-import { MountOnOpen } from '@/components/MountOnOpen';
 import { ProfileRecoveryDialog } from '@/components/ProfileRecoveryDialog';
 import { GiveBadgeDialog } from '@/components/GiveBadgeDialog';
 import { BadgeThumbnail } from '@/components/BadgeThumbnail';
@@ -130,7 +129,8 @@ import { decodeNip19, tryNpubEncode } from '@/lib/safeNip19';
 import { parseBirthdayFromContent, isBirthdayToday } from '@/lib/birthday';
 import { startBirthdayJingle, stopBirthdayJingle } from '@/lib/birthdayJingle';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
-import { validateBitcoinAddress } from '@/lib/bitcoinAddress';
+import { parseWalletField } from '@/lib/walletFields';
+import { WalletField } from '@/components/WalletField';
 import { themeEventToConfig } from '@/lib/themeEvent';
 import { startThemePreview, usePageThemeOverride } from '@/lib/themePreview';
 import { PageUnderlayContext } from '@/contexts/PageUnderlayContext';
@@ -141,7 +141,6 @@ import { cn } from '@/lib/utils';
 
 import { feedItemKey, type FeedItem } from '@/lib/feedUtils';
 import type { NostrEvent } from '@nostrify/nostrify';
-import QRCode from 'qrcode';
 import { isWeatherFieldLabel } from '@/lib/weatherStation';
 import { WeatherStationCard } from '@/components/WeatherStationCard';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -738,68 +737,6 @@ function SortableTabChip({
 
 
 
-// ----- Bitcoin QR Modal (mobile) -----
-
-function BitcoinQRModal({ address }: { address: string }) {
-  const intl = useIntl();
-  const [qrUrl, setQrUrl] = useState('');
-  const [copied, setCopied] = useState(false);
-  const { toast } = useToast();
-
-  useEffect(() => {
-    QRCode.toDataURL(`bitcoin:${address}`, {
-      width: 280,
-      margin: 2,
-      color: { dark: '#000000', light: '#FFFFFF' },
-    }).then(setQrUrl).catch(console.error);
-  }, [address]);
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(address);
-    setCopied(true);
-    toast({
-      title: intl.formatMessage({ id: 'profile.bitcoin.copied', defaultMessage: 'Copied' }),
-      description: intl.formatMessage({ id: 'profile.bitcoin.copiedDescription', defaultMessage: 'Bitcoin address copied to clipboard' }),
-    });
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  return (
-    <DialogContent className="sm:max-w-[360px] p-6 overflow-hidden rounded-2xl [&>button]:top-6 [&>button]:right-6">
-      <div className="min-w-0">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <div className="size-7 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
-              <Bitcoin className="size-4 text-white" />
-            </div>
-            <span>Bitcoin</span>
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="flex justify-center my-5">
-          <div className="bg-white p-3 rounded-xl">
-            {qrUrl ? (
-              <img src={qrUrl} alt={intl.formatMessage({ id: 'profile.bitcoin.qrAlt', defaultMessage: 'Bitcoin QR' })} className="size-[220px]" decoding="async" />
-            ) : (
-              <div className="size-[220px] bg-muted animate-pulse rounded" />
-            )}
-          </div>
-        </div>
-
-        <button
-          onClick={handleCopy}
-          className="flex items-center gap-2 w-full bg-secondary/60 hover:bg-secondary/80 transition-colors rounded-lg pl-3 pr-2.5 py-2.5 text-left cursor-pointer overflow-hidden"
-        >
-          <span className="min-w-0 font-mono text-xs truncate">{address}</span>
-          <span className="shrink-0 ml-auto">
-            {copied ? <Check className="size-4 text-green-500" /> : <Copy className="size-4 text-muted-foreground" />}
-          </span>
-        </button>
-      </div>
-    </DialogContent>
-  );
-}
-
 // ----- Profile field helpers -----
 
 /** Simple email regex for display purposes. */
@@ -839,66 +776,14 @@ function parseNostrUri(value: string): { type: 'note'; eventId: string } | { typ
 
 // ----- Inline Profile Field (mobile) -----
 
-function ProfileFieldInline({ field }: { field: { label: string; value: string } }) {
-  const [copied, setCopied] = useState(false);
-  const [qrOpen, setQrOpen] = useState(false);
-  const { toast } = useToast();
+function ProfileFieldInline({ field, ownerPubkey }: { field: { label: string; value: string }; ownerPubkey: string }) {
   const intl = useIntl();
-  const isBtc = field.label === '$BTC';
   const safeUrl = sanitizeUrl(field.value);
   const isUrl = !!safeUrl;
 
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(field.value);
-    setCopied(true);
-    toast({
-      title: intl.formatMessage({ id: 'profile.bitcoin.copied', defaultMessage: 'Copied' }),
-      description: intl.formatMessage({ id: 'profile.bitcoin.copiedDescription', defaultMessage: 'Bitcoin address copied to clipboard' }),
-    });
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  if (isBtc) {
-    return (
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="size-5 rounded-full bg-orange-500 flex items-center justify-center shrink-0">
-          <Bitcoin className="size-3 text-white" />
-        </div>
-        <span className="text-sm font-semibold shrink-0">Bitcoin</span>
-        <span className="text-sm text-muted-foreground font-mono truncate">{field.value.slice(0, 12)}…{field.value.slice(-6)}</span>
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            onClick={handleCopy}
-            className="p-1 rounded hover:bg-secondary transition-colors text-muted-foreground hover:text-primary"
-            title={intl.formatMessage({ id: 'profile.bitcoin.copyAddress', defaultMessage: 'Copy address' })}
-          >
-            {copied ? <Check className="size-4 text-green-500" /> : <Copy className="size-4" />}
-          </button>
-          <Dialog open={qrOpen} onOpenChange={setQrOpen}>
-            <DialogTrigger asChild>
-              <button className="p-1 rounded hover:bg-secondary transition-colors text-muted-foreground hover:text-primary" title={intl.formatMessage({ id: 'profile.bitcoin.showQr', defaultMessage: 'Show QR code' })}>
-                <QrCode className="size-4" />
-              </button>
-            </DialogTrigger>
-            {/* The modal draws its QR code on mount; a closed dialog still mounts it. */}
-            <MountOnOpen open={qrOpen}>
-              <BitcoinQRModal address={field.value} />
-            </MountOnOpen>
-          </Dialog>
-          {validateBitcoinAddress(field.value) && (
-            <a
-              href={`https://mempool.space/address/${field.value}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="p-1 rounded hover:bg-secondary transition-colors text-muted-foreground hover:text-primary"
-              title={intl.formatMessage({ id: 'profile.bitcoin.viewOnMempool', defaultMessage: 'View on mempool.space' })}
-            >
-              <ExternalLink className="size-4" />
-            </a>
-          )}
-        </div>
-      </div>
-    );
+  const wallet = parseWalletField(field.label, field.value);
+  if (wallet) {
+    return <WalletField info={wallet} ownerPubkey={ownerPubkey} variant="inline" />;
   }
 
   if (isWeatherFieldLabel(field.label)) {
@@ -3037,7 +2922,7 @@ function ProfilePageInner() {
               {fields.length > 0 && (
                 <div className="mt-4 space-y-3 lg:hidden">
                   {fields.map((field, i) => (
-                    <ProfileFieldInline key={i} field={field} />
+                    <ProfileFieldInline key={i} field={field} ownerPubkey={pubkey} />
                   ))}
                 </div>
               )}

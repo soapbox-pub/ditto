@@ -234,6 +234,12 @@ const OPENABLE_SCHEMES = new Set([
   'monero:',
   'ethereum:',
   'nano:',
+  // Wallet URIs from `$TICKER` profile fields (see `@/lib/walletFields`).
+  'solana:',
+  'litecoin:',
+  'dogecoin:',
+  'zcash:',
+  'web+cardano:',
   'nostr:',
   'mailto:',
   'magnet:',

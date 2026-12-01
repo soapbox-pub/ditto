@@ -20,7 +20,7 @@ import { parseBirthdayFromContent, daysInMonth, type Birthday } from '@/lib/birt
 import { useLayoutOptions, useNavHidden } from '@/contexts/LayoutContext';
 import { cn } from '@/lib/utils';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useForm, useFieldArray, type FieldErrors } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { NSchema as n } from '@nostrify/nostrify';
@@ -38,6 +38,8 @@ import { isGifBytes } from '@/lib/runGifCrop';
 import { SortableList, SortableItem } from '@/components/SortableList';
 import { PaymentTargetsEditor, type PaymentTargetsEditorHandle } from '@/components/PaymentTargetsEditor';
 import { useAppContext } from '@/hooks/useAppContext';
+import { WalletChainIcon } from '@/components/icons/WalletChainIcon';
+import { detectWalletChain, findWalletChain, WALLET_CHAINS } from '@/lib/walletFields';
 import { useCurrentUserProfile } from '@/hooks/useCurrentUser';
 import { parseAuthorEvent } from '@/hooks/useAuthor';
 import { useNostrPublish } from '@/hooks/useNostrPublish';
@@ -78,12 +80,8 @@ import { isValidAvatarShape } from '@/lib/avatarShape';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const WALLET_TICKERS = [
-  '$BTC', '$ETH', '$SOL', '$XMR', '$LTC', '$DOGE', '$ADA', '$DOT', '$XRP', '$MATIC',
-] as const;
-
-/** Bare tickers used only for detection (strips leading $). */
-const BARE_TICKERS = WALLET_TICKERS.map((t) => t.slice(1));
+/** Wallet tickers (see `@/lib/walletFields`), for detecting wallet fields. */
+const BARE_TICKERS = WALLET_CHAINS.map((c) => c.ticker);
 
 // ── Field preset templates ────────────────────────────────────────────────────
 
@@ -325,6 +323,8 @@ interface SortableFieldRowProps {
 function SortableFieldRow({ id, index, type, accept, valuePlaceholder, isUploading: fieldUploading, control, onRemove, onMediaPick, onTickerChange }: SortableFieldRowProps) {
   const intl = useIntl();
   const formatHint = type === 'media' ? getFormatHintForAccept(accept) : undefined;
+  const label: unknown = useWatch({ control, name: `fields.${index}.label` });
+  const walletChain = type === 'wallet' && typeof label === 'string' ? findWalletChain(label) : undefined;
 
   return (
     <SortableItem id={id} className="items-start" gripClassName="w-6 h-9">
@@ -343,8 +343,13 @@ function SortableFieldRow({ id, index, type, accept, valuePlaceholder, isUploadi
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  {WALLET_TICKERS.map((ticker) => (
-                    <SelectItem key={ticker} value={ticker}>{ticker}</SelectItem>
+                  {WALLET_CHAINS.map((chain) => (
+                    <SelectItem key={chain.ticker} value={`$${chain.ticker}`} textValue={`$${chain.ticker} ${chain.name}`}>
+                      <span className="flex items-center gap-2">
+                        <WalletChainIcon chain={chain} className="size-4" />
+                        <span>${chain.ticker}</span>
+                      </span>
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -422,14 +427,48 @@ function SortableFieldRow({ id, index, type, accept, valuePlaceholder, isUploadi
         <FormField
           control={control}
           name={`fields.${index}.value`}
-          render={({ field }) => (
-            <FormItem>
-              <FormControl>
-                <Input placeholder={type === 'wallet' ? intl.formatMessage({ id: 'settings.profile.fields.addressPlaceholder', defaultMessage: "Address" }) : intl.formatMessage({ id: 'settings.profile.fields.valueOrUrlPlaceholder', defaultMessage: "Value or URL" })} {...field} className="h-9" />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
+          render={({ field }) => {
+            const address = typeof field.value === 'string' ? field.value.trim() : '';
+            const walletInvalid = !!walletChain && !!address && !walletChain.validate(address);
+            return (
+              <FormItem>
+                <FormControl>
+                  <Input
+                    placeholder={type === 'wallet'
+                      ? (walletChain
+                        ? intl.formatMessage({ id: 'settings.profile.fields.walletAddressPlaceholder', defaultMessage: "{name} address" }, { name: walletChain.name })
+                        : intl.formatMessage({ id: 'settings.profile.fields.addressPlaceholder', defaultMessage: "Address" }))
+                      : intl.formatMessage({ id: 'settings.profile.fields.valueOrUrlPlaceholder', defaultMessage: "Value or URL" })}
+                    {...field}
+                    onChange={(e) => {
+                      field.onChange(e);
+                      // Pasting another chain's address switches the ticker to match.
+                      if (type !== 'wallet') return;
+                      const value = e.target.value.trim();
+                      if (walletChain?.validate(value)) return;
+                      const detected = detectWalletChain(value);
+                      if (detected) onTickerChange(`$${detected.ticker}`);
+                    }}
+                    aria-invalid={walletInvalid || undefined}
+                    className="h-9"
+                  />
+                </FormControl>
+                {walletInvalid && (
+                  <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-500 mt-1 leading-snug">
+                    <AlertTriangle className="size-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      <FormattedMessage
+                        id="settings.profile.fields.walletInvalid"
+                        defaultMessage="This doesn't look like a {name} address."
+                        values={{ name: walletChain.name }}
+                      />
+                    </span>
+                  </p>
+                )}
+                <FormMessage />
+              </FormItem>
+            );
+          }}
         />
       )}
 
