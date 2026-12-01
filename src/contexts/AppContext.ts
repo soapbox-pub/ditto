@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { PowCategory } from "@/lib/pow";
 import type { RelayAuthPolicy } from "@/lib/relayPolicy";
 import type { ThemeConfig, ThemesConfig } from "@/themes";
 
@@ -504,6 +505,11 @@ export interface AppConfig {
    * (`lib/pow.ts`), for relays that ask for it. Unset or 0 is off.
    */
   powDifficulty?: number;
+  /**
+   * Which groups of kinds get `powDifficulty` mined into them (see
+   * `POW_CATEGORIES` in `lib/pow.ts`). Unset uses `DEFAULT_POW_CATEGORIES`.
+   */
+  powCategories?: PowCategory[];
 }
 
 /** Configuration for a single widget in the right sidebar. */

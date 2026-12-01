@@ -10,7 +10,9 @@ import { HelpTip } from '@/components/HelpTip';
 import { Label } from '@/components/ui/label';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useAppContext } from '@/hooks/useAppContext';
+import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
+import { DEFAULT_POW_CATEGORIES, POW_CATEGORIES, type PowCategory } from '@/lib/pow';
 import type { AppConfig } from '@/contexts/AppContext';
 
 const IMAGE_QUALITY_OPTIONS: { value: AppConfig['imageQuality']; label: MessageDescriptor }[] = [
@@ -20,6 +22,41 @@ const IMAGE_QUALITY_OPTIONS: { value: AppConfig['imageQuality']; label: MessageD
 
 /** Bits offered; at 20 a 1 KB post already takes seconds on a desktop. */
 const POW_CHOICES = [0, 4, 8, 12, 16, 20];
+
+const POW_CATEGORY_LABELS: Record<PowCategory, { label: MessageDescriptor; description: MessageDescriptor }> = {
+  notes: {
+    label: defineMessage({ id: 'settings.network.pow.notes', defaultMessage: 'Posts' }),
+    description: defineMessage({ id: 'settings.network.pow.notesDescription', defaultMessage: "Notes, photos, videos, polls and torrents" }),
+  },
+  comments: {
+    label: defineMessage({ id: 'settings.network.pow.comments', defaultMessage: 'Replies' }),
+    description: defineMessage({ id: 'settings.network.pow.commentsDescription', defaultMessage: "Anything you say under someone else's post" }),
+  },
+  voice: {
+    label: defineMessage({ id: 'settings.network.pow.voice', defaultMessage: "Voice notes" }),
+    description: defineMessage({ id: 'settings.network.pow.voiceDescription', defaultMessage: "Recorded posts, and recorded replies too" }),
+  },
+  longform: {
+    label: defineMessage({ id: 'settings.network.pow.longform', defaultMessage: 'Articles & highlights' }),
+    description: defineMessage({ id: 'settings.network.pow.longformDescription', defaultMessage: "Long reads, plus the passages you mark up in them" }),
+  },
+  reports: {
+    label: defineMessage({ id: 'settings.network.pow.reports', defaultMessage: 'Reports' }),
+    description: defineMessage({ id: 'settings.network.pow.reportsDescription', defaultMessage: "Flagging spam or abuse" }),
+  },
+  reposts: {
+    label: defineMessage({ id: 'settings.network.pow.reposts', defaultMessage: 'Reposts' }),
+    description: defineMessage({ id: 'settings.network.pow.repostsDescription', defaultMessage: "Passing someone's post along to your followers" }),
+  },
+  reactions: {
+    label: defineMessage({ id: 'settings.network.pow.reactions', defaultMessage: 'Reactions' }),
+    description: defineMessage({ id: 'settings.network.pow.reactionsDescription', defaultMessage: "Likes and emoji. Tapping these all day? Leave it off." }),
+  },
+  other: {
+    label: defineMessage({ id: 'settings.network.pow.other', defaultMessage: 'Everything else' }),
+    description: defineMessage({ id: 'settings.network.pow.otherDescription', defaultMessage: 'Profile, follows, lists, settings, livestream chat and signer requests' }),
+  },
+};
 
 export function NetworkSettingsPage() {
   const intl = useIntl();
@@ -138,7 +175,7 @@ export function NetworkSettingsPage() {
             <div className="space-y-1.5">
               <Label className="text-sm font-medium"><FormattedMessage id="settings.network.powDifficulty" defaultMessage="Difficulty" /></Label>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                <FormattedMessage id="settings.network.powDifficultyDescription" defaultMessage="Work this device does before publishing anything, so relays that ask for it accept your posts (NIP-13). Each extra bit doubles how long that takes." />
+                <FormattedMessage id="settings.network.powDifficultyDescription" defaultMessage="Work this device does before publishing, so relays that ask for it accept your posts (NIP-13). Each extra bit doubles how long that takes." />
               </p>
             </div>
             <div className="inline-flex flex-wrap items-center gap-0.5 p-1 bg-muted/50 rounded-lg">
@@ -160,6 +197,38 @@ export function NetworkSettingsPage() {
                 </button>
               ))}
             </div>
+            {(config.powDifficulty ?? 0) > 0 && (
+              <div className="pt-3 space-y-1.5">
+                <Label className="text-sm font-medium"><FormattedMessage id="settings.network.powWhatToMine" defaultMessage="Spend it on" /></Label>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  <FormattedMessage id="settings.network.powWhatToMineDescription" defaultMessage="Pick which of your events get the extra work. Sign-ins, zap requests and upload tokens always skip it." />
+                </p>
+                <div className="divide-y divide-border-subtle">
+                  {POW_CATEGORIES.map((category) => {
+                    const id = `pow-${category}`;
+                    const { label, description } = POW_CATEGORY_LABELS[category];
+                    const chosen = config.powCategories ?? DEFAULT_POW_CATEGORIES;
+                    return (
+                      <div key={category} className="flex items-center justify-between gap-4 py-3">
+                        <div className="min-w-0">
+                          <Label htmlFor={id} className="text-sm font-medium"><FormattedMessage {...label} /></Label>
+                          <p className="text-xs text-muted-foreground mt-0.5"><FormattedMessage {...description} /></p>
+                        </div>
+                        <Switch
+                          id={id}
+                          checked={chosen.includes(category)}
+                          onCheckedChange={(on) => updateConfig((prev) => {
+                            const current = prev.powCategories ?? DEFAULT_POW_CATEGORIES;
+                            const next = POW_CATEGORIES.filter((c) => c === category ? on : current.includes(c));
+                            return { ...prev, powCategories: next };
+                          })}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

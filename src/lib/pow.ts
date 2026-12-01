@@ -1,12 +1,57 @@
 /**
- * Optional NIP-13 proof of work on the events Ditto publishes: everything a
- * relay is handed as an EVENT, never a seal or auth token. The difficulty is
- * `AppConfig.powDifficulty`, pushed here by `AppProvider`; unset is off.
+ * Optional NIP-13 proof of work on the events Ditto publishes, never a seal or
+ * auth token. The difficulty is `AppConfig.powDifficulty` and which kinds get
+ * mined is `AppConfig.powCategories`, both pushed here by `AppProvider`; an
+ * unset difficulty is off.
  */
 import { sha256 } from '@noble/hashes/sha256';
 import type { NostrEvent, NostrSigner } from '@nostrify/types';
 
 export const MAX_POW_DIFFICULTY = 32;
+
+/** Groups of kinds the user can choose to mine or not, in settings order. */
+export const POW_CATEGORIES = [
+  'notes',
+  'comments',
+  'voice',
+  'longform',
+  'reports',
+  'reposts',
+  'reactions',
+  'other',
+] as const;
+
+export type PowCategory = typeof POW_CATEGORIES[number];
+
+/**
+ * Mined unless the user says otherwise: the public kinds relays most want
+ * spam-proofed. Reactions and reposts are the highest-volume kinds, and
+ * everything else (profile, follows, lists, settings, live chat, signer
+ * requests) wants to land fast.
+ */
+export const DEFAULT_POW_CATEGORIES: readonly PowCategory[] = ['notes', 'comments', 'voice', 'longform', 'reports'];
+
+/** Only kinds Ditto publishes; anything unlisted is 'other'. */
+const CATEGORY_KINDS: Record<Exclude<PowCategory, 'other'>, readonly number[]> = {
+  // Text notes, pictures, videos, short videos, polls, torrents.
+  notes: [1, 20, 21, 22, 34236, 1068, 2003],
+  comments: [1111],
+  voice: [1222, 1244],
+  // Articles and highlights.
+  longform: [30023, 9802],
+  reports: [1984],
+  reposts: [6, 16],
+  reactions: [7, 17],
+};
+
+const KIND_CATEGORY = new Map<number, PowCategory>(
+  Object.entries(CATEGORY_KINDS).flatMap(([category, kinds]) => kinds.map((kind) => [kind, category as PowCategory])),
+);
+
+/** The settings category `kind` is mined under. */
+export function powCategory(kind: number): PowCategory {
+  return KIND_CATEGORY.get(kind) ?? 'other';
+}
 
 /** Mining runs on the UI thread, so it yields this often. */
 const SLICE_MS = 5;
@@ -21,6 +66,7 @@ const POW_EXEMPT_KINDS = new Set([13, 9734, 22242, 24242, 27235]);
 type EventTemplate = Omit<NostrEvent, 'id' | 'pubkey' | 'sig'>;
 
 let chosenDifficulty = 0;
+let chosenCategories = new Set<PowCategory>(DEFAULT_POW_CATEGORIES);
 
 export function setPowDifficulty(bits: number | undefined): void {
   chosenDifficulty = bits === undefined || !Number.isInteger(bits) || bits < 0
@@ -30,6 +76,11 @@ export function setPowDifficulty(bits: number | undefined): void {
 
 export function powDifficulty(): number {
   return chosenDifficulty;
+}
+
+/** Which categories get mined; unset restores the defaults. */
+export function setPowCategories(categories: readonly PowCategory[] | undefined): void {
+  chosenCategories = new Set(categories ?? DEFAULT_POW_CATEGORIES);
 }
 
 /** NIP-13 difficulty: the number of leading zero bits of an id. */
@@ -97,10 +148,15 @@ function yieldToEventLoop(): Promise<void> {
   });
 }
 
-/** Mines `template` for `pubkey` unless its kind is never published as an event. */
+/**
+ * Mines `template` for `pubkey` when its kind's category is chosen, unless the
+ * kind is never published as an event. Unmined, any stale `nonce` tag is still
+ * dropped, since it would claim work the id doesn't have.
+ */
 export function minePowFor<T extends EventTemplate>(template: T, pubkey: string): Promise<T> {
   if (POW_EXEMPT_KINDS.has(template.kind)) return Promise.resolve(template);
-  return minePow(template, pubkey);
+  const difficulty = chosenCategories.has(powCategory(template.kind)) ? powDifficulty() : 0;
+  return minePow(template, pubkey, difficulty);
 }
 
 /**

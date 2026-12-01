@@ -3,7 +3,7 @@ import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent } from 'nos
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { NSecSignerBtc, hasBtcSigning } from '@/lib/bitcoin-signers';
-import { minePow, powDifficulty, setPowDifficulty, signerWithPow } from '@/lib/pow';
+import { minePow, powCategory, powDifficulty, setPowCategories, setPowDifficulty, signerWithPow } from '@/lib/pow';
 
 const sk = generateSecretKey();
 const pubkey = getPublicKey(sk);
@@ -16,6 +16,7 @@ const template = (kind = 1, tags: string[][] = [['p', 'ab'.repeat(32)]]) => ({
 
 afterEach(() => {
   setPowDifficulty(undefined);
+  setPowCategories(undefined);
 });
 
 describe('minePow', () => {
@@ -64,6 +65,25 @@ describe('signerWithPow', () => {
       const event = await signer.signEvent(template(kind));
       expect(event.tags.some(([name]) => name === 'nonce'), `kind ${kind}`).toBe(false);
     }
+  });
+
+  it('only mines the chosen categories', async () => {
+    setPowDifficulty(4);
+    const signer = signerWithPow(new NSecSignerBtc(sk), pubkey);
+    const hasNonce = async (kind: number) => (await signer.signEvent(template(kind))).tags.some(([name]) => name === 'nonce');
+
+    // Defaults: posts and replies yes, reactions, reposts and lists no.
+    expect(await hasNonce(1)).toBe(true);
+    expect(await hasNonce(1111)).toBe(true);
+    expect(await hasNonce(7)).toBe(false);
+    expect(await hasNonce(6)).toBe(false);
+    expect(await hasNonce(10003)).toBe(false);
+
+    setPowCategories(['reactions', 'other']);
+    expect(await hasNonce(1)).toBe(false);
+    expect(await hasNonce(7)).toBe(true);
+    expect(await hasNonce(10003)).toBe(true);
+    expect(powCategory(30023)).toBe('longform');
   });
 
   it('keeps the rest of the signer working', async () => {

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { Theme, ContentWarningPolicy, QuickReaction } from '@/contexts/AppContext';
 import type { CoreThemeColors, ThemeConfig, ThemesConfig } from '@/themes';
-import { MAX_POW_DIFFICULTY } from './pow';
+import { MAX_POW_DIFFICULTY, POW_CATEGORIES } from './pow';
 
 // ─── Theme Schemas ───────────────────────────────────────────────────
 
@@ -345,6 +345,7 @@ export const AppConfigSchema = z.object({
   })).optional(),
   maxCachedEventAge: z.number().int().nonnegative().optional(),
   powDifficulty: z.number().int().min(0).max(MAX_POW_DIFFICULTY).optional(),
+  powCategories: z.array(z.enum(POW_CATEGORIES)).optional(),
 });
 
 // ─── DittoConfigSchema (build-time ditto.json) ───────────────────────
