@@ -120,7 +120,7 @@ function MainLayoutInner() {
       {!hideTopBar && (
         <div
           aria-hidden
-          className="fixed top-0 inset-x-0 z-20 bg-surface pointer-events-none sidebar:hidden chrome-follow-scrim"
+          className="fixed top-0 inset-x-0 z-20 bg-background pointer-events-none sidebar:hidden chrome-follow-scrim"
           style={{ height: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))' }}
         />
       )}
