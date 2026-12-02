@@ -505,6 +505,16 @@
       transition: none;
     }
 
+    /* The status bar's backdrop: fades in as the top bar slides out, so the
+       page doesn't scroll under the clock and battery. */
+    .chrome-follow-scrim {
+      opacity: var(--chrome-hide, 0);
+      transition: opacity 300ms var(--ease-emphasized);
+    }
+    [data-chrome-tracking] .chrome-follow-scrim {
+      transition: none;
+    }
+
     /* A pinned sub-header bar stays, moving up into the top bar's place,
        just under the device's safe area. Moves its sticky `top` rather than
        transforming, so the bar only moves once it's stuck. */

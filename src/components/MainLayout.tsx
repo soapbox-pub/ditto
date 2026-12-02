@@ -115,6 +115,16 @@ function MainLayoutInner() {
       {/* Mobile top bar - only on small screens, hidden when page requests immersive mode */}
       {!hideTopBar && <MobileTopBar onAvatarClick={() => setDrawerOpen(true)} hasSubHeader={hasSubHeader} titlePubkey={topBarPubkey} titleVisible={topBarTitleVisible} />}
 
+      {/* Status-bar backdrop: fades in as the top bar scrolls away so the page
+          never runs under the clock and battery (see .chrome-follow-scrim). */}
+      {!hideTopBar && (
+        <div
+          aria-hidden
+          className="fixed top-0 inset-x-0 z-20 bg-surface pointer-events-none sidebar:hidden chrome-follow-scrim"
+          style={{ height: 'var(--safe-area-inset-top, env(safe-area-inset-top, 0px))' }}
+        />
+      )}
+
       {/* Mobile drawer */}
       <MobileDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
 

@@ -11,7 +11,7 @@ const NEAR_TOP = 60;
 const SETTLE_MS = 120;
 
 /** The chrome that reads `--chrome-hide` (see index.css). */
-const CHROME_SELECTOR = '.chrome-follow, .chrome-follow-fade, .chrome-follow-pinned';
+const CHROME_SELECTOR = '.chrome-follow, .chrome-follow-fade, .chrome-follow-pinned, .chrome-follow-scrim';
 
 let chromeRule: CSSStyleRule | undefined;
 
