@@ -157,7 +157,8 @@ export function extractArchiveOrgId(url: string): string | null {
  */
 export function extractWikidataId(url: string): string | null {
   try {
-    const u = new URL(url);
+    const u = parseWebUrl(url);
+    if (!u) return null;
     const host = u.hostname.replace(/^www\./, '');
     if (host !== 'wikidata.org') return null;
     // Match /entity/{id} or /wiki/{id} where id is Q|P|L followed by digits.
@@ -174,7 +175,8 @@ export function extractWikidataId(url: string): string | null {
  */
 export function extractWikipediaTitle(url: string): string | null {
   try {
-    const u = new URL(url);
+    const u = parseWebUrl(url);
+    if (!u) return null;
     const host = u.hostname.replace(/^www\./, '');
     // Match {lang}.wikipedia.org
     if (!host.endsWith('.wikipedia.org')) return null;
@@ -212,7 +214,8 @@ export type GathererCard =
  */
 export function extractGathererCard(url: string): GathererCard | null {
   try {
-    const u = new URL(url);
+    const u = parseWebUrl(url);
+    if (!u) return null;
     const host = u.hostname.replace(/^www\./, '');
     if (host !== 'gatherer.wizards.com') return null;
 
