@@ -44,6 +44,7 @@ import { EmbeddedSnoCard } from '@/components/EmbeddedSnoCard';
 import { SNO_KIND } from '@/lib/sno';
 import { OCARINA_SONG_KIND } from '@/lib/ocarinaSong';
 import { EmbeddedOcarinaSongCard } from '@/components/EmbeddedOcarinaSongCard';
+import { EmbeddedFoundLogCard } from '@/components/EmbeddedFoundLogCard';
 import { EmbeddedTarotReadingCard } from '@/components/tarot/EmbeddedTarotReadingCard';
 import { TAROT_READING_KIND } from '@/lib/tarot/cards';
 import { PeopleAvatarStack } from '@/components/PeopleAvatarStack';
@@ -83,6 +84,9 @@ const BlobbiStateCard = lazy(() => import('@/components/BlobbiStateCard').then(m
 
 /** NIP-62 Request to Vanish. */
 const VANISH_KIND = 62;
+
+/** NIP-GC geocache found log. */
+const FOUND_LOG_KIND = 7516;
 
 /** Max-height (px) for the content area before it gets clipped. */
 const EMBED_MAX_HEIGHT = 260;
@@ -278,6 +282,12 @@ function EmbeddedEventBody({ event, className, disableHoverCards, highlightText,
   // Ocarina songs (kind 1853) keep their notes in tags; show the staff.
   if (event.kind === OCARINA_SONG_KIND) {
     return <EmbeddedOcarinaSongCard event={event} className={className} disableHoverCards={disableHoverCards} />;
+  }
+
+  // Geocache found logs (kind 7516) name their treasure only by `a` tag; show
+  // the treasure's name and photo alongside what the finder wrote.
+  if (event.kind === FOUND_LOG_KIND) {
+    return <EmbeddedFoundLogCard event={event} className={className} disableHoverCards={disableHoverCards} />;
   }
 
   // Memory-card blocks (kind 38192) decode to a save icon + title instead of
