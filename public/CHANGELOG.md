@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.46.11] - 2026-12-11
+
+Share a picture itself straight from the image viewer, no download detour. Every wallet on a profile now gets its coin's logo, a QR code and one-tap copy, and you can send Bitcoin or Monero to someone right from theirs. Link-dropping strangers get folded out of your threads and notifications, quoted treasure finds show off the treasure, and pages no longer slide under the clock on your phone.
+
+### Added
+- Share a picture straight from the image viewer, handing over the picture itself instead of a link
+- Wallet addresses on profiles show their coin's logo, with copy, a QR code, a block explorer link and a button to open them in a wallet app, for Ethereum, Solana, Monero and more as well as Bitcoin
+- Send Bitcoin or Monero from your Ditto wallet right from someone's profile
+- Nano and Zcash in the profile editor's wallet list
+- Choose which kinds of posts get proof of work under Settings → Network
+
+### Changed
+- Replies and mentions with links from people outside your network are folded behind one row, and don't light the notification dot
+- Quoted treasure finds show the treasure's name and photo, a Verified mark and what the finder wrote
+- The profile editor warns you when a wallet address doesn't look right, and picks the matching coin when you paste one
+- Proof of work skips reactions, reposts and behind-the-scenes updates unless you turn them on, so a like no longer waits as long as a post
+
+### Fixed
+- Pages no longer scroll under the clock and battery on phones once the top bar slides away
+- Color moments no longer squash the author's name into the timestamp on phones
+
 ## [2.46.10] - 2026-11-30
 
 Zaps that ride along on reactions and reposts now show up as one proper card: who zapped whom, how much, what they said and the post they zapped. Ocarina songs play right from a quote, and sharing a song no longer cuts off mid-tune. Plus a sturdier app that keeps standing when a profile, relay, Mastodon post or another app's saved settings send something strange.
