@@ -1,12 +1,13 @@
 import { memo, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, X, Download, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, Download, Loader2, Share2 } from 'lucide-react';
 import { BlurhashPlaceholder } from '@/components/BlurhashPlaceholder';
 import { useIntl } from 'react-intl';
 import { Capacitor } from '@capacitor/core';
 import { cn } from '@/lib/utils';
 import { isValidBlurhash } from '@/lib/blurhash';
 import { downloadUrl } from '@/lib/downloadFile';
+import { canShare, shareImage } from '@/lib/share';
 import { useToast } from '@/hooks/useToast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBlossomFallback } from '@/hooks/useBlossomFallback';
@@ -29,6 +30,7 @@ import { prefersReducedMotion } from '@/lib/motion';
 
 /** Minimal imeta fields needed for pre-load sizing and decryption. */
 interface ImetaDimensions {
+  mime?: string;
   dim?: string;
   blurhash?: string;
   /** Present when the URL serves ciphertext that must be decrypted to render. */
@@ -374,7 +376,7 @@ export interface LightboxProps {
   mediaMeta?: LightboxMediaMeta[];
   /** Custom content rendered on the left side of the top bar (replaces default counter). */
   topBarLeft?: React.ReactNode;
-  /** Whether to show the download button (default true). */
+  /** Whether to show the download and share buttons (default true). */
   showDownload?: boolean;
   /** Max number of images before dot indicators are hidden on mobile (default 10). */
   maxDotIndicators?: number;
@@ -396,9 +398,14 @@ export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaT
   const { toast } = useToast();
   const intl = useIntl();
   const [downloading, setDownloading] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const currentUrl = images[currentIndex];
   const isLoaded = loadedUrls.has(currentUrl);
+  const canShareCurrent = showDownload
+    && (mediaTypes?.[currentIndex] ?? 'image') === 'image'
+    && currentUrl !== LOADING_SENTINEL
+    && canShare();
   const hasMultiple = images.length > 1;
   const canGoNext = currentIndex < images.length - 1;
   const canGoPrev = currentIndex > 0;
@@ -677,6 +684,34 @@ export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaT
     }
   };
 
+  const handleShare = async (e: React.MouseEvent) => {
+    e.stopPropagation(); e.preventDefault();
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const meta = mediaMeta?.[currentIndex];
+      // Share from wherever the picture actually loaded, which may be a
+      // fallback Blossom server. Encrypted ones display a blob: URL instead.
+      const displayed = slotRefs.current.get(currentIndex)?.querySelector('img')?.currentSrc;
+      const url = (!meta?.encryption && displayed) || currentUrl;
+      const result = await shareImage(url, { mime: meta?.mime, encryption: meta?.encryption });
+      if (result === 'copied') {
+        toast({
+          title: intl.formatMessage({ id: 'gallery.shareLinkCopied', defaultMessage: 'Link copied' }),
+          description: intl.formatMessage({ id: 'gallery.shareLinkCopiedDescription', defaultMessage: "This picture couldn't be shared directly, so its link was copied instead." }),
+        });
+      }
+    } catch {
+      toast({
+        title: intl.formatMessage({ id: 'gallery.shareFailed', defaultMessage: 'Sharing failed' }),
+        description: intl.formatMessage({ id: 'gallery.shareFailedDescription', defaultMessage: 'Could not share this picture. Please try again.' }),
+        variant: 'destructive',
+      });
+    } finally {
+      setSharing(false);
+    }
+  };
+
   // Clear the status and nav bars: a tall video's controls sit at the slot's bottom edge.
   const slotPadding = cn(
     'px-4 sm:px-12 pt-[calc(3.5rem+var(--safe-area-inset-top,env(safe-area-inset-top,0px)))]',
@@ -765,6 +800,11 @@ export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaT
             </>
           )}
           <div className="flex items-center gap-1">
+            {canShareCurrent && (
+              <button onClick={handleShare} disabled={sharing} className="p-2.5 rounded-full text-white/70 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-60 disabled:cursor-wait" title={intl.formatMessage({ id: 'gallery.share', defaultMessage: 'Share' })} aria-label={intl.formatMessage({ id: 'gallery.share', defaultMessage: 'Share' })}>
+                {sharing ? <Loader2 className="size-5 animate-spin" /> : <Share2 className="size-5" />}
+              </button>
+            )}
             {showDownload && (
               <button onClick={handleDownload} disabled={downloading} className="p-2.5 rounded-full text-white/70 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-60 disabled:cursor-wait" title={intl.formatMessage({ id: 'fileMetadata.download', defaultMessage: 'Download' })}>
                 {downloading ? <Loader2 className="size-5 animate-spin" /> : <Download className="size-5" />}

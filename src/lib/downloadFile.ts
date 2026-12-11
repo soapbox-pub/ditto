@@ -58,7 +58,7 @@ export async function downloadTextFile(filename: string, content: string): Promi
 }
 
 /** Base64-encode bytes in chunks (avoids arg-count limits on large inputs). */
-function bytesToBase64(bytes: Uint8Array): string {
+export function bytesToBase64(bytes: Uint8Array): string {
   let binary = '';
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
@@ -99,11 +99,12 @@ export async function downloadBinaryFile(filename: string, bytes: Uint8Array): P
 }
 
 /** Common file extensions, so a decrypted blob saves under a usable name. */
-const EXT_BY_MIME: Record<string, string> = {
+export const EXT_BY_MIME: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
   'image/gif': 'gif',
   'image/webp': 'webp',
+  'image/avif': 'avif',
   'image/svg+xml': 'svg',
   'video/mp4': 'mp4',
   'video/webm': 'webm',
@@ -139,7 +140,7 @@ export async function downloadDecryptedUrl(
  * a generic name when the URL has no usable path (e.g. bare host, or a hash
  * that isn't a real filename).
  */
-function filenameFromUrl(url: string): string {
+export function filenameFromUrl(url: string): string {
   try {
     const { pathname } = new URL(url);
     const segment = pathname.split('/').filter(Boolean).pop();
