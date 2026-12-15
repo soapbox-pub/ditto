@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Quote } from 'lucide-react';
@@ -222,7 +222,8 @@ function Blockquote({ text, expanded }: { text: string; expanded: boolean }) {
  * Render the `context` paragraph with the highlighted portion emphasized.
  *
  * The caller guarantees the highlight is present verbatim in the context,
- * so we always wrap the matching span in `<mark>`.
+ * so we always wrap the matching span in `<mark>`. Long contexts are cut to
+ * the text around the highlight, with a toggle to show the whole thing.
  */
 function ContextualHighlight({
   context,
@@ -233,9 +234,17 @@ function ContextualHighlight({
   highlight: string;
   expanded: boolean;
 }) {
+  const [showFull, setShowFull] = useState(false);
+
   const matchIndex = context.indexOf(highlight);
-  const before = context.slice(0, matchIndex);
-  const after = context.slice(matchIndex + highlight.length);
+  const excerpt = useMemo(
+    () => excerptAround(context, matchIndex, matchIndex + highlight.length),
+    [context, matchIndex, highlight.length],
+  );
+  const trimmed = excerpt.trimmedStart || excerpt.trimmedEnd;
+
+  const before = showFull ? context.slice(0, matchIndex) : excerpt.before;
+  const after = showFull ? context.slice(matchIndex + highlight.length) : excerpt.after;
 
   return (
     <blockquote
@@ -249,12 +258,87 @@ function ContextualHighlight({
           expanded ? 'text-[17px] leading-relaxed' : 'text-[15px] leading-relaxed',
         )}
       >
+        {!showFull && excerpt.trimmedStart && <span className="text-muted-foreground">… </span>}
         <span className="text-muted-foreground">{before}</span>
         <mark className="rounded bg-primary/25 px-0.5 text-foreground">{highlight}</mark>
         <span className="text-muted-foreground">{after}</span>
+        {!showFull && excerpt.trimmedEnd && <span className="text-muted-foreground"> …</span>}
       </p>
+      {trimmed && (
+        <button
+          type="button"
+          className="mt-2 rounded text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-expanded={showFull}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowFull((v) => !v);
+          }}
+        >
+          {showFull
+            ? <FormattedMessage id="highlight.showLessContext" defaultMessage="Show less" />
+            : <FormattedMessage id="highlight.showFullContext" defaultMessage="Show full context" />}
+        </button>
+      )}
     </blockquote>
   );
+}
+
+/** Most context to show before and after the highlight, in characters. */
+const CONTEXT_BEFORE_MAX = 240;
+const CONTEXT_AFTER_MAX = 160;
+
+/**
+ * Cut `context` down to the text around the highlight at `[start, end)`:
+ * the paragraph(s) it sits in, then at most a few sentences either side of it,
+ * so a long context (a whole email or article) doesn't bury the highlight.
+ */
+function excerptAround(context: string, start: number, end: number): {
+  before: string;
+  after: string;
+  trimmedStart: boolean;
+  trimmedEnd: boolean;
+} {
+  // Paragraph bounds: the blank lines nearest the highlight on either side.
+  let from = 0;
+  let to = context.length;
+  for (const m of context.matchAll(/\n[ \t]*\n/g)) {
+    const mEnd = m.index + m[0].length;
+    if (mEnd <= start) from = mEnd;
+    else if (m.index >= end) {
+      to = m.index;
+      break;
+    }
+  }
+
+  // Character caps, broken at a sentence end if there is one, else a space.
+  if (start - from > CONTEXT_BEFORE_MAX) {
+    const window = context.slice(start - CONTEXT_BEFORE_MAX, start);
+    const sentence = window.search(/[.!?]["')\]]?\s+\S/);
+    const offset = sentence !== -1
+      ? window.slice(sentence).search(/\s\S/) + 1 + sentence
+      : window.search(/\s\S/) + 1;
+    from = start - CONTEXT_BEFORE_MAX + (offset > 0 ? offset : 0);
+  }
+  if (to - end > CONTEXT_AFTER_MAX) {
+    const window = context.slice(end, end + CONTEXT_AFTER_MAX);
+    const sentenceEnds = [...window.matchAll(/[.!?]["')\]]?(?=\s)/g)];
+    const lastSentence = sentenceEnds.at(-1);
+    if (lastSentence) {
+      to = end + lastSentence.index + lastSentence[0].length;
+    } else {
+      const space = window.search(/\s\S*$/);
+      to = end + (space > 0 ? space : CONTEXT_AFTER_MAX);
+    }
+  }
+
+  const before = context.slice(from, start);
+  const after = context.slice(end, to);
+  return {
+    before: from > 0 ? before.trimStart() : before,
+    after: to < context.length ? after.trimEnd() : after,
+    trimmedStart: from > 0,
+    trimmedEnd: to < context.length,
+  };
 }
 
 /** Compact source indicator used when embeds are suppressed. */

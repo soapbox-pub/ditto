@@ -2304,6 +2304,8 @@
   "highlight.highlightedFrom": "ハイライト元",
   "highlight.highlightedFromNostr": "Nostrからのハイライト",
   "highlight.highlightedMedia": "ハイライトされたメディア",
+  "highlight.showFullContext": "前後の文をすべて表示",
+  "highlight.showLessContext": "閉じる",
   "highlightSelection.commentLabel": "コメントを追加 <muted>(任意)</muted>",
   "highlightSelection.commentPlaceholder": "なぜこれをハイライトしたいですか?",
   "highlightSelection.dialogTitle": "ハイライトを作成",

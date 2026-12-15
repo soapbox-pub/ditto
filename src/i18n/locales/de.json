@@ -2304,6 +2304,8 @@
   "highlight.highlightedFrom": "Markiert aus",
   "highlight.highlightedFromNostr": "Markiert aus Nostr",
   "highlight.highlightedMedia": "Markierte Medien",
+  "highlight.showFullContext": "Ganzen Zusammenhang zeigen",
+  "highlight.showLessContext": "Weniger zeigen",
   "highlightSelection.commentLabel": "Kommentar hinzufügen <muted>(optional)</muted>",
   "highlightSelection.commentPlaceholder": "Warum lohnt es sich, das zu markieren?",
   "highlightSelection.dialogTitle": "Markierung erstellen",
