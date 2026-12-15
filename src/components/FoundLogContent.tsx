@@ -11,6 +11,7 @@ import { isNostrId } from '@/lib/nostrId';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { GatedImg } from '@/components/MediaGate';
+import { cn } from '@/lib/utils';
 
 function getTag(tags: string[][], name: string): string | undefined {
   return tags.find(([n]) => n === name)?.[1];
@@ -36,8 +37,14 @@ function parseGeocacheAddr(tags: string[][]): AddrCoords | undefined {
   return { kind, pubkey, identifier: rest.join(':') };
 }
 
+interface FoundLogContentProps {
+  event: NostrEvent;
+  /** Show the full log text (detail view) instead of clamping it for the feed. */
+  expanded?: boolean;
+}
+
 /** Renders the content of a found log event (kind 7516). */
-export function FoundLogContent({ event }: { event: NostrEvent }) {
+export function FoundLogContent({ event, expanded = false }: FoundLogContentProps) {
   const intl = useIntl();
   const text = event.content;
   const images = getAllTags(event.tags, 'image').map(sanitizeUrl).filter((url): url is string => !!url);
@@ -84,7 +91,12 @@ export function FoundLogContent({ event }: { event: NostrEvent }) {
 
       {/* Log text */}
       {text && (
-        <p className="text-[15px] leading-relaxed text-foreground/90 line-clamp-4">
+        <p
+          className={cn(
+            'text-[15px] leading-relaxed text-foreground/90 whitespace-pre-wrap break-words',
+            !expanded && 'line-clamp-4',
+          )}
+        >
           {text}
         </p>
       )}

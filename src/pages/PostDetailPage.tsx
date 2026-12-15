@@ -3086,8 +3086,8 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
               <>
                 {isVine && <VineDetailContent event={event} />}
                 {isPoll && <PollContent event={event} />}
-                {isGeocache && <GeocacheContent event={event} />}
-                {isFoundLog && <FoundLogContent event={event} />}
+                {isGeocache && <GeocacheContent event={event} expanded />}
+                {isFoundLog && <FoundLogContent event={event} expanded />}
                 {isColor && <ColorMomentContent event={event} />}
                 {isBirdDetection && <BirdDetectionContent event={event} />}
                 {isBirdex && <BirdexContent event={event} expanded />}

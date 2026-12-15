@@ -54,7 +54,13 @@ const TYPE_LABELS: Record<string, string> = {
   mystery: 'Mystery',
 };
 
-export function GeocacheContent({ event }: { event: NostrEvent }) {
+interface GeocacheContentProps {
+  event: NostrEvent;
+  /** Show the full description (detail page) instead of a clamped feed preview. */
+  expanded?: boolean;
+}
+
+export function GeocacheContent({ event, expanded = false }: GeocacheContentProps) {
   const name = getTag(event.tags, 'name');
   const difficulty = Number(getTag(event.tags, 'D') ?? 1);
   const terrain = Number(getTag(event.tags, 'T') ?? 1);
@@ -123,7 +129,12 @@ export function GeocacheContent({ event }: { event: NostrEvent }) {
 
       {/* Description */}
       {description && (
-        <p className="text-[15px] leading-relaxed text-foreground/90 line-clamp-4">
+        <p
+          className={cn(
+            'text-[15px] leading-relaxed text-foreground/90 whitespace-pre-wrap break-words',
+            !expanded && 'line-clamp-6',
+          )}
+        >
           {description}
         </p>
       )}
