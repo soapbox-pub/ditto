@@ -60,6 +60,7 @@ import { stripTrackingParamsInText } from '@/lib/trackingParams';
 import { parseAddr } from '@/lib/parseAddr';
 import { getNip10ThreadRoot, nip22RefTag, type Nip10ThreadRoot } from '@/lib/nostrEvents';
 import { isNostrId } from '@/lib/nostrId';
+import { hasNoteFormatting } from '@/lib/noteFormatting';
 import { useIsMobile } from '@/hooks/useIsMobile';
 
 const MAX_CHARS = 5000;
@@ -649,6 +650,9 @@ export function ComposeBox({
     return false;
   }, [content, customEmojis]);
 
+  // Detect greentext lines and ~~strikethrough~~, which render differently from the raw text
+  const hasFormatting = useMemo(() => !!content && hasNoteFormatting(content), [content]);
+
   // Detect webxdc attachments for preview mode
   const hasWebxdc = useMemo(() => webxdcUuids.size > 0, [webxdcUuids]);
 
@@ -668,10 +672,10 @@ export function ComposeBox({
     return (content.match(/https?:\/\/[^\s]+/g) ?? []).some(isFileUrl);
   }, [content, uploadedFileGroups]);
 
-  // Check if content has any previewable content (link previews, images, videos, audio, webxdc, files, mentions, or custom emojis)
+  // Check if content has any previewable content (link previews, images, videos, audio, webxdc, files, mentions, custom emojis, or text formatting)
   const hasPreviewableContent = useMemo(() => {
-    return visibleEmbeds.length > 0 || hasPreviewImages || previewVideos.length > 0 || previewAudios.length > 0 || hasWebxdc || hasFileAttachments || hasMentions || hasCustomEmojis || hasBlossomMedia;
-  }, [visibleEmbeds, hasPreviewImages, previewVideos, previewAudios, hasWebxdc, hasFileAttachments, hasMentions, hasCustomEmojis, hasBlossomMedia]);
+    return visibleEmbeds.length > 0 || hasPreviewImages || previewVideos.length > 0 || previewAudios.length > 0 || hasWebxdc || hasFileAttachments || hasMentions || hasCustomEmojis || hasBlossomMedia || hasFormatting;
+  }, [visibleEmbeds, hasPreviewImages, previewVideos, previewAudios, hasWebxdc, hasFileAttachments, hasMentions, hasCustomEmojis, hasBlossomMedia, hasFormatting]);
 
   // Notify parent of previewable content changes
   useEffect(() => {

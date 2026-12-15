@@ -46,6 +46,7 @@ import { highlightSourceAttrs } from '@/lib/highlightSource';
 import { cn } from '@/lib/utils';
 import type { AddrCoords } from '@/hooks/useEvent';
 import { decodeNip19 } from '@/lib/safeNip19';
+import { GREENTEXT_LINE_REGEX, STRIKETHROUGH_REGEX } from '@/lib/noteFormatting';
 
 interface NoteContentProps {
   event: NostrEvent;
@@ -332,12 +333,6 @@ function isBlockToken(token: ContentToken, disableEmbeds: boolean, disableNoteEm
     || (token.type === 'lightning-invoice' && !disableEmbeds);
 }
 
-/**
- * A greentext line: `>` then words, optionally after one space. Rules out
- * `>>` replies, emoticons and kaomoji (`>_<`, `>:(`, `>w<`), emoji, and a bare `>`.
- */
-const GREENTEXT_LINE_REGEX = /^>(?!\p{L}{1,2}<(?:\s|$)) ?[\p{L}\p{N}]/u;
-
 /** A run of note text, flagged when it belongs to a greentext line. */
 interface TextSegment {
   text: string;
@@ -383,13 +378,6 @@ function greentextSegments(
 
   return result;
 }
-
-/**
- * `~~struck text~~` within one line. The inner text can't start or end with
- * whitespace, and runs of three or more tildes don't count, so `~~~` and a
- * lone `~~ ` stay literal.
- */
-const STRIKETHROUGH_REGEX = /(?<!~)~~(?!~)(?=\S)([^\n]*?\S)(?<!~)~~(?!~)/g;
 
 /** Split text into plain and struck-through runs (the `~~` markers dropped). */
 function strikethroughRuns(text: string): { text: string; struck: boolean }[] {
