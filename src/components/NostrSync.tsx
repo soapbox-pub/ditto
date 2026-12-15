@@ -425,6 +425,14 @@ export function NostrSync() {
       }
 
       if (
+        encryptedSettings.blurFollowReported !== undefined &&
+        encryptedSettings.blurFollowReported !== current.blurFollowReported
+      ) {
+        updates.blurFollowReported = encryptedSettings.blurFollowReported;
+        changed = true;
+      }
+
+      if (
         encryptedSettings.hideMediaFromStrangers !== undefined &&
         encryptedSettings.hideMediaFromStrangers !==
           current.hideMediaFromStrangers

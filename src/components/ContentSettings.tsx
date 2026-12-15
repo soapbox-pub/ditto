@@ -1058,6 +1058,41 @@ export function HideStrangerMediaSection() {
   );
 }
 
+/**
+ * Opt-in toggle for blurring posts that people you follow reported, the way
+ * posts with a content warning are. Needs a follow list, so logged-in only.
+ */
+export function BlurFollowReportedSection() {
+  const { config, updateConfig } = useAppContext();
+  const { updateSettings } = useEncryptedSettings();
+  const { user } = useCurrentUser();
+
+  if (!user) return null;
+
+  const enabled = config.blurFollowReported === true;
+
+  const handleToggle = async (value: boolean) => {
+    updateConfig((current) => ({ ...current, blurFollowReported: value }));
+    await updateSettings.mutateAsync({ blurFollowReported: value });
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="space-y-0.5">
+        <Label htmlFor="blur-follow-reported" className="text-sm font-medium"><FormattedMessage id="settings.content.blurFollowReported" defaultMessage="Blur posts people you follow reported" /></Label>
+        <p className="text-xs text-muted-foreground">
+          <FormattedMessage id="settings.content.blurFollowReportedDescription" defaultMessage="When someone you follow reports a post, it's covered like a content warning until you tap to reveal it. Hidden instead if you hide sensitive posts." />
+        </p>
+      </div>
+      <Switch
+        id="blur-follow-reported"
+        checked={enabled}
+        onCheckedChange={handleToggle}
+      />
+    </div>
+  );
+}
+
 interface MuteTypeConfig {
   icon: ReactNode;
   label: string;

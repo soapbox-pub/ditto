@@ -181,6 +181,7 @@ import { useEvent } from "@/hooks/useEvent";
 import { NGIT_RELAY } from "@/lib/appRelays";
 import { getGitRepoRef, getGitRootRef, gitStatusVerb, gitTicketNoun } from "@/lib/gitActivity";
 import { useAuthor } from "@/hooks/useAuthor";
+import { useContentWarningState } from "@/hooks/useFollowReports";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useLoveList, LOVE_LIST_KIND } from "@/hooks/useLoveList";
 import { TOP8_KIND } from "@/hooks/useTop8";
@@ -194,7 +195,6 @@ import { useFormatMoney } from "@/hooks/useFormatMoney";
 import { extractZapMessage } from "@/hooks/useEventInteractions";
 import { getZapAmountSats, getZapSenderPubkey } from "@/lib/zapHelpers";
 import { extractOnchainZapRecipients } from "@/hooks/useOnchainZaps";
-import { getContentWarning } from "@/lib/contentWarning";
 import { isBlockedEvent } from "@/lib/blockedTerms";
 import { getDisplayName, profileName } from "@/lib/getDisplayName";
 import { usePollVoteLabel } from "@/hooks/usePollVoteLabel";
@@ -330,9 +330,10 @@ const NoteCardImpl = memo(function NoteCardImpl({
   zapAsReply,
 }: NoteCardProps) {
   const intl = useIntl();
-  const { config } = useAppContext();
   const { user } = useCurrentUser();
   const author = useAuthor(event.pubkey);
+  // Author content warning, or (opt-in) a report by someone the user follows.
+  const contentWarning = useContentWarningState(event);
   // Love List membership — shows a small heart next to loved authors' names.
   const { isLoved } = useLoveList();
   const authorIsLoved = isLoved(event.pubkey);
@@ -713,11 +714,9 @@ const NoteCardImpl = memo(function NoteCardImpl({
     return null;
   }
 
-  // NIP-36: If the event has a content-warning and the policy is "hide", skip rendering entirely
-  if (
-    getContentWarning(event) !== undefined &&
-    config.contentWarningPolicy === "hide"
-  ) {
+  // NIP-36: If the event has a content-warning (or a follow reported it) and
+  // the policy is "hide", skip rendering entirely
+  if (contentWarning?.policy === "hide") {
     return null;
   }
 

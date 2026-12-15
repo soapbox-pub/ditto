@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { VolumeX, Eye } from 'lucide-react';
+import { VolumeX, Eye, Flag } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 import { Button } from '@/components/ui/button';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
@@ -24,24 +24,39 @@ interface MutedContentGuardProps {
  * media and nested queries are not fetched for muted content.
  */
 export function MutedContentGuard({ event, children, className }: MutedContentGuardProps) {
-  const { isMuted } = useMuteFilter();
+  const { isMuted, isReported } = useMuteFilter();
   const [revealed, setRevealed] = useState(false);
 
   if (revealed || !isMuted(event)) {
     return <>{children}</>;
   }
 
+  const reported = isReported(event);
+
   return (
     <div className={cn('px-4 py-12', className)}>
       <div className="max-w-sm mx-auto flex flex-col items-center text-center gap-3">
         <div className="flex items-center justify-center size-10 rounded-full bg-muted">
-          <VolumeX className="size-5 text-muted-foreground" />
+          {reported
+            ? <Flag className="size-5 text-muted-foreground" />
+            : <VolumeX className="size-5 text-muted-foreground" />}
         </div>
         <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground"><FormattedMessage id="mutedContentGuard.title" defaultMessage="Muted Content" /></p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            <FormattedMessage id="mutedContentGuard.description" defaultMessage="This post is from a user or conversation you've muted." />
-          </p>
+          {reported ? (
+            <>
+              <p className="text-sm font-medium text-foreground"><FormattedMessage id="mutedContentGuard.reportedTitle" defaultMessage="Reported Post" /></p>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                <FormattedMessage id="mutedContentGuard.reportedDescription" defaultMessage="You reported this post, so it's hidden for you." />
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-medium text-foreground"><FormattedMessage id="mutedContentGuard.title" defaultMessage="Muted Content" /></p>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                <FormattedMessage id="mutedContentGuard.description" defaultMessage="This post is from a user or conversation you've muted." />
+              </p>
+            </>
+          )}
         </div>
         <Button
           variant="outline"

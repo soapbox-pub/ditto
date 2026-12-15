@@ -319,6 +319,7 @@ export const AppConfigSchema = z.object({
   contentWarningPolicy: ContentWarningPolicySchema,
   exemptFollowsFromFilters: z.boolean().optional(),
   muteWordsInProfiles: z.boolean().optional(),
+  blurFollowReported: z.boolean().optional(),
   hideMediaFromStrangers: z.boolean().optional(),
   savedFeeds: z.array(z.unknown()).transform((arr) =>
     arr.flatMap((item) => {
@@ -403,6 +404,7 @@ export const EncryptedSettingsSchema = z.looseObject({
   contentWarningPolicy: ContentWarningPolicySchema.optional(),
   exemptFollowsFromFilters: z.boolean().optional(),
   muteWordsInProfiles: z.boolean().optional(),
+  blurFollowReported: z.boolean().optional(),
   hideMediaFromStrangers: z.boolean().optional(),
   notificationsEnabled: z.boolean().optional(),
   notificationStyle: z.enum(['push', 'persistent']).optional(),

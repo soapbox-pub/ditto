@@ -5,11 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNostrPublish } from '@/hooks/useNostrPublish';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { addReportedEvent } from '@/hooks/useReportedEvents';
 import { toast } from '@/hooks/useToast';
 import { REPORT_KIND, type ReportType } from '@/lib/report';
 import type { NostrEvent } from '@nostrify/nostrify';
+
+/** The menu sheet's close (vaul's 0.5s), which the post outlives. */
+const HIDE_AFTER_CLOSE_MS = 500;
 
 interface ReportEventProps {
   /** Report a specific post. */
@@ -63,6 +68,7 @@ const REPORT_TYPES: { value: ReportType; label: MessageDescriptor; description: 
 export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: ReportDialogProps) {
   const intl = useIntl();
   const { user } = useCurrentUser();
+  const queryClient = useQueryClient();
   const { mutateAsync: publishEvent, isPending } = useNostrPublish();
   const [reportType, setReportType] = useState<ReportType | ''>('');
   const [details, setDetails] = useState('');
@@ -85,11 +91,23 @@ export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: Repo
         content: details.trim(),
         tags,
       });
-      toast({ title: intl.formatMessage({ id: 'reportDialog.submitted', defaultMessage: 'Report submitted' }) });
+      toast({
+        title: intl.formatMessage({ id: 'reportDialog.submitted', defaultMessage: 'Report submitted' }),
+        description: event
+          ? intl.formatMessage({ id: 'reportDialog.submittedHidden', defaultMessage: "You won't see this post anymore." })
+          : undefined,
+      });
       setReportType('');
       setDetails('');
       onDone?.();
       onOpenChange(false);
+      // A reported post is hidden everywhere. Wait out the sheet's close
+      // first: the dialog lives inside the post's card, which goes with it.
+      if (event) {
+        const { pubkey: reporter } = user;
+        const { id } = event;
+        setTimeout(() => addReportedEvent(queryClient, reporter, id), HIDE_AFTER_CLOSE_MS);
+      }
     } catch {
       toast({
         title: intl.formatMessage({ id: 'reportDialog.submitFailed', defaultMessage: 'Failed to submit report' }),

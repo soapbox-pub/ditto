@@ -396,6 +396,12 @@ export interface AppConfig {
    */
   muteWordsInProfiles: boolean;
   /**
+   * Blur posts that people you follow reported (NIP-56 kind 1984), like posts
+   * with a content warning. Synced across devices via encrypted settings.
+   * Default: false.
+   */
+  blurFollowReported?: boolean;
+  /**
    * Hide media (images, video, audio) from accounts you don't follow behind a
    * click-to-reveal overlay. Text still shows; only posts with media are
    * gated, and only when you're logged in. Synced across devices via encrypted

@@ -6,6 +6,7 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useFollowList } from '@/hooks/useFollowActions';
 import { useMuteList, type MuteListItem } from '@/hooks/useMuteList';
 import { useProfileWordMutes } from '@/hooks/useProfileWordMutes';
+import { useReportedEventIds } from '@/hooks/useReportedEvents';
 import { createMuteMatcher, muteAuthor } from '@/lib/muteHelpers';
 
 export interface UseMuteFilterReturn {
@@ -18,6 +19,7 @@ export interface UseMuteFilterReturn {
    * likewise not applied to accounts the user follows — explicit pubkey and
    * thread mutes still are. When `muteWordsInProfiles` is enabled, events by
    * an author whose loaded profile contains a muted word are hidden too.
+   * Posts the user reported are always hidden.
    */
   isMuted: (event: NostrEvent) => boolean;
   /**
@@ -25,6 +27,11 @@ export interface UseMuteFilterReturn {
    * the post a reaction, repost, or zap targets.
    */
   isInMutedThread: (event: NostrEvent) => boolean;
+  /**
+   * Whether the user reported `event`. Reported posts are hidden too
+   * (`isMuted` is true for them); this tells the two apart for copy.
+   */
+  isReported: (event: NostrEvent) => boolean;
 }
 
 /**
@@ -57,8 +64,15 @@ export function useMuteFilter(): UseMuteFilterReturn {
   );
 
   const selfPubkey = user?.pubkey;
+  const reportedIds = useReportedEventIds();
+
+  const isReported = useCallback(
+    (event: NostrEvent): boolean => reportedIds.has(event.id),
+    [reportedIds],
+  );
 
   const isMuted = useCallback((event: NostrEvent): boolean => {
+    if (reportedIds.has(event.id)) return true;
     if (muteItems.length === 0) return false;
     // A zap is judged by its sender, not the wallet service that signed it.
     const author = muteAuthor(event);
@@ -66,7 +80,7 @@ export function useMuteFilter(): UseMuteFilterReturn {
       exemptPubkeys?.has(author) === true;
     if (matcher.isMuted(event, { skipContentMutes })) return true;
     return !skipContentMutes && profileMutedAuthors.has(author);
-  }, [muteItems, matcher, exemptPubkeys, selfPubkey, profileMutedAuthors]);
+  }, [reportedIds, muteItems, matcher, exemptPubkeys, selfPubkey, profileMutedAuthors]);
 
-  return { muteItems, isMuted, isInMutedThread: matcher.inMutedThread };
+  return { muteItems, isMuted, isInMutedThread: matcher.inMutedThread, isReported };
 }

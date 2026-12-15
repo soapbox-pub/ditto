@@ -236,6 +236,9 @@ export function useInitialSync() {
               if (parsed.muteWordsInProfiles !== undefined) {
                 updates.muteWordsInProfiles = parsed.muteWordsInProfiles;
               }
+              if (parsed.blurFollowReported !== undefined) {
+                updates.blurFollowReported = parsed.blurFollowReported;
+              }
               if (parsed.hideMediaFromStrangers !== undefined) {
                 updates.hideMediaFromStrangers = parsed.hideMediaFromStrangers;
               }

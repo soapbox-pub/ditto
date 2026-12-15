@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { ShieldAlert, Eye } from 'lucide-react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { Button } from '@/components/ui/button';
-import { useAppContext } from '@/hooks/useAppContext';
 import { useAuthor } from '@/hooks/useAuthor';
+import { useContentWarningState } from '@/hooks/useFollowReports';
 import { cn } from '@/lib/utils';
-import { getContentWarning } from '@/lib/contentWarning';
+import { profileName } from '@/lib/getDisplayName';
+import { REPORT_TYPE_LABELS } from '@/lib/reportTypeLabels';
 import { isBlockedEvent } from '@/lib/blockedTerms';
 
 interface ContentWarningGuardProps {
@@ -28,12 +29,16 @@ interface ContentWarningGuardProps {
  * - "show": Renders children immediately with no overlay.
  *
  * If the event has no content-warning tag, children render normally regardless
- * of the policy setting.
+ * of the policy setting — unless the user opted in to blurring posts that
+ * people they follow reported, and one did (see `useContentWarningState`).
  */
 export function ContentWarningGuard({ event, children, className }: ContentWarningGuardProps) {
-  const { config } = useAppContext();
+  const intl = useIntl();
   const [revealed, setRevealed] = useState(false);
   const author = useAuthor(event.pubkey);
+  const warning = useContentWarningState(event);
+  const report = warning?.report;
+  const reporter = useAuthor(report?.reporters[0]);
 
   // Author is blocked (see isBlockedProfile), or the event has a blocked hashtag
   // (see blockedTerms.ts) — never reveal.
@@ -41,14 +46,12 @@ export function ContentWarningGuard({ event, children, className }: ContentWarni
     return null;
   }
 
-  const reason = getContentWarning(event);
-
-  // No content-warning tag — render normally
-  if (reason === undefined) {
+  // No content warning and no report by a follow — render normally
+  if (!warning) {
     return <>{children}</>;
   }
 
-  const policy = config.contentWarningPolicy;
+  const { reason, policy } = warning;
 
   // Policy: always show — ignore the warning
   if (policy === 'show') {
@@ -83,14 +86,34 @@ export function ContentWarningGuard({ event, children, className }: ContentWarni
           <ShieldAlert className="size-5 text-muted-foreground" />
         </div>
         <div className="space-y-1 max-w-xs">
-          <p className="text-sm font-medium text-foreground"><FormattedMessage id="contentWarningGuard.title" defaultMessage="Content Warning" /></p>
+          <p className="text-sm font-medium text-foreground">
+            {reason === undefined
+              ? <FormattedMessage id="contentWarningGuard.reportedTitle" defaultMessage="Reported Post" />
+              : <FormattedMessage id="contentWarningGuard.title" defaultMessage="Content Warning" />}
+          </p>
           {reason ? (
             <p className="text-xs text-muted-foreground leading-relaxed">
               <FormattedMessage id="contentWarningGuard.reason" defaultMessage="“{reason}”" values={{ reason }} />
             </p>
-          ) : (
+          ) : reason === '' ? (
             <p className="text-xs text-muted-foreground leading-relaxed">
               <FormattedMessage id="contentWarningGuard.flagged" defaultMessage="The author flagged this post as sensitive." />
+            </p>
+          ) : report?.type ? (
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              <FormattedMessage id="contentWarningGuard.reason" defaultMessage="“{reason}”" values={{ reason: intl.formatMessage(REPORT_TYPE_LABELS[report.type]) }} />
+            </p>
+          ) : null}
+          {report && (
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              <FormattedMessage
+                id="contentWarningGuard.reportedBy"
+                defaultMessage="Reported by {name}{others, plural, =0 {} one { and # other person you follow} other { and # others you follow}}"
+                values={{
+                  name: profileName(reporter.data?.metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' }),
+                  others: report.reporters.length - 1,
+                }}
+              />
             </p>
           )}
         </div>

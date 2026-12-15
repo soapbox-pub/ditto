@@ -56,6 +56,7 @@ import { GatedImg, MediaGate, MediaGateProvider } from '@/components/MediaGate';
 import { LiveChatContext } from '@/components/LiveChatContext';
 import { useEvent } from '@/hooks/useEvent';
 import { useAuthor } from '@/hooks/useAuthor';
+import { useContentWarningState } from '@/hooks/useFollowReports';
 import { useProfileUrl } from '@/hooks/useProfileUrl';
 import { BADGE_AWARD_KIND, BADGE_DEFINITION_KIND, isProfileBadgesEvent, parseBadgeATag, unslugify } from '@/lib/badgeUtils';
 import { useBadgeDefinitions } from '@/hooks/useBadgeDefinitions';
@@ -66,11 +67,9 @@ import { getAvatarShape } from '@/lib/avatarShape';
 import { useFormatMoney } from '@/hooks/useFormatMoney';
 import { timeAgo } from '@/lib/timeAgo';
 import { cn } from '@/lib/utils';
-import { useAppContext } from '@/hooks/useAppContext';
 import { IMAGE_URL_REGEX, extractVideoUrls } from '@/lib/mediaUrls';
 import { parseImetaEntries, parseImetaMap } from '@/lib/imeta';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
-import { getContentWarning } from '@/lib/contentWarning';
 import { isBlockedEvent } from '@/lib/blockedTerms';
 import { ImageGallery } from '@/components/ImageGallery';
 import { VideoPlayer } from '@/components/VideoPlayer';
@@ -1007,7 +1006,6 @@ function EmbeddedNoteCard({
   fullContent?: boolean;
 }) {
   const intl = useIntl();
-  const { config } = useAppContext();
   const author = useAuthor(event.pubkey);
 
   const neventId = useMemo(
@@ -1103,21 +1101,24 @@ function EmbeddedNoteCard({
   const isUnknownKind = !isContentKind && !isBlobbiState && !tagMeta && !kindMeta && !videoWithMedia;
   const isKnownKindWithoutPreview = !isContentKind && !isBlobbiState && !tagMeta && !!kindMeta && !videoWithMedia;
 
-  // NIP-36 content-warning check (also covers sensitive hashtags like #nsfw)
-  const cwReason = getContentWarning(event);
-  const hasCW = cwReason !== undefined;
+  // NIP-36 content-warning check (also covers sensitive hashtags like #nsfw),
+  // plus the opt-in blur for posts someone the user follows reported.
+  const contentWarning = useContentWarningState(event);
+  const cwReason = contentWarning?.reason;
+  const hasCW = contentWarning !== undefined;
+  const cwPolicy = contentWarning?.policy;
 
   // If policy is "hide", don't render the embedded note at all. Never render
   // notes by authors blocked by isBlockedProfile, or with a blocked
   // hashtag (see blockedTerms.ts).
-  if ((hasCW && config.contentWarningPolicy === 'hide') || author.data?.blocked || isBlockedEvent(event)) {
+  if ((hasCW && cwPolicy === 'hide') || author.data?.blocked || isBlockedEvent(event)) {
     return null;
   }
 
   // Media preview is shown for content kinds (and photos) when not blurred.
   const showMediaPreview =
     hasMediaPreview && !isBlobbiState && !tagMeta && !isUnknownKind && !isKnownKindWithoutPreview &&
-    !(hasCW && config.contentWarningPolicy === 'blur');
+    !(hasCW && cwPolicy === 'blur');
 
 
   return (
@@ -1129,11 +1130,13 @@ function EmbeddedNoteCard({
       disableHoverCards={disableHoverCards}
     >
       {/* Content — rendered identically to a normal NoteCard, just height-capped */}
-      {hasCW && config.contentWarningPolicy === 'blur' ? (
+      {hasCW && cwPolicy === 'blur' ? (
         <p className="text-xs text-muted-foreground italic">
           {cwReason
             ? <FormattedMessage id="embeddedNote.contentWarningReason" defaultMessage="Content warning “{reason}”" values={{ reason: cwReason }} />
-            : <FormattedMessage id="embeddedNote.contentWarning" defaultMessage="Content warning" />}
+            : cwReason === undefined
+              ? <FormattedMessage id="embeddedNote.reportedByFollows" defaultMessage="Reported by people you follow" />
+              : <FormattedMessage id="embeddedNote.contentWarning" defaultMessage="Content warning" />}
         </p>
       ) : isBlobbiState ? (
         <Suspense fallback={<Skeleton className="h-24 w-full rounded-lg" />}>

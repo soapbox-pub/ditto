@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { RotateCcw } from 'lucide-react';
-import { HideStrangerMediaSection, LinkPrivacySection, MuteSettingsInternals, SensitiveContentSection, VideoAutoplaySection } from '@/components/ContentSettings';
+import { BlurFollowReportedSection, HideStrangerMediaSection, LinkPrivacySection, MuteSettingsInternals, SensitiveContentSection, VideoAutoplaySection } from '@/components/ContentSettings';
 import { MuteListRecoveryDialog } from '@/components/MuteListRecoveryDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { IntroImage } from '@/components/IntroImage';
@@ -90,6 +90,9 @@ export function ContentPage() {
             <SensitiveContentSection />
             <div className="px-3 pt-4">
               <HideStrangerMediaSection />
+            </div>
+            <div className="px-3 pt-4 empty:hidden">
+              <BlurFollowReportedSection />
             </div>
           </div>
         </div>

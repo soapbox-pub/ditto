@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Eye, Flag, FileWarning, UserX } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
-import { defineMessages, FormattedMessage, useIntl, type MessageDescriptor } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import { EmbeddedNote } from '@/components/EmbeddedNote';
 import { NostrMention } from '@/components/NostrMention';
 import { parseReport, type ReportType } from '@/lib/report';
+import { REPORT_TYPE_LABELS } from '@/lib/reportTypeLabels';
 import { displayHost } from '@/lib/sanitizeUrl';
 import { cn } from '@/lib/utils';
 
@@ -18,17 +19,6 @@ interface ReportContentProps {
 
 /** Report types serious enough to warrant a destructive-colored pill. */
 const SEVERE_TYPES = new Set<ReportType>(['illegal', 'malware']);
-
-/** Localized labels for the NIP-56 report types. */
-const REPORT_TYPE_LABELS: Record<ReportType, MessageDescriptor> = defineMessages({
-  nudity: { id: 'reportContent.type.nudity', defaultMessage: 'Nudity' },
-  malware: { id: 'reportContent.type.malware', defaultMessage: 'Malware' },
-  profanity: { id: 'reportContent.type.profanity', defaultMessage: 'Hateful speech' },
-  illegal: { id: 'reportContent.type.illegal', defaultMessage: 'Illegal content' },
-  spam: { id: 'reportContent.type.spam', defaultMessage: 'Spam' },
-  impersonation: { id: 'reportContent.type.impersonation', defaultMessage: 'Impersonation' },
-  other: { id: 'reportContent.type.other', defaultMessage: 'Other' },
-});
 
 /** Shared section heading style — matches the other kind cards. */
 const SECTION_LABEL = 'flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground';

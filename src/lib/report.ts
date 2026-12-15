@@ -6,8 +6,10 @@ import { sanitizeUrl } from '@/lib/sanitizeUrl';
 /**
  * Kind 1984 Report (regular, NIP-56) — a moderation report about a user, an
  * event, or a blob. Reports are subjective signals: anyone can publish one
- * about anyone, so Ditto renders them as claims by their author and never
- * acts on them automatically.
+ * about anyone, so Ditto renders them as claims by their author. The only
+ * reports it acts on are the user's own (the post is hidden, see
+ * `useReportedEvents`) and, when the user opts in, those by people they
+ * follow (the post is blurred, see `useFollowReports`).
  *
  * At least one of `p` / `e` / `x` must be present. The report type lives in
  * the third element of whichever tag names the target.
