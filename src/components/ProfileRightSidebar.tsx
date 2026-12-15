@@ -20,7 +20,7 @@ import { useAppContext } from '@/hooks/useAppContext';
 import { useBlossomFallback } from '@/hooks/useBlossomFallback';
 import { getEffectiveBlossomServers } from '@/lib/appBlossom';
 import { extractBlossomUris, resolveBlossomUri, resolveBlossomUrl } from '@/lib/blossomUri';
-import { getContentWarning } from '@/lib/contentWarning';
+import { useContentWarningOf, type ContentWarningState } from '@/hooks/useFollowReports';
 import { MiniAudioPlayer } from '@/components/MiniAudioPlayer';
 import { isAudioUrl, isImageUrl, isVideoUrl } from '@/lib/mediaTypeDetection';
 import { VideoPlayer } from '@/components/VideoPlayer';
@@ -104,7 +104,7 @@ interface MediaItem {
   /** For addressable events — needed to build naddr links. */
   kind?: number;
   dTag?: string;
-  /** True if the source event has a NIP-36 content-warning tag. */
+  /** True if the tile should be blurred (content warning, or a follow reported it). */
   hasContentWarning: boolean;
   /** NIP-94 blurhash value from the imeta tag, if available. */
   blurhash?: string;
@@ -151,15 +151,20 @@ function extractImetaFields(event: NostrEvent, matchUrl?: string): { url?: strin
  * @param blossomServers - The viewer's effective Blossom servers, used to
  * resolve BUD-10 `blossom:` URIs into fetchable HTTPS URLs.
  */
-function extractMedia(events: NostrEvent[], cwPolicy: string, blossomServers: string[]): MediaItem[] {
+function extractMedia(
+  events: NostrEvent[],
+  contentWarningOf: (event: NostrEvent) => ContentWarningState | undefined,
+  blossomServers: string[],
+): MediaItem[] {
   const items: MediaItem[] = [];
   const seen = new Set<string>();
 
   for (const event of events) {
-    const hasCW = getContentWarning(event) !== undefined;
+    const cw = contentWarningOf(event);
 
-    // Skip CW events entirely when policy is "hide"
-    if (hasCW && cwPolicy === 'hide') continue;
+    // Skip CW events entirely when policy is "hide"; blur them under "blur".
+    if (cw?.policy === 'hide') continue;
+    const hasCW = cw?.policy === 'blur';
 
     // For media-native kinds (vines etc.), extract from imeta tags
     if (event.kind !== 1) {
@@ -452,6 +457,7 @@ function sidebarJustifiedLayout(items: MediaItem[]): { items: MediaItem[]; heigh
 
 export function ProfileRightSidebar({ fields, pubkey, onMediaClick, className }: ProfileRightSidebarProps) {
   const { config } = useAppContext();
+  const contentWarningOf = useContentWarningOf();
   const { nostr } = useNostr();
 
   // Top 8 (kind 18678, see NIP.md). ProfilePage already runs this query under
@@ -490,10 +496,10 @@ export function ProfileRightSidebar({ fields, pubkey, onMediaClick, className }:
   const media = useMemo(
     () => extractMedia(
       sidebarEvents ?? [],
-      config.contentWarningPolicy,
+      contentWarningOf,
       getEffectiveBlossomServers(config.blossomServerMetadata, config.useAppBlossomServers),
     ),
-    [sidebarEvents, config.contentWarningPolicy, config.blossomServerMetadata, config.useAppBlossomServers],
+    [sidebarEvents, contentWarningOf, config.blossomServerMetadata, config.useAppBlossomServers],
   );
 
   const sidebarRows = useMemo(() => sidebarJustifiedLayout(media), [media]);
@@ -559,7 +565,7 @@ export function ProfileRightSidebar({ fields, pubkey, onMediaClick, className }:
                     };
 
                     // CW + blur: show a blurred placeholder instead of loading media
-                    if (item.hasContentWarning && config.contentWarningPolicy === 'blur') {
+                    if (item.hasContentWarning) {
                       const cwInner = (
                         <>
                           <div className="absolute inset-0 bg-muted/60 blur-lg" />

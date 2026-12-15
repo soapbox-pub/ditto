@@ -30,6 +30,7 @@ import { getEffectiveBlossomServers } from '@/lib/appBlossom';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { useInView } from '@/hooks/useInView';
+import { useContentWarningOf, useContentWarningState } from '@/hooks/useFollowReports';
 import { parseDimToAspectRatio, eventToMediaItem, type MediaType, type MediaItem } from '@/lib/mediaUtils';
 
 /** A row of items in the justified layout. */
@@ -173,10 +174,10 @@ function MediaThumb({ item, onClick }: { item: MediaItem; onClick: () => void })
   const decrypted = useDecryptedFile(item.url, item.encryption, { enabled: inView && needsFile });
   const src = decrypted.encrypted ? decrypted.src : fallback.src;
   const onError = decrypted.encrypted ? undefined : fallback.onError;
-  const hasCW = item.contentWarning !== undefined;
-  const policy = config.contentWarningPolicy;
+  // The author's content warning, or (opt-in) a report by someone you follow.
+  const contentWarning = useContentWarningState(item.event);
   const [cwRevealed, setCwRevealed] = useState(false);
-  const showBlur = hasCW && policy !== 'show' && !cwRevealed;
+  const showBlur = contentWarning !== undefined && contentWarning.policy !== 'show' && !cwRevealed;
 
   return (
     <button
@@ -364,6 +365,7 @@ interface MediaCollageProps {
 export function MediaCollage({ events, className, initialOpenUrl, onInitialOpenConsumed, onNearEnd, hasNextPage }: MediaCollageProps) {
   const isMobile = useIsMobile();
   const { config } = useAppContext();
+  const contentWarningOf = useContentWarningOf();
 
   // Effective Blossom servers — needed to resolve BUD-10 blossom: URIs into
   // fetchable HTTPS URLs when the URI carries no `xs` server hint.
@@ -376,9 +378,9 @@ export function MediaCollage({ events, className, initialOpenUrl, onInitialOpenC
     () => events
       .map((event) => eventToMediaItem(event, blossomServers))
       .filter((x): x is MediaItem => x !== null)
-      // Filter out content-warned items when policy is 'hide'
-      .filter((x) => !(x.contentWarning !== undefined && config.contentWarningPolicy === 'hide')),
-    [events, blossomServers, config.contentWarningPolicy],
+      // Filter out content-warned (or follow-reported) items when policy is 'hide'
+      .filter((x) => contentWarningOf(x.event)?.policy !== 'hide'),
+    [events, blossomServers, contentWarningOf],
   );
 
   const flat = useMemo<FlatEntry[]>(

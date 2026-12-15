@@ -53,7 +53,7 @@ import { useProfileUrl } from "@/hooks/useProfileUrl";
 import { usePageRefresh } from "@/hooks/usePageRefresh";
 import { useDiscoverSortedFeed } from "@/hooks/useTrending";
 import { getAvatarShape } from "@/lib/avatarShape";
-import { getContentWarning } from "@/lib/contentWarning";
+import { useContentWarningOf } from "@/hooks/useFollowReports";
 import { getExtraKindDef } from "@/lib/extraKinds";
 import type { FeedItem } from "@/lib/feedUtils";
 import { getDisplayName } from "@/lib/getDisplayName";
@@ -868,6 +868,7 @@ export function VideosFeedPage() {
   const { config } = useAppContext();
   const { user } = useCurrentUser();
   const { isMuted } = useMuteFilter();
+  const contentWarningOf = useContentWarningOf();
 
   const [storedTab, setFeedTab] = useFeedTab<FeedTab>("videos", [
     "follows",
@@ -917,17 +918,15 @@ export function VideosFeedPage() {
             .map((item) => item.event)
         : (rawData.pages as unknown as NostrEvent[][]).flat();
 
-    const hideCW = config.contentWarningPolicy === "hide";
-
     return events.filter((event) => {
       if (seen.has(event.id)) return false;
       seen.add(event.id);
       if (!VIDEO_KINDS.includes(event.kind)) return false;
       if (isMuted(event)) return false;
-      if (hideCW && getContentWarning(event) !== undefined) return false;
+      if (contentWarningOf(event)?.policy === "hide") return false;
       return !!parseVideoImeta(event.tags).url;
     });
-  }, [rawData?.pages, isMuted, feedTab, config.contentWarningPolicy]);
+  }, [rawData?.pages, isMuted, feedTab, contentWarningOf]);
 
   const normalVideos = useMemo(
     () => videoEvents.filter((e) => NORMAL_VIDEO_KINDS.includes(e.kind)),

@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
 import type { NostrEvent } from '@nostrify/nostrify';
@@ -78,15 +79,6 @@ function useFollowReportMap(): FollowReportMap | undefined {
   return enabled ? data : undefined;
 }
 
-/** The follow report on `event`, if the setting is on and someone you follow reported it. */
-export function useFollowReport(event: NostrEvent): FollowReport | undefined {
-  const { user } = useCurrentUser();
-  const map = useFollowReportMap();
-  // Never blur your own posts to you.
-  if (!map || event.pubkey === user?.pubkey) return undefined;
-  return map[event.id];
-}
-
 export interface ContentWarningState {
   /**
    * The author's own warning (NIP-36 tag or a sensitive hashtag): the reason,
@@ -100,24 +92,31 @@ export interface ContentWarningState {
 }
 
 /**
- * Whether `event` should be guarded, and how: the author's content warning,
- * and — when the user opted in — reports by people they follow. Returns
- * undefined when neither applies.
+ * A stable function telling whether an event should be guarded, and how: the
+ * author's content warning, and — when the user opted in — reports by people
+ * they follow. It returns undefined when neither applies. For filtering lists;
+ * a single card uses {@link useContentWarningState}.
  *
  * A follow report blurs even under the "Always show" policy (turning the
  * setting on asked for exactly that), and hides under "Hide completely".
+ * Your own posts are never treated as reported.
  */
-export function useContentWarningState(event: NostrEvent): ContentWarningState | undefined {
+export function useContentWarningOf(): (event: NostrEvent) => ContentWarningState | undefined {
   const { config } = useAppContext();
-  const report = useFollowReport(event);
-  const reason = getContentWarning(event);
-
-  if (reason === undefined && !report) return undefined;
-
+  const { user } = useCurrentUser();
+  const map = useFollowReportMap();
+  const selfPubkey = user?.pubkey;
   const policy = config.contentWarningPolicy;
-  return {
-    reason,
-    report,
-    policy: report && policy === 'show' ? 'blur' : policy,
-  };
+
+  return useCallback((event: NostrEvent) => {
+    const report = map && event.pubkey !== selfPubkey ? map[event.id] : undefined;
+    const reason = getContentWarning(event);
+    if (reason === undefined && !report) return undefined;
+    return { reason, report, policy: report && policy === 'show' ? 'blur' : policy };
+  }, [map, selfPubkey, policy]);
+}
+
+/** {@link useContentWarningOf} for one event. */
+export function useContentWarningState(event: NostrEvent): ContentWarningState | undefined {
+  return useContentWarningOf()(event);
 }

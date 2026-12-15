@@ -47,7 +47,8 @@ import { useUserReaction } from "@/hooks/useUserReaction";
 import { DITTO_RELAY } from "@/lib/appRelays";
 import { BLANK_POSTER } from "@/lib/blankPoster";
 import { getAvatarShape } from "@/lib/avatarShape";
-import { getContentWarning } from "@/lib/contentWarning";
+import { useContentWarningOf, useContentWarningState } from "@/hooks/useFollowReports";
+import { ContentWarningDetails } from "@/components/ContentWarningGuard";
 import { EXTRA_KINDS } from "@/lib/extraKinds";
 import { getRepostKind } from "@/lib/feedUtils";
 import { formatNumber } from "@/lib/formatNumber";
@@ -296,7 +297,6 @@ export function VineCard({
 	onPlayingChange,
 }: VineCardProps) {
 	const intl = useIntl();
-	const { config } = useAppContext();
 	const { user } = useCurrentUser();
 	const author = useAuthor(event.pubkey);
 	const metadata = author.data?.metadata;
@@ -318,11 +318,10 @@ export function VineCard({
 	const [isBuffering, setIsBuffering] = useState(false);
 
 	// Content warning state
-	const contentWarning = getContentWarning(event);
-	const hasCW = contentWarning !== undefined;
-	const cwPolicy = config.contentWarningPolicy;
+	// The author's content warning, or (opt-in) a report by someone you follow.
+	const contentWarning = useContentWarningState(event);
 	const [cwRevealed, setCwRevealed] = useState(false);
-	const showCwOverlay = hasCW && cwPolicy === "blur" && !cwRevealed;
+	const showCwOverlay = contentWarning?.policy === "blur" && !cwRevealed;
 
 	const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -403,17 +402,15 @@ export function VineCard({
 				</div>
 				<div className="space-y-1.5 max-w-xs">
 					<p className="text-base font-semibold text-white">
-						<FormattedMessage id="vines.contentWarning" defaultMessage="Content Warning" />
+						{contentWarning.reason === undefined
+							? <FormattedMessage id="vines.reportedTitle" defaultMessage="Reported Video" />
+							: <FormattedMessage id="vines.contentWarning" defaultMessage="Content Warning" />}
 					</p>
-					{contentWarning ? (
-						<p className="text-sm text-white/60 leading-relaxed">
-							<FormattedMessage id="vines.contentWarningReason" defaultMessage="“{reason}”" values={{ reason: contentWarning }} />
-						</p>
-					) : (
-						<p className="text-sm text-white/60 leading-relaxed">
-							<FormattedMessage id="vines.contentWarningDefault" defaultMessage="The author flagged this video as sensitive." />
-						</p>
-					)}
+					<ContentWarningDetails
+						warning={contentWarning}
+						className="text-sm text-white/60 leading-relaxed"
+						flagged={<FormattedMessage id="vines.contentWarningDefault" defaultMessage="The author flagged this video as sensitive." />}
+					/>
 				</div>
 				<Button
 					variant="outline"
@@ -780,14 +777,14 @@ export function VinesFeedPage() {
 	});
 
 	// Filter to events that have a video URL, and exclude CW events when policy is "hide"
-	const hideCW = config.contentWarningPolicy === "hide";
+	const contentWarningOf = useContentWarningOf();
 	const vines = useMemo(
 		() => events.filter((e) => {
 			if (!parseVineImeta(e.tags).url) return false;
-			if (hideCW && getContentWarning(e) !== undefined) return false;
+			if (contentWarningOf(e)?.policy === "hide") return false;
 			return true;
 		}),
-		[events, hideCW],
+		[events, contentWarningOf],
 	);
 
 	// Reset active index when tab changes

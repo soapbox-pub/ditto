@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ShieldAlert, Eye } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { Button } from '@/components/ui/button';
 import { useAuthor } from '@/hooks/useAuthor';
-import { useContentWarningState } from '@/hooks/useFollowReports';
+import { useContentWarningState, type ContentWarningState } from '@/hooks/useFollowReports';
 import { cn } from '@/lib/utils';
 import { profileName } from '@/lib/getDisplayName';
 import { REPORT_TYPE_LABELS } from '@/lib/reportTypeLabels';
@@ -33,12 +33,9 @@ interface ContentWarningGuardProps {
  * people they follow reported, and one did (see `useContentWarningState`).
  */
 export function ContentWarningGuard({ event, children, className }: ContentWarningGuardProps) {
-  const intl = useIntl();
   const [revealed, setRevealed] = useState(false);
   const author = useAuthor(event.pubkey);
   const warning = useContentWarningState(event);
-  const report = warning?.report;
-  const reporter = useAuthor(report?.reporters[0]);
 
   // Author is blocked (see isBlockedProfile), or the event has a blocked hashtag
   // (see blockedTerms.ts) — never reveal.
@@ -91,31 +88,11 @@ export function ContentWarningGuard({ event, children, className }: ContentWarni
               ? <FormattedMessage id="contentWarningGuard.reportedTitle" defaultMessage="Reported Post" />
               : <FormattedMessage id="contentWarningGuard.title" defaultMessage="Content Warning" />}
           </p>
-          {reason ? (
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              <FormattedMessage id="contentWarningGuard.reason" defaultMessage="“{reason}”" values={{ reason }} />
-            </p>
-          ) : reason === '' ? (
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              <FormattedMessage id="contentWarningGuard.flagged" defaultMessage="The author flagged this post as sensitive." />
-            </p>
-          ) : report?.type ? (
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              <FormattedMessage id="contentWarningGuard.reason" defaultMessage="“{reason}”" values={{ reason: intl.formatMessage(REPORT_TYPE_LABELS[report.type]) }} />
-            </p>
-          ) : null}
-          {report && (
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              <FormattedMessage
-                id="contentWarningGuard.reportedBy"
-                defaultMessage="Reported by {name}{others, plural, =0 {} one { and # other person you follow} other { and # others you follow}}"
-                values={{
-                  name: profileName(reporter.data?.metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' }),
-                  others: report.reporters.length - 1,
-                }}
-              />
-            </p>
-          )}
+          <ContentWarningDetails
+            warning={warning}
+            className="text-xs text-muted-foreground leading-relaxed"
+            flagged={<FormattedMessage id="contentWarningGuard.flagged" defaultMessage="The author flagged this post as sensitive." />}
+          />
         </div>
         <Button
           variant="outline"
@@ -131,5 +108,51 @@ export function ContentWarningGuard({ event, children, className }: ContentWarni
         </Button>
       </div>
     </div>
+  );
+}
+
+interface ContentWarningDetailsProps {
+  warning: ContentWarningState;
+  /** Class for each line. */
+  className?: string;
+  /** Shown when the author flagged the post without giving a reason. */
+  flagged: ReactNode;
+}
+
+/**
+ * Why a post is covered, one line each: the author's reason (or `flagged`
+ * when they gave none) or else the report type, then who reported it.
+ */
+export function ContentWarningDetails({ warning, className, flagged }: ContentWarningDetailsProps) {
+  const intl = useIntl();
+  const { reason, report } = warning;
+  const reporter = useAuthor(report?.reporters[0]);
+
+  return (
+    <>
+      {reason ? (
+        <p className={className}>
+          <FormattedMessage id="contentWarningGuard.reason" defaultMessage="“{reason}”" values={{ reason }} />
+        </p>
+      ) : reason === '' ? (
+        <p className={className}>{flagged}</p>
+      ) : report?.type ? (
+        <p className={className}>
+          <FormattedMessage id="contentWarningGuard.reason" defaultMessage="“{reason}”" values={{ reason: intl.formatMessage(REPORT_TYPE_LABELS[report.type]) }} />
+        </p>
+      ) : null}
+      {report && (
+        <p className={className}>
+          <FormattedMessage
+            id="contentWarningGuard.reportedBy"
+            defaultMessage="Reported by {name}{others, plural, =0 {} one { and # other person you follow} other { and # others you follow}}"
+            values={{
+              name: profileName(reporter.data?.metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' }),
+              others: report.reporters.length - 1,
+            }}
+          />
+        </p>
+      )}
+    </>
   );
 }
