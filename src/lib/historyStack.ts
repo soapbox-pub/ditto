@@ -14,7 +14,9 @@ const listeners = new Set<() => void>();
 
 function indexOfState(): number {
   const state: unknown = window.history.state;
-  return typeof state === 'object' && state !== null && typeof (state as { idx?: unknown }).idx === 'number'
+  // An entry pushed outside the router can leave it numbering the next one
+  // NaN; `entries.length = NaN` would throw and stop the navigation rendering.
+  return typeof state === 'object' && state !== null && Number.isInteger((state as { idx?: unknown }).idx)
     ? (state as { idx: number }).idx
     : 0;
 }

@@ -25,7 +25,15 @@ export function useBackDismiss(onClose: () => void): void {
     let poppedByBack = false;
     const token = Math.random().toString(36).slice(2);
 
-    window.history.pushState({ dittoBackDismiss: token }, '');
+    // Keep the router's state (`idx`, `key`, `usr`) under our marker: React
+    // Router numbers a push from here as `idx + 1`, and without an `idx` a
+    // navigation from inside the overlay (a menu's "View post details") got
+    // NaN, threw in our history listener and never rendered.
+    const routerState: unknown = window.history.state;
+    window.history.pushState(
+      { ...(typeof routerState === 'object' && routerState !== null ? routerState : {}), dittoBackDismiss: token },
+      '',
+    );
 
     const onPopState = () => {
       poppedByBack = true;
