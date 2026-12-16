@@ -37,3 +37,16 @@ export function isReplaceableLikeKind(kind: number): boolean {
   if (kind === 0 || kind === 3) return true;
   return isReplaceableKind(kind) || isAddressableKind(kind);
 }
+
+/**
+ * Returns true if an naddr coordinate of this kind should be resolved with a
+ * `#d` filter. Only replaceable kinds (0, 3, 10000–19999) are identified by
+ * kind + author alone and carry no `d` tag. Every other kind needs the `d`
+ * tag. That covers addressable kinds, and also regular kinds that some clients
+ * address with an naddr (e.g. Fanfares' kind 1 + `d` posts). Dropping `#d`
+ * there would match the author's latest event of that kind, not the linked one.
+ */
+export function addrUsesDTag(kind: number): boolean {
+  if (kind === 0 || kind === 3) return false;
+  return !isReplaceableKind(kind);
+}

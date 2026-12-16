@@ -3,6 +3,7 @@ import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-quer
 import type { NIndexedDB } from '@nostrify/indexeddb';
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
 import { ZAPSTORE_RELAY } from '@/lib/appRelays';
+import { addrUsesDTag } from '@/lib/eventKinds';
 import { isNostrId } from '@/lib/nostrId';
 import { isLocalNetworkUrl } from '@/lib/sanitizeUrl';
 import { fetchAuthorWriteRelays, type OutboxPool } from '@/lib/outbox';
@@ -281,11 +282,6 @@ export interface AddrCoords {
   identifier: string;
 }
 
-/** Whether a kind is addressable (30000-39999) and thus identified by its d-tag. */
-function isAddressableKind(kind: number): boolean {
-  return kind >= 30000 && kind < 40000;
-}
-
 /** Fetches a single addressable Nostr event by kind + pubkey + d-tag, optionally querying relay hints. */
 export function useAddrEvent(addr: AddrCoords | undefined, relays?: string[]) {
   const { nostr } = useNostr();
@@ -298,7 +294,7 @@ export function useAddrEvent(addr: AddrCoords | undefined, relays?: string[]) {
   useCacheFirstSeed<NostrEvent | null>({
     queryKey: addr ? ['addr-event', addr.kind, addr.pubkey, addr.identifier] : undefined,
     filter: addr
-      ? isAddressableKind(addr.kind)
+      ? addrUsesDTag(addr.kind)
         ? { kinds: [addr.kind], authors: [addr.pubkey], '#d': [addr.identifier] }
         : { kinds: [addr.kind], authors: [addr.pubkey] }
       : { kinds: [], authors: [] },
@@ -310,20 +306,20 @@ export function useAddrEvent(addr: AddrCoords | undefined, relays?: string[]) {
     queryKey: ['addr-event', addr?.kind ?? 0, addr?.pubkey ?? '', addr?.identifier ?? ''],
     queryFn: async () => {
       if (!addr) return null;
-      // Only addressable events (30000-39999) use the d-tag for identification.
-      // Everything else — legacy replaceable kinds (0, 3, etc.) and NIP-01
-      // replaceable events (10000-19999) — is identified by kind+author alone.
-      // Querying with `#d: [""]` against a non-addressable kind returns nothing,
-      // because real replaceable events don't carry an empty `d` tag.
-      const isAddressable = isAddressableKind(addr.kind);
+      // Replaceable kinds (0, 3, 10000-19999) are identified by kind+author
+      // alone. They carry no `d` tag, so `#d: [""]` would match nothing.
+      // Every other kind keeps the d-tag: addressable kinds, and regular kinds
+      // that some clients address by naddr (Fanfares posts kind 1 with a `d`).
+      // Without `#d` those would resolve to the author's latest note.
+      const matchDTag = addrUsesDTag(addr.kind);
       const baseFilter: NostrFilter = { kinds: [addr.kind], authors: [addr.pubkey], limit: 1 };
-      if (isAddressable) {
+      if (matchDTag) {
         baseFilter['#d'] = [addr.identifier];
       }
       const filter: NostrFilter[] = [baseFilter];
 
       // The store query drops the `limit`, matching the addr-pointer shape.
-      const cacheFilter: NostrFilter = isAddressable
+      const cacheFilter: NostrFilter = matchDTag
         ? { kinds: [addr.kind], authors: [addr.pubkey], '#d': [addr.identifier] }
         : { kinds: [addr.kind], authors: [addr.pubkey] };
 
