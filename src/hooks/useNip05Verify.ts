@@ -15,7 +15,7 @@ import { useNip05Resolve } from '@/hooks/useNip05Resolve';
  * re-rendered on each fetchStatus / failureCount flip.
  */
 export function useNip05Verify(nip05: string | undefined, pubkey: string | undefined) {
-  const query = useNip05Resolve(nip05);
+  const query = useNip05Resolve(nip05, pubkey);
   const resolvedPubkey = query.data;
   return {
     data: !!resolvedPubkey && !!pubkey && resolvedPubkey === pubkey,

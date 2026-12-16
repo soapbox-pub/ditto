@@ -22,6 +22,19 @@ async function fetchNostrJson(url: URL, signal: AbortSignal): Promise<Record<str
 /** Entries older than this are not trusted at all — show a skeleton instead. */
 const MAX_CACHE_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
 
+/** A verified resolution is trusted this long before a re-check. */
+const STALE_TIME = 60 * 60 * 1000; // 1 hour
+
+/**
+ * How long a resolution that doesn't match the pubkey the caller expects is
+ * trusted. A mismatch is exactly when the cache is most likely wrong: after a
+ * key rotation, `_@jb55.com` stayed cached against the old key, and the new
+ * key's profile hid its NIP-05 for up to an hour even though the domain
+ * already pointed at it. Short rather than zero so an impersonator showing up
+ * in every feed card doesn't refetch the domain's nostr.json on every mount.
+ */
+const MISMATCH_STALE_TIME = 60 * 1000; // 1 minute
+
 /**
  * Resolves a NIP-05 identifier to a pubkey by fetching the domain's
  * .well-known/nostr.json endpoint.
@@ -37,7 +50,11 @@ const MAX_CACHE_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
  * - `user@domain.com` → looks up `user` at `domain.com`
  * - `domain.com` (no @) → looks up `_` (default user) at `domain.com`
  */
-export function useNip05Resolve(identifier: string | undefined) {
+export function useNip05Resolve(
+  identifier: string | undefined,
+  /** The pubkey the caller expects; a cached resolution to any other pubkey is re-checked sooner. */
+  expectedPubkey?: string,
+) {
   // Read cache synchronously so TanStack Query can skip the pending state.
   const cached = identifier ? getNip05Cached(identifier) : undefined;
 
@@ -115,7 +132,10 @@ export function useNip05Resolve(identifier: string | undefined) {
       return pubkey;
     },
     enabled: !!identifier,
-    staleTime: 60 * 60 * 1000,  // 1 hour — NIP-05 records rarely change
+    staleTime: (query) => {
+      const resolved = query.state.data;
+      return expectedPubkey && resolved && resolved !== expectedPubkey ? MISMATCH_STALE_TIME : STALE_TIME;
+    },
     gcTime: 2 * 60 * 60 * 1000, // 2 hours
     retry: 1,
 
