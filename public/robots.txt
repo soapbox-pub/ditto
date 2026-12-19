@@ -1,2 +1,5 @@
 User-agent: *
 Allow: /
+# Bitcoin transaction and address pages link to each other without end.
+Disallow: /i/bitcoin:
+Disallow: /i/bitcoin%3A

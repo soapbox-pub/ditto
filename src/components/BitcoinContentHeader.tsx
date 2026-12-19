@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowDownLeft,
   ArrowRight,
@@ -29,6 +29,38 @@ import type { TxDetail, TxInput, TxOutput } from '@/lib/bitcoin';
 function truncateMiddle(str: string, startLen = 8, endLen = 8): string {
   if (str.length <= startLen + endLen + 3) return str;
   return `${str.slice(0, startLen)}...${str.slice(-endLen)}`;
+}
+
+/**
+ * A link from one chain page to another (a transaction's addresses, an
+ * address's transactions), rendered as a button that navigates in the app
+ * rather than an `<a href>`.
+ *
+ * The chain is an endless graph: every transaction links to its addresses and
+ * every address to its transactions, so as real links these pages hand a
+ * crawler billions of URLs. One headless-browser spider spent from Nov 2026
+ * fetching ~100,000 of them a day from ditto.pub, each page load also pulling
+ * the explorer API through the visitor. Without an href there is nothing to
+ * harvest, while people can still click through.
+ */
+function ChainLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(to)} className={`text-left cursor-pointer ${className ?? ''}`}>
+      {children}
+    </button>
+  );
+}
+
+/** Ask search engines not to index chain pages or follow anything on them. */
+function useNoIndex() {
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, []);
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -82,6 +114,7 @@ function formatNumber(n: number, locale: string): string {
 export function BitcoinTxHeader({ txid }: { txid: string }) {
   const intl = useIntl();
   const { tx, btcPrice, isLoading, error } = useBitcoinTx(txid);
+  useNoIndex();
 
   if (isLoading) return <TxSkeleton />;
 
@@ -240,12 +273,12 @@ function TxInputRow({ input, btcPrice }: { input: TxInput; btcPrice?: number }) 
     <div className="rounded-lg bg-red-500/5 border border-red-500/10 px-3 py-2 space-y-0.5">
       <div className="flex items-center justify-between gap-2">
         {input.address ? (
-          <Link
+          <ChainLink
             to={`/i/bitcoin:address:${input.address}`}
             className="text-xs font-mono text-red-600 dark:text-red-400 hover:underline truncate"
           >
             {truncateMiddle(input.address, 10, 6)}
-          </Link>
+          </ChainLink>
         ) : (
           <span className="text-xs text-muted-foreground"><FormattedMessage id="bitcoin.tx.unknownAddress" defaultMessage="Unknown" /></span>
         )}
@@ -274,12 +307,12 @@ function TxOutputRow({ output, btcPrice }: { output: TxOutput; btcPrice?: number
     <div className="rounded-lg bg-green-500/5 border border-green-500/10 px-3 py-2 space-y-0.5">
       <div className="flex items-center justify-between gap-2">
         {output.address ? (
-          <Link
+          <ChainLink
             to={`/i/bitcoin:address:${output.address}`}
             className="text-xs font-mono text-green-600 dark:text-green-400 hover:underline truncate"
           >
             {truncateMiddle(output.address, 10, 6)}
-          </Link>
+          </ChainLink>
         ) : (
           <span className="text-xs text-muted-foreground"><FormattedMessage id="bitcoin.tx.unknownAddress" defaultMessage="Unknown" /></span>
         )}
@@ -338,6 +371,7 @@ function TxSkeleton() {
 export function BitcoinAddressHeader({ address }: { address: string }) {
   const intl = useIntl();
   const { addressDetail, btcPrice, isLoading, error, refetch } = useBitcoinAddress(address);
+  useNoIndex();
 
   if (isLoading) return <AddressSkeleton />;
 
@@ -475,9 +509,9 @@ function AddressTxRow({ tx, btcPrice }: { tx: { txid: string; amount: number; ty
   const isReceive = tx.type === 'receive';
 
   return (
-    <Link
+    <ChainLink
       to={`/i/bitcoin:tx:${tx.txid}`}
-      className="flex items-center justify-between py-3 px-5 hover:bg-muted/50 transition-colors"
+      className="flex w-full items-center justify-between py-3 px-5 hover:bg-muted/50 transition-colors"
     >
       <div className="flex items-center gap-3">
         <div className={`flex items-center justify-center size-8 rounded-full ${
@@ -508,7 +542,7 @@ function AddressTxRow({ tx, btcPrice }: { tx: { txid: string; amount: number; ty
           </p>
         )}
       </div>
-    </Link>
+    </ChainLink>
   );
 }
 
