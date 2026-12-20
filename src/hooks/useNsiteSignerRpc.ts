@@ -27,8 +27,7 @@ import {
   type NsitePermissionType,
   type NsiteRecordInfo,
 } from '@/lib/nsitePermissions';
-import { MONERO_RECORD_D_SUFFIX } from '@/lib/monero/record';
-import { EncryptedSettingsSchema } from '@/lib/schemas';
+import { normalizeHexPubkey, sensitivePlaintextType, sensitiveRecordDTag } from '@/lib/nsiteSignerGuards';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -135,30 +134,6 @@ function plaintextFitsRecord(kind: number, plaintext: string): boolean {
       && parsed.every((t) => Array.isArray(t) && t.every((v) => typeof v === 'string'));
   }
   return !(parsed !== null && typeof parsed === 'object' && 'seed' in parsed);
-}
-
-/** Keys only Ditto's Monero wallet backup holds. */
-const WALLET_KEYS = ['seed', 'cachePassword'];
-
-/** Keys of Ditto's encrypted settings. */
-const SETTINGS_KEYS = Object.keys(EncryptedSettingsSchema.shape);
-
-/** Whether `text` has `"key":` for `key`, as JSON writes it. */
-function hasJsonKey(text: string, key: string): boolean {
-  return new RegExp(`"${key}"\\s*:`).test(text);
-}
-
-/**
- * Which of Ditto's sensitive records decrypted content looks like, if any.
- * Matches raw text rather than parsed JSON: changing a NIP-04 IV garbles the
- * first block of plaintext, so it may not parse, but the rest still leaks.
- */
-function sensitivePlaintextType(plaintext: string): 'wallet' | 'settings' | null {
-  if (WALLET_KEYS.some((key) => hasJsonKey(plaintext, key))) return 'wallet';
-  // Two keys, so another app's data with a common one like "theme" isn't
-  // mistaken for Ditto's settings, and a garbled first key doesn't hide them.
-  if (SETTINGS_KEYS.filter((key) => hasJsonKey(plaintext, key)).length >= 2) return 'settings';
-  return null;
 }
 
 function countDTags(tags: unknown): number {
@@ -355,7 +330,7 @@ export function useNsiteSignerRpc({
     async (type: 'nip04.decrypt' | 'nip44.decrypt', plaintext: string): Promise<void> => {
       const sensitive = sensitivePlaintextType(plaintext);
       if (!sensitive) return;
-      const dTag = `${config.appId}/${sensitive === 'wallet' ? MONERO_RECORD_D_SUFFIX : 'metadata'}`;
+      const dTag = sensitiveRecordDTag(config.appId, sensitive);
       await checkPermission(
         { type, kind: 30078, dTag },
         { type, kind: 30078, record: describeNsiteRecord(30078, dTag, config.appId), rememberMode: 'never' },
@@ -368,6 +343,7 @@ export function useNsiteSignerRpc({
    * Gate a decrypt call and run it. Messages with other people share one
    * grant per operation. Data encrypted to the user's own key is gated per
    * record, since it holds private lists, settings and wallet backups.
+   * `pubkey` must already be normalised lowercase hex.
    */
   const gatedDecrypt = useCallback(
     async (
@@ -378,12 +354,16 @@ export function useNsiteSignerRpc({
     ): Promise<string> => {
       if (!user) throw new Error('Not logged in');
 
-      if (pubkey.toLowerCase() !== user.pubkey) {
+      if (pubkey !== user.pubkey) {
         await checkPermission(
           { type, kind: null, dTag: null },
           { type, kind: null, rememberMode: 'always' },
         );
-        return decrypt();
+        // A message from someone else shouldn't hold the user's wallet seed or
+        // settings, but if it does, the grant for messages doesn't cover it.
+        const plaintext = await decrypt();
+        await guardSensitivePlaintext(type, plaintext);
+        return plaintext;
       }
 
       const targets = await identifySelfCiphertext(ciphertext);
@@ -499,10 +479,10 @@ export function useNsiteSignerRpc({
         case 'nostr.nip04.encrypt': {
           if (!signer.nip04) throw new Error('Signer does not support NIP-04');
 
-          const pubkey = p.pubkey as string;
-          const plaintext = p.plaintext as string;
+          const pubkey = normalizeHexPubkey(p.pubkey);
+          const plaintext = p.plaintext;
           if (!pubkey || typeof plaintext !== 'string') {
-            throw new Error('Invalid params');
+            throw new Error('Invalid params: pubkey must be 64 hex characters');
           }
 
           await checkPermission(
@@ -516,10 +496,11 @@ export function useNsiteSignerRpc({
         case 'nostr.nip04.decrypt': {
           if (!signer.nip04) throw new Error('Signer does not support NIP-04');
 
-          const pubkey = p.pubkey as string;
-          const ciphertext = p.ciphertext as string;
-          if (typeof pubkey !== 'string' || !pubkey || typeof ciphertext !== 'string') {
-            throw new Error('Invalid params');
+          // Only lowercase hex reaches the self/peer check and the signer.
+          const pubkey = normalizeHexPubkey(p.pubkey);
+          const ciphertext = p.ciphertext;
+          if (!pubkey || typeof ciphertext !== 'string') {
+            throw new Error('Invalid params: pubkey must be 64 hex characters');
           }
 
           const nip04 = signer.nip04;
@@ -532,10 +513,10 @@ export function useNsiteSignerRpc({
         case 'nostr.nip44.encrypt': {
           if (!signer.nip44) throw new Error('Signer does not support NIP-44');
 
-          const pubkey = p.pubkey as string;
-          const plaintext = p.plaintext as string;
+          const pubkey = normalizeHexPubkey(p.pubkey);
+          const plaintext = p.plaintext;
           if (!pubkey || typeof plaintext !== 'string') {
-            throw new Error('Invalid params');
+            throw new Error('Invalid params: pubkey must be 64 hex characters');
           }
 
           await checkPermission(
@@ -549,10 +530,11 @@ export function useNsiteSignerRpc({
         case 'nostr.nip44.decrypt': {
           if (!signer.nip44) throw new Error('Signer does not support NIP-44');
 
-          const pubkey = p.pubkey as string;
-          const ciphertext = p.ciphertext as string;
-          if (typeof pubkey !== 'string' || !pubkey || typeof ciphertext !== 'string') {
-            throw new Error('Invalid params');
+          // Only lowercase hex reaches the self/peer check and the signer.
+          const pubkey = normalizeHexPubkey(p.pubkey);
+          const ciphertext = p.ciphertext;
+          if (!pubkey || typeof ciphertext !== 'string') {
+            throw new Error('Invalid params: pubkey must be 64 hex characters');
           }
 
           const nip44 = signer.nip44;
