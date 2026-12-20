@@ -15,6 +15,7 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useNsiteSignerRpc } from '@/hooks/useNsiteSignerRpc';
 import { APP_BLOSSOM_SERVERS, getEffectiveBlossomServers } from '@/lib/appBlossom';
 import { deriveIframeSubdomain } from '@/lib/iframeSubdomain';
+import { buildNsiteManifest, fetchVerifiedBlob, resolveNsiteServers } from '@/lib/nsiteBlossom';
 import { getNsiteNostrProviderScript } from '@/lib/nsiteNostrProvider';
 import { getNsiteSiteId, getNsiteSubdomain } from '@/lib/nsiteSubdomain';
 import { getPreviewInjectedScript } from '@/lib/previewInjectedScript';
@@ -43,85 +44,6 @@ function useElementRect(el: HTMLElement | null): Rect | null {
   }, [el]);
 
   return rect;
-}
-
-/**
- * Build the path→sha256 manifest from a nsite event's `path` tags.
- * Each path tag has the format: ["path", "/file/path", "<sha256>"]
- */
-function buildManifest(event: NostrEvent): Map<string, string> {
-  const manifest = new Map<string, string>();
-  for (const tag of event.tags) {
-    if (tag[0] === 'path' && tag[1] && tag[2]) {
-      manifest.set(tag[1], tag[2]);
-    }
-  }
-  return manifest;
-}
-
-/**
- * Resolve the Blossom servers for a nsite event.
- * Prefers the `server` tags on the event; falls back to the provided app servers.
- */
-function resolveServers(event: NostrEvent, appServers: string[]): string[] {
-  const eventServers = event.tags
-    .filter(([name]) => name === 'server')
-    .map(([, url]) => url)
-    .filter((url) => {
-      try { new URL(url); return true; } catch { return false; }
-    });
-
-  return eventServers.length > 0 ? eventServers : appServers;
-}
-
-/**
- * Module-level preferred server. Once a Blossom server successfully serves
- * a blob, it is promoted here so subsequent requests try it first — avoiding
- * the round-trip penalty of 404s on servers that don't have the content.
- */
-let preferredServer: string | null = null;
-
-/**
- * Fetch a blob from the given sha256 by trying Blossom servers.
- *
- * If a server previously succeeded (the "preferred" server), it is tried
- * first. On success the preferred server is reinforced; on failure we fall
- * through to the remaining servers in order. Whichever server ultimately
- * succeeds is promoted to preferred for the next call.
- */
-async function fetchFromBlossom(sha256: string, servers: string[]): Promise<Response> {
-  let lastError: unknown;
-
-  /** Try a single server. Returns the Response on success, or null. */
-  async function tryServer(server: string): Promise<Response | null> {
-    const base = server.replace(/\/+$/, '');
-    const url = `${base}/${sha256}`;
-    try {
-      const res = await fetch(url);
-      if (res.ok) {
-        preferredServer = server;
-        return res;
-      }
-    } catch (err) {
-      lastError = err;
-    }
-    return null;
-  }
-
-  // Try the preferred server first if it's in the list.
-  if (preferredServer && servers.includes(preferredServer)) {
-    const res = await tryServer(preferredServer);
-    if (res) return res;
-  }
-
-  // Fall through to the full list, skipping the preferred (already tried).
-  for (const server of servers) {
-    if (server === preferredServer) continue;
-    const res = await tryServer(server);
-    if (res) return res;
-  }
-
-  throw lastError ?? new Error(`Failed to fetch blob ${sha256} from all servers`);
 }
 
 interface NsitePreviewDialogProps {
@@ -173,12 +95,12 @@ export function NsitePreviewDialog({ event, appName, appPicture, open, onOpenCha
   const servers = useRef<string[]>([]);
 
   useEffect(() => {
-    manifest.current = buildManifest(event);
+    manifest.current = buildNsiteManifest(event);
     const appServers = getEffectiveBlossomServers(
       config.blossomServerMetadata,
       config.useAppBlossomServers ?? true,
     );
-    servers.current = resolveServers(event, appServers.length > 0 ? appServers : APP_BLOSSOM_SERVERS.servers);
+    servers.current = resolveNsiteServers(event, appServers.length > 0 ? appServers : APP_BLOSSOM_SERVERS.servers);
   }, [event, config.blossomServerMetadata, config.useAppBlossomServers]);
 
   /** Injected scripts: SPA path normalisation + NIP-07 provider (when logged in). */
@@ -214,10 +136,9 @@ export function NsitePreviewDialog({ event, appName, appPicture, open, onOpenCha
 
     if (!sha256) return null;
 
-    // Fetch from Blossom.
-    const res = await fetchFromBlossom(sha256, servers.current);
-    const buffer = await res.arrayBuffer();
-    const body = new Uint8Array(buffer);
+    // Fetch from Blossom. Only bytes that hash to the manifest's sha256 come
+    // back; otherwise this throws and the sandbox gets an error, not content.
+    const body = await fetchVerifiedBlob(sha256, servers.current);
 
     // Always determine content type from the file extension.
     // Blossom servers commonly return incorrect types (e.g. text/plain for .js
