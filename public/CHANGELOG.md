@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.46.13] - 2026-12-20
+
+A security update. Apps you open from Ditto now only run the exact files their author published, and apps can no longer trick Ditto into revealing your wallet's recovery words.
+
+### Fixed
+- Security: apps you open in Ditto only run files that match what their author published, so a file server can't swap in its own code
+- Security: an app you've allowed to read your messages now has to ask, with a warning, before it can see anything that looks like a wallet's recovery words
+
 ## [2.46.12] - 2026-12-19
 
 An important security update for the iPhone and Android apps, so please update. Posts you report now disappear from your feed, and you can choose to blur posts your follows have reported. Highlights show just the passage around them, the compose preview shows greentext and strikethrough, and going back after the app relocks puts you where you were in the feed.
