@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.46.12] - 2026-12-19
+
+An important security update for the iPhone and Android apps, so please update. Posts you report now disappear from your feed, and you can choose to blur posts your follows have reported. Highlights show just the passage around them, the compose preview shows greentext and strikethrough, and going back after the app relocks puts you where you were in the feed.
+
+### Added
+- Posts you report disappear from your feed on every device, and a new setting blurs posts people you follow have reported, in posts and media alike
+
+### Changed
+- Highlights show the paragraph around them, with a toggle for the rest, instead of a whole article
+- The compose preview now shows greentext and strikethrough before you post
+- A treasure's detail page shows its whole description, line breaks and all
+
+### Fixed
+- Security: web pages and mini apps shown inside the iPhone and Android apps can no longer reach the app itself
+- Going back from a post after the app relocks returns you to your place in the feed
+- "View post details" works from inside the media viewer
+- A profile's verified address shows up again soon after its owner moves to a new key
+- Link previews for some paywalled posts show the right post
+
 ## [2.46.11] - 2026-12-11
 
 Share a picture itself straight from the image viewer, no download detour. Every wallet on a profile now gets its coin's logo, a QR code and one-tap copy, and you can send Bitcoin or Monero to someone right from theirs. Link-dropping strangers get folded out of your threads and notifications, quoted treasure finds show off the treasure, and pages no longer slide under the clock on your phone.
