@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.46.14] - 2026-12-20
+
+Ditto now only shows check marks, badges, zaps and stream hosts that are genuine, and always shows who you're paying before you send.
+
+### Changed
+- Zapping and sending bitcoin show who will receive it, with their verified address or key
+- Livestreams show the account that published them, and list co-hosts only when they've confirmed it
+- Apps you open in Ditto always ask before deleting things or signing you in somewhere, and show what they're asking for
+- Remembering a permission for an app now says exactly what it allows, like reading all your encrypted messages
+
+### Fixed
+- Security: check marks only appear beside addresses that really belong to the account
+- Security: badges only appear when their creator really awarded them
+- Security: fake zaps no longer show up in threads, embedded posts, feeds or notifications
+- Security: Ditto refuses to post or pay when your signer is on a different account, and tells you to switch
+- Making a new key backup with a different password asks for your current password first
+
 ## [2.46.13] - 2026-12-20
 
 A security update. Apps you open from Ditto now only run the exact files their author published, and apps can no longer trick Ditto into revealing your wallet's recovery words.
