@@ -16,6 +16,7 @@ import { defineMessages, type IntlShape } from 'react-intl';
 
 import { getKindLabel } from '@/lib/kindLabels';
 import { MONERO_RECORD_D_SUFFIX } from '@/lib/monero/record';
+import { NEVER_REMEMBER_SIGN_KINDS } from '@/lib/nsiteSignTargets';
 
 // Re-export so existing consumers of `getKindLabel` from this module keep working.
 export { getKindLabel } from '@/lib/kindLabels';
@@ -82,6 +83,14 @@ function isLegacyAppDataGrant(p: NsitePermission): boolean {
   return p.type === 'signEvent' && p.kind === 30078 && (p.dTag ?? null) === null;
 }
 
+/**
+ * Grants to sign kinds that are asked about every time (deletion, relay,
+ * Blossom and HTTP auth, NIP-46), stored before that rule. Never honoured.
+ */
+function isNeverRememberedGrant(p: NsitePermission): boolean {
+  return p.type === 'signEvent' && p.kind !== null && NEVER_REMEMBER_SIGN_KINDS.has(p.kind);
+}
+
 /** Read all allowances from localStorage. */
 function readAllowances(): NsiteAllowance[] {
   try {
@@ -93,7 +102,9 @@ function readAllowances(): NsiteAllowance[] {
       ...a,
       // Guard against a malformed entry: throwing here would return [] and
       // the next write would erase every site's permissions.
-      permissions: Array.isArray(a.permissions) ? a.permissions.filter((p) => !isLegacyAppDataGrant(p)) : [],
+      permissions: Array.isArray(a.permissions)
+        ? a.permissions.filter((p) => !isLegacyAppDataGrant(p) && !isNeverRememberedGrant(p))
+        : [],
     }));
   } catch {
     return [];
@@ -140,6 +151,7 @@ export function getNsitePermission(
   userPubkey: string,
   scope: NsitePermissionScope,
 ): 'allow' | 'deny' | 'ask' {
+  if (scope.type === 'signEvent' && scope.kind !== null && NEVER_REMEMBER_SIGN_KINDS.has(scope.kind)) return 'ask';
   const allowance = findAllowance(readAllowances(), siteId, userPubkey);
   if (!allowance) return 'ask';
 
@@ -160,6 +172,7 @@ export function setNsitePermission(
   scope: NsitePermissionScope,
   allowed: boolean,
 ): void {
+  if (scope.type === 'signEvent' && scope.kind !== null && NEVER_REMEMBER_SIGN_KINDS.has(scope.kind)) return;
   const allowances = readAllowances();
   let allowance = findAllowance(allowances, siteId, userPubkey);
 

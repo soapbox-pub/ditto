@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Label } from '@/components/ui/label';
 import { formatNsiteRecord, getKindLabel } from '@/lib/nsitePermissions';
+import { NsiteSignTargetDetails } from '@/components/NsiteSignTargetDetails';
 import type { NsitePromptState, NsitePromptDecision } from '@/hooks/useNsiteSignerRpc';
 
 // ---------------------------------------------------------------------------
@@ -316,6 +317,9 @@ export function NsitePermissionPrompt({
               <p className="text-xs text-destructive">{warning}</p>
             </div>
           )}
+
+          {/* What a never-remembered signature acts on */}
+          {prompt.type === 'signEvent' && prompt.target && <NsiteSignTargetDetails target={prompt.target} />}
 
           {/* Event content preview (signEvent only) */}
           {prompt.type === 'signEvent' && eventContent && (

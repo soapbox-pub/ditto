@@ -28,6 +28,7 @@ import {
   type NsiteRecordInfo,
 } from '@/lib/nsitePermissions';
 import { normalizeHexPubkey, sensitivePlaintextType, sensitiveRecordDTag } from '@/lib/nsiteSignerGuards';
+import { describeSignTarget, NEVER_REMEMBER_SIGN_KINDS, type NsiteSignTarget } from '@/lib/nsiteSignTargets';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -58,6 +59,8 @@ export interface NsitePromptState {
   record?: NsiteRecordInfo | 'unknown';
   /** For signEvent: why the event would wipe the user's data, if it would. */
   warning?: NsiteDestructiveWarning;
+  /** For kinds that are asked about every time: what the signature acts on. */
+  target?: NsiteSignTarget;
   /** How long the user's decision may be remembered. */
   rememberMode: NsiteRememberMode;
 }
@@ -262,9 +265,9 @@ export function useNsiteSignerRpc({
    * delete them. The current copy is read from relays and the local store, so
    * a relay miss doesn't hide what would be lost.
    */
-  const findDestructiveWarning = useCallback(
-    async (template: NsiteEventTemplate): Promise<NsiteDestructiveWarning | null> => {
-      if (!user) return null;
+  const inspectSign = useCallback(
+    async (template: NsiteEventTemplate): Promise<{ warning: NsiteDestructiveWarning | null; found: NostrEvent[] }> => {
+      if (!user) return { warning: null, found: [] };
       const filter = destructiveLookupFilter(template, user.pubkey);
       let found: NostrEvent[] = [];
       if (filter) {
@@ -276,7 +279,7 @@ export function useNsiteSignerRpc({
           .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
           .filter((e) => e.pubkey === user.pubkey);
       }
-      return detectDestructiveEvent(template, found, Math.floor(Date.now() / 1000));
+      return { warning: detectDestructiveEvent(template, found, Math.floor(Date.now() / 1000)), found };
     },
     [nostr, store, user],
   );
@@ -459,15 +462,22 @@ export function useNsiteSignerRpc({
             record = describeNsiteRecord(kind, dTag, config.appId);
           }
 
-          // A grant to sign a kind doesn't cover wiping what's stored under
-          // it, so destructive events are asked about every time. A remembered
-          // denial still stands.
-          const warning = await findDestructiveWarning(template) ?? undefined;
-          if (warning && getNsitePermission(siteId, user.pubkey, scope) === 'deny') {
+          // Asked about every time, and never remembered:
+          // - kinds that act as the user elsewhere (deletion, relay, Blossom
+          //   and HTTP auth, NIP-46), with what they target shown;
+          // - events that would wipe what's stored under their kind, since a
+          //   grant to sign the kind doesn't cover that (a remembered denial
+          //   still stands);
+          // - writes to records holding key material or settings.
+          const { warning: found, found: lookedUp } = await inspectSign(template);
+          const warning = found ?? undefined;
+          const actsElsewhere = NEVER_REMEMBER_SIGN_KINDS.has(kind);
+          if (warning && !actsElsewhere && getNsitePermission(siteId, user.pubkey, scope) === 'deny') {
             throw new Error('User rejected');
           }
-          const rememberMode = warning || record?.sensitive ? 'never' : 'always';
-          await checkPermission(scope, { type: 'signEvent', kind, event, record, warning, rememberMode });
+          const rememberMode = actsElsewhere || warning || record?.sensitive ? 'never' : 'always';
+          const target = actsElsewhere ? describeSignTarget(template, lookedUp) : undefined;
+          await checkPermission(scope, { type: 'signEvent', kind, event, record, warning, target, rememberMode });
 
           const signed = await signer.signEvent(template);
           return signed;
@@ -545,7 +555,7 @@ export function useNsiteSignerRpc({
           throw new Error(`Method not found: ${method}`);
       }
     },
-    [user, siteId, config.appId, checkPermission, gatedDecrypt, findDestructiveWarning],
+    [user, siteId, config.appId, checkPermission, gatedDecrypt, inspectSign],
   );
 
   return { onRpc, pendingPrompt, resolvePrompt };

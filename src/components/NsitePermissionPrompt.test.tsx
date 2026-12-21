@@ -36,3 +36,33 @@ describe('NsitePermissionPrompt remember wording', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });
+
+describe('NsitePermissionPrompt targets', () => {
+  it('shows the URL and method an HTTP auth signature unlocks', async () => {
+    show({
+      type: 'signEvent',
+      kind: 27235,
+      event: { kind: 27235, content: '', tags: [['u', 'https://api.example/withdraw'], ['method', 'POST']] },
+      target: { type: 'httpAuth', url: 'https://api.example/withdraw', method: 'POST' },
+      rememberMode: 'never',
+    });
+    const target = await screen.findByTestId('nsite-sign-target');
+    expect(target).toHaveTextContent('https://api.example/withdraw');
+    expect(target).toHaveTextContent('POST');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('shows the action, server and files of a Blossom auth', async () => {
+    show({
+      type: 'signEvent',
+      kind: 24242,
+      event: { kind: 24242, content: '', tags: [] },
+      target: { type: 'blossomAuth', action: 'delete', servers: [], hashes: ['b'.repeat(64)] },
+      rememberMode: 'never',
+    });
+    const target = await screen.findByTestId('nsite-sign-target');
+    expect(target).toHaveTextContent('delete');
+    expect(target).toHaveTextContent('Any Blossom server');
+    expect(target).toHaveTextContent('bbbbbbbbbb…bbbbbb');
+  });
+});
