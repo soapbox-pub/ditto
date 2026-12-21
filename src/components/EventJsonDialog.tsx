@@ -11,8 +11,11 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { encodeEventAddress } from '@/lib/encodeEvent';
+import { encodeEventAddress, getEventNip19Type } from '@/lib/encodeEvent';
 import { toast } from '@/hooks/useToast';
+import { useAppContext } from '@/hooks/useAppContext';
+import { getPublishRelays } from '@/lib/appRelays';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useEventRelayPresence, type EventRelayRow } from '@/hooks/useEventRelayPresence';
 import { cn } from '@/lib/utils';
 
@@ -115,11 +118,22 @@ function RelayPresenceRow({ row }: { row: EventRelayRow }) {
  */
 export function EventJsonDialog({ event, nip19Id, open, onOpenChange }: EventJsonDialogProps) {
   const intl = useIntl();
+  const { config } = useAppContext();
+  const { user } = useCurrentUser();
   const { rows, missing, checking, broadcasting, broadcast } = useEventRelayPresence(event, open);
   const signed = Boolean(event.id && event.sig);
   const found = rows?.filter((row) => row.status === 'found' || row.status === 'sent').length ?? 0;
 
-  const id = nip19Id ?? encodeEventAddress(event);
+  const relayHints = user
+    ? getPublishRelays(config.relayMetadata, config.useAppRelays, config.useUserRelays, user.pubkey)
+    : [];
+  const nip19Type = getEventNip19Type(event);
+  const id = nip19Id ?? encodeEventAddress(event, relayHints);
+  const idLabel = intl.formatMessage(
+    nip19Type === 'naddr'
+      ? { id: 'eventJson.naddrId', defaultMessage: 'naddr' }
+      : { id: 'eventJson.neventId', defaultMessage: 'nevent' },
+  );
   const jsonText = JSON.stringify(event, null, 2);
 
   const handleBroadcast = async () => {
@@ -199,13 +213,13 @@ export function EventJsonDialog({ event, nip19Id, open, onOpenChange }: EventJso
 
         <div className="px-5 pb-3 shrink-0">
           <p className="text-xs font-medium text-muted-foreground mb-1">
-            <FormattedMessage id="unknownKind.eventId" defaultMessage="Event ID" />
+            {idLabel}
           </p>
           <div className="relative flex items-center bg-muted rounded-lg px-3 py-2">
             <p className="font-mono text-xs break-all text-foreground/80 flex-1 pr-2 select-all">
               {id}
             </p>
-            <CopyButton text={id} label={intl.formatMessage({ id: 'unknownKind.eventId', defaultMessage: 'Event ID' })} />
+            <CopyButton text={id} label={idLabel} />
           </div>
         </div>
 

@@ -23,6 +23,7 @@ import {
   RotateCcw,
   EyeOff,
   Bug,
+  Copy,
 } from 'lucide-react';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { usePresence } from '@/hooks/usePresence';
@@ -63,9 +64,10 @@ import { useFeedSettings } from '@/hooks/useFeedSettings';
 import { useEncryptedSettings } from '@/hooks/useEncryptedSettings';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { getFeedKindInfo } from '@/lib/extraKinds';
-import { encodeEventAddress } from '@/lib/encodeEvent';
+import { encodeEventAddress, getEventNip19Type } from '@/lib/encodeEvent';
 import { isReplaceableLikeKind } from '@/lib/eventKinds';
 import { getNsiteSubdomain, isNsiteKind } from '@/lib/nsiteSubdomain';
+import { getPublishRelays } from '@/lib/appRelays';
 import { toast } from '@/hooks/useToast';
 import { impactLight } from '@/lib/haptics';
 import { primeOcarina } from '@/lib/ocarinaAudio';
@@ -81,11 +83,6 @@ interface NoteMoreMenuProps {
   event: NostrEvent;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-/** Encode the NIP-19 identifier for an event — naddr for replaceable/addressable, nevent otherwise. */
-function encodeEventNip19(event: NostrEvent): string {
-  return encodeEventAddress(event);
 }
 
 /**
@@ -181,7 +178,7 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
   const author = useAuthor(event.pubkey);
   const displayName = profileName(author.data?.metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
 
-  const nip19Id = encodeEventNip19(event);
+  const nip19Id = encodeEventAddress(event);
   const mentionContent = `nostr:${nip19.npubEncode(event.pubkey)} `;
 
   const handleBookmark = () => {
@@ -517,13 +514,18 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
   const intl = useIntl();
   const navigate = useNavigate();
   const { user } = useCurrentUser();
+  const { config } = useAppContext();
   const shareOrigin = useShareOrigin();
   const isOwnPost = user?.pubkey === event.pubkey;
   const isRestorable = isOwnPost && isReplaceableLikeKind(event.kind);
   const { addToSidebar, removeFromSidebar, orderedItems } = useFeedSettings();
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const nip19Id = encodeEventNip19(event);
+  const relayHints = user
+    ? getPublishRelays(config.relayMetadata, config.useAppRelays, config.useUserRelays, user.pubkey)
+    : [];
+  const nip19Id = encodeEventAddress(event, relayHints);
+  const nip19Type = getEventNip19Type(event);
   const nostrUri = `nostr:${nip19Id}`;
 
   // Nsite events (root sites, named sites, and snapshots) use the nsite://
@@ -545,6 +547,17 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
     const url = `${shareOrigin}/${nip19Id}`;
     navigator.clipboard.writeText(url);
     toast({ title: intl.formatMessage({ id: 'note.moreMenu.linkCopied', defaultMessage: 'Link copied to clipboard' }) });
+    close();
+  };
+
+  const handleCopyNip19 = () => {
+    navigator.clipboard.writeText(nip19Id);
+    toast({
+      title: intl.formatMessage(
+        { id: 'note.moreMenu.nip19Copied', defaultMessage: '{type} copied to clipboard' },
+        { type: nip19Type },
+      ),
+    });
     close();
   };
 
@@ -713,6 +726,15 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
           open={advancedOpen}
           onOpenChange={setAdvancedOpen}
         >
+          <MenuItem
+            icon={<Copy className="size-5" />}
+            label={intl.formatMessage(
+              nip19Type === 'naddr'
+                ? { id: 'note.moreMenu.copyNaddr', defaultMessage: 'Copy naddr' }
+                : { id: 'note.moreMenu.copyNevent', defaultMessage: 'Copy nevent' },
+            )}
+            onClick={handleCopyNip19}
+          />
           <MenuItem
             icon={<FileJson className="size-5" />}
             label={intl.formatMessage({ id: 'note.moreMenu.viewJson', defaultMessage: 'View Event JSON' })}
