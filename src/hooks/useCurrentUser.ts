@@ -2,6 +2,8 @@ import { useNostr } from '@nostrify/react';
 import { type NLoginType, NUser, useNostrLogin } from '@nostrify/react/login';
 import { nip19 } from 'nostr-tools';
 import { useCallback, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import type { NostrMetadata } from '@nostrify/nostrify';
 
 import { useAuthor } from './useAuthor.ts';
 import { signerWithNudge } from '@/lib/signerWithNudge';
@@ -10,6 +12,8 @@ import { AndroidNativeSigner } from '@/lib/androidNativeSigner';
 import { getNip46SessionSigner, NIP46_SIGN_TIMEOUT_MS } from '@/lib/nip46Signer';
 import { getNip46Transport } from '@/lib/nip46Transport';
 import { signerWithPow } from '@/lib/pow';
+import { signerBoundToAccount } from '@/lib/signerAccount';
+import { profileName } from '@/lib/getDisplayName';
 
 /**
  * ONE NUser per (nostr instance, login id), app-wide, rebuilt when the login
@@ -22,6 +26,7 @@ const userCache = new WeakMap<object, Map<string, { login: NLoginType; user: NUs
 export function useCurrentUser() {
   const { nostr } = useNostr();
   const { logins } = useNostrLogin();
+  const queryClient = useQueryClient();
 
   const loginToUser = useCallback((login: NLoginType): NUser  => {
     let byLogin = userCache.get(nostr);
@@ -81,11 +86,19 @@ export function useCurrentUser() {
         throw new Error(`Unsupported login type: ${login.type}`);
     }
     // Mined outside the nudge, so the time spent mining never reads as a stalled signer.
-    const signer = signerWithPow(signerWithNudge(user.signer, isBunkerConnected, nudgeOpts), login.pubkey);
+    // Whatever the signer returns must be this account's, validly signed: a
+    // signer switched to another key must not publish, pay or AUTH as it.
+    const accountName = () =>
+      profileName(queryClient.getQueryData<{ metadata?: NostrMetadata }>(['author', login.pubkey])?.metadata);
+    const signer = signerBoundToAccount(
+      signerWithPow(signerWithNudge(user.signer, isBunkerConnected, nudgeOpts), login.pubkey),
+      login.pubkey,
+      accountName,
+    );
     const wrapped = new NUser(user.method, user.pubkey, signer);
     byLogin.set(login.id, { login, user: wrapped });
     return wrapped;
-  }, [nostr]);
+  }, [nostr, queryClient]);
 
   const users = useMemo(() => {
     const users: NUser[] = [];

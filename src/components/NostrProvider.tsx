@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { signerBoundToAccount } from '@/lib/signerAccount';
 import { NostrEvent, NostrFilter, NPool, NRelay1 } from '@nostrify/nostrify';
 import { NostrContext } from '@nostrify/react';
 import { NUser, useNostrLogin } from '@nostrify/react/login';
@@ -134,7 +135,11 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
   }, [currentLogin]);
 
   // Keep the ref in sync so the AUTH callback always sees the latest signer.
-  signerRef.current = currentSigner;
+  // An AUTH signed as another account would tell relays the wrong identity.
+  signerRef.current = useMemo(
+    () => (currentSigner && currentLogin ? signerBoundToAccount(currentSigner, currentLogin.pubkey) : undefined),
+    [currentSigner, currentLogin],
+  );
 
   // Apply the account's cached blocked relays before any connection is made
   // for it; NostrSync replaces them once the list is fetched. The first load

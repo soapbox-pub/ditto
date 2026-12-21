@@ -1,4 +1,5 @@
 import type { NostrEvent, NostrSigner } from '@nostrify/types';
+import { SignerAccountMismatchError } from '@/lib/signerAccount';
 import { NSecSigner } from '@nostrify/nostrify';
 import { verifyEvent } from 'nostr-tools';
 
@@ -131,6 +132,11 @@ export class NBrowserSignerBtc implements BtcSigner {
     if (!verifyEvent(normalized)) {
       throw new Error('Nostr event signing failed: the extension returned an invalid event');
     }
+    // An extension without getSigner signs as whichever account is selected
+    // in it, which may not be the one logged in here.
+    if (this.#pubkey && normalized.pubkey !== this.#pubkey) {
+      throw new SignerAccountMismatchError(normalized.pubkey, this.#pubkey);
+    }
     return normalized;
   }
 
@@ -184,6 +190,12 @@ export class NBrowserSignerBtc implements BtcSigner {
       throw new Error(
         "Your browser extension doesn't support sending Bitcoin. Try a different extension that supports Bitcoin (PSBT) signing.",
       );
+    }
+    // Not pinned with getSigner: make sure the extension is on the logged-in
+    // account before it signs a transaction spending that account's coins.
+    if (this.#pubkey && !hasGetSigner(await awaitNip07Provider(this.#timeout))) {
+      const current = await signer.getPublicKey();
+      if (current !== this.#pubkey) throw new SignerAccountMismatchError(current, this.#pubkey);
     }
     return signer.signPsbt(psbtHex);
   }

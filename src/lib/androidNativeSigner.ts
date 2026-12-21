@@ -1,4 +1,5 @@
 import type { NostrEvent, NostrSigner } from '@nostrify/types';
+import { SignerAccountMismatchError } from '@/lib/signerAccount';
 import { getEventHash, verifyEvent } from 'nostr-tools/pure';
 import { NostrSignerPlugin } from 'capacitor-plugin-nostr-signer';
 
@@ -81,6 +82,10 @@ export class AndroidNativeSigner implements BtcSigner {
     const signed = JSON.parse(result.event) as NostrEvent;
     if (!verifyEvent(signed)) {
       throw new Error('Android signer returned an invalid signature');
+    }
+    // The signer app signs as its selected account, which may not be ours.
+    if (signed.pubkey !== pubkey) {
+      throw new SignerAccountMismatchError(signed.pubkey, pubkey);
     }
     return signed;
   }

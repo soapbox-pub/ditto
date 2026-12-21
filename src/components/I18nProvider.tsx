@@ -4,6 +4,7 @@ import { IntlProvider } from 'react-intl';
 import { useLanguage } from '@/hooks/useLanguage';
 import { hasCatalog, loadCatalog, peekCatalog } from '@/i18n/language';
 import { putPushWorkerLocale } from '@/lib/push/workerState';
+import { setSignerErrorLocale } from '@/lib/signerAccount';
 
 interface Catalog {
   locale: string;
@@ -51,9 +52,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     };
   }, [locale, catalog]);
 
-  // Keep <html lang> in sync for screen readers and SEO.
+  // Keep <html lang> in sync for screen readers and SEO, and word errors
+  // thrown outside React (a signer on the wrong account) in the same language.
   useEffect(() => {
-    if (catalog) document.documentElement.lang = catalog.locale;
+    if (!catalog) return;
+    document.documentElement.lang = catalog.locale;
+    setSignerErrorLocale(catalog.locale, catalog.messages);
   }, [catalog]);
 
   // Hand the push service worker the language too, so notifications arrive in

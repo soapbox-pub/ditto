@@ -5411,6 +5411,7 @@
   "sidebar.statusPlaceholder": "Was machst du gerade?",
   "sidebar.statusUpdated": "Status aktualisiert",
   "sidebar.unsupportedIdentifier": "Nicht unterstützter Kennungstyp",
+  "signer.accountMismatch": "Dein Signer hat mit einem anderen Konto signiert ({npub}). Wechsle in deinem Signer zu {name} und versuch es noch mal.",
   "signerNudge.approveInApp": "Genehmige die Anfrage in deiner Signer-App.",
   "signerNudge.approveTitle": "{subject} genehmigen",
   "signerNudge.approved.decryption": "Entschlüsselung genehmigt",
