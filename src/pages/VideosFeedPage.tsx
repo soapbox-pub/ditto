@@ -13,6 +13,7 @@
  * Streams: live-only query, limit 10
  */
 
+import { getProvenParticipants } from "@/lib/liveActivityParticipants";
 import type { NostrEvent } from "@nostrify/nostrify";
 import { useNostr } from "@nostrify/react";
 import { useQuery } from "@tanstack/react-query";
@@ -440,12 +441,14 @@ function useClassifiedStreams(tab: FeedTab): {
     // Filter to the tab's authors (minus muted), client-side.
     // Check both the event publisher AND p-tag participants, because
     // streaming services (e.g. streamstr.net) publish kind 30311 on behalf
-    // of the streamer, who appears in a p tag with role "host".
+    // of the streamer, who appears in a p tag with role "host". A p tag
+    // counts only with its NIP-53 proof: otherwise anyone could slip a
+    // stream into this tab by tagging an account the user follows.
     const byAuthors = (authorSet: Set<string>) =>
       allEvents.filter((e) => {
         if (mutedPubkeys.has(e.pubkey)) return false;
         if (authorSet.has(e.pubkey)) return true;
-        return e.tags.some(([name, pk]) => name === "p" && authorSet.has(pk));
+        return getProvenParticipants(e).some((p) => authorSet.has(p.pubkey));
       });
 
     if (tab === "global") {

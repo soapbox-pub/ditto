@@ -25,29 +25,15 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { getDisplayName } from '@/lib/getDisplayName';
 import { useProfileUrl } from '@/hooks/useProfileUrl';
 import { getEffectiveStreamStatus } from '@/lib/streamStatus';
-import { isNostrId } from '@/lib/nostrId';
 import { cn } from '@/lib/utils';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
+import { getProvenParticipants, type LiveParticipant } from '@/lib/liveActivityParticipants';
 
 /** Extract the first value of a tag by name. */
 function getTag(tags: string[][], name: string): string | undefined {
   return tags.find(([n]) => n === name)?.[1];
 }
 
-/** Parse participant entries from p tags. */
-interface Participant {
-  pubkey: string;
-  relay?: string;
-  role?: string;
-}
-
-function parseParticipants(tags: string[][]): Participant[] {
-  return tags
-    .filter(([name]) => name === 'p')
-    .map(([, pubkey, relay, role]) => ({ pubkey, relay, role }))
-    // Drop participants with malformed pubkeys — would crash nip19 encoders downstream.
-    .filter((p) => isNostrId(p.pubkey));
-}
 
 const STATUS_LABELS = defineMessages({
   live: { id: 'liveStream.status.live', defaultMessage: 'LIVE' },
@@ -102,7 +88,9 @@ export function LiveStreamPage({ event }: LiveStreamPageProps) {
   const currentParticipants = getTag(event.tags, 'current_participants');
   const starts = getTag(event.tags, 'starts');
   const hashtags = event.tags.filter(([n]) => n === 't').map(([, v]) => v);
-  const participants = useMemo(() => parseParticipants(event.tags), [event.tags]);
+  // Only participants who signed the stream's coordinate (NIP-53 proof): a
+  // bare p tag is the publisher's claim, and anyone can name anyone.
+  const participants = useMemo(() => getProvenParticipants(event), [event]);
 
   const statusConfig = getStatusConfig(intl, status);
   const hasDescription = !!(summary || hashtags.length > 0 || participants.length > 0);
@@ -297,30 +285,21 @@ export function LiveStreamPage({ event }: LiveStreamPageProps) {
   );
 }
 
-function StreamAuthorRow({ event, participants }: { event: NostrEvent; participants: Participant[] }) {
+/**
+ * The stream's identity is its publisher, the key that signed it. A host
+ * named in a p tag is shown beside them ("with @name") only when that
+ * host's NIP-53 proof verifies; otherwise any stream could pose as anyone's.
+ */
+export function StreamAuthorRow({ event, participants }: { event: NostrEvent; participants: LiveParticipant[] }) {
   const author = useAuthor(event.pubkey);
   const metadata = author.data?.metadata;
   const avatarShape = getAvatarShape(metadata);
   const displayName = getDisplayName(metadata, event.pubkey);
   const profileUrl = useProfileUrl(event.pubkey, metadata);
 
-  // Find the host from participants or default to the event author
-  const host = participants.find((p) => p.role?.toLowerCase() === 'host');
-  const hostPubkey = host?.pubkey || event.pubkey;
+  const host = participants.find((p) => p.proven && p.role?.toLowerCase() === 'host' && p.pubkey !== event.pubkey);
 
-  const hostAuthor = useAuthor(hostPubkey);
-  const hostMetadata = hostAuthor.data?.metadata;
-  const hostName = getDisplayName(hostMetadata, hostPubkey);
-  const hostProfileUrl = useProfileUrl(hostPubkey, hostMetadata);
-
-  // Use the host if different from the event author
-  const showPubkey = hostPubkey;
-  const showName = hostPubkey === event.pubkey ? displayName : hostName;
-  const showMetadata = hostPubkey === event.pubkey ? metadata : hostMetadata;
-  const showProfileUrl = hostPubkey === event.pubkey ? profileUrl : hostProfileUrl;
-  const showAuthor = hostPubkey === event.pubkey ? author : hostAuthor;
-
-  if (showAuthor.isLoading) {
+  if (author.isLoading) {
     return (
       <div className="flex items-center gap-3">
         <Skeleton className="size-10 rounded-full shrink-0" />
@@ -334,36 +313,57 @@ function StreamAuthorRow({ event, participants }: { event: NostrEvent; participa
 
   return (
     <div className="flex items-center gap-3">
-      <ProfileHoverCard pubkey={showPubkey} asChild>
-        <Link to={showProfileUrl}>
+      <ProfileHoverCard pubkey={event.pubkey} asChild>
+        <Link to={profileUrl}>
           <Avatar shape={avatarShape} className="size-10">
-            <AvatarImage src={showMetadata?.picture} imeta={showAuthor.data?.imeta?.picture} alt={showName} />
+            <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
             <AvatarFallback className="bg-primary/20 text-primary text-sm">
-              {showName[0]?.toUpperCase()}
+              {displayName[0]?.toUpperCase()}
             </AvatarFallback>
           </Avatar>
         </Link>
       </ProfileHoverCard>
       <div className="min-w-0">
-        <ProfileHoverCard pubkey={showPubkey} asChild>
-          <Link to={showProfileUrl} className="font-semibold text-sm hover:underline block truncate">
-            {showAuthor.data?.event ? (
-              <EmojifiedText tags={showAuthor.data.event.tags}>{showName}</EmojifiedText>
-            ) : showName}
+        <ProfileHoverCard pubkey={event.pubkey} asChild>
+          <Link to={profileUrl} className="font-semibold text-sm hover:underline block truncate" data-testid="stream-publisher">
+            {author.data?.event ? (
+              <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
+            ) : displayName}
           </Link>
         </ProfileHoverCard>
-        <div className="flex items-center gap-1.5">
-          {showMetadata?.nip05 && (
-            <Nip05Badge nip05={showMetadata.nip05} pubkey={showPubkey} className="text-xs text-muted-foreground" iconSize={12} />
+        <div className="flex items-center gap-1.5 min-w-0">
+          {metadata?.nip05 && (
+            <Nip05Badge nip05={metadata.nip05} pubkey={event.pubkey} className="text-xs text-muted-foreground" iconSize={12} />
           )}
-          {host && (
-            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-              <FormattedMessage id="liveStream.host" defaultMessage="Host" />
-            </Badge>
-          )}
+          {host && <StreamHostLine pubkey={host.pubkey} />}
         </div>
       </div>
     </div>
+  );
+}
+
+/** "with @name" for a host whose participation proof verified. */
+function StreamHostLine({ pubkey }: { pubkey: string }) {
+  const author = useAuthor(pubkey);
+  const metadata = author.data?.metadata;
+  const name = getDisplayName(metadata, pubkey);
+  const profileUrl = useProfileUrl(pubkey, metadata);
+  return (
+    <span className="text-xs text-muted-foreground truncate min-w-0" data-testid="stream-host">
+      <FormattedMessage
+        id="liveStream.withHost"
+        defaultMessage="with {host}"
+        values={{
+          host: (
+            <ProfileHoverCard pubkey={pubkey} asChild>
+              <Link to={profileUrl} className="font-medium text-foreground hover:underline">
+                @{author.data?.event ? <EmojifiedText tags={author.data.event.tags}>{name}</EmojifiedText> : name}
+              </Link>
+            </ProfileHoverCard>
+          ),
+        }}
+      />
+    </span>
   );
 }
 

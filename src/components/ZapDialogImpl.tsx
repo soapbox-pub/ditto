@@ -29,6 +29,7 @@ import { PaymentMethodIcon } from '@/components/PaymentMethodIcon';
 import { ZapSuccessScreen } from '@/components/ZapSuccessScreen';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useAuthor } from '@/hooks/useAuthor';
+import { ZapRecipientRow } from '@/components/ZapRecipientRow';
 import { useBitcoinSigner } from '@/hooks/useBitcoinSigner';
 import { useToast } from '@/hooks/useToast';
 import { useZaps } from '@/hooks/useZaps';
@@ -664,6 +665,12 @@ export function ZapDialogImpl({
           </button>
         </div>
         <div className="overflow-y-auto max-h-[calc(95vh-3rem)]">
+          {/* Who gets paid: always the key the money goes to. */}
+          {!success && (
+            <div className="px-4 pb-1">
+              <ZapRecipientRow pubkey={target.pubkey} />
+            </div>
+          )}
           {walletNoReply && invoice && !success && (
             <div className="px-4 pt-2">
               <div role="status" className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-foreground">
