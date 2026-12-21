@@ -100,7 +100,52 @@ const messages = defineMessages({
   },
   rememberSession: { id: 'nsite.prompt.rememberSession', defaultMessage: 'Remember until this app is closed' },
   rememberSite: { id: 'nsite.prompt.rememberSite', defaultMessage: 'Remember for this site' },
+  rememberDecryptMessages: {
+    id: 'nsite.prompt.remember.decryptMessages',
+    defaultMessage: 'Always let this site read your encrypted messages',
+  },
+  rememberEncryptMessages: {
+    id: 'nsite.prompt.remember.encryptMessages',
+    defaultMessage: 'Always let this site encrypt messages as you',
+  },
+  rememberReadRecord: { id: 'nsite.prompt.remember.readRecord', defaultMessage: 'Always let this site read {label}' },
+  rememberReadPrivateSession: {
+    id: 'nsite.prompt.remember.readPrivateSession',
+    defaultMessage: 'Let this site read your private data until it is closed',
+  },
+  rememberWriteRecord: { id: 'nsite.prompt.remember.writeRecord', defaultMessage: 'Always let this site write {label}' },
+  rememberSignKind: { id: 'nsite.prompt.remember.signKind', defaultMessage: 'Always let this site sign events of this kind ({label}) as you' },
+  rememberSignSession: {
+    id: 'nsite.prompt.remember.signKindSession',
+    defaultMessage: 'Let this site sign events of this kind ({label}) as you until it is closed',
+  },
 });
+
+/**
+ * The Remember checkbox's label, saying exactly what ticking it grants: a
+ * remembered peer decrypt lets the site read every encrypted message, not
+ * just this one, so "Remember" alone undersold it.
+ */
+function getRememberLabel(prompt: NsitePromptState, intl: IntlShape): string {
+  const { type, kind, record, rememberMode } = prompt;
+  const session = rememberMode === 'session';
+  switch (type) {
+    case 'nip04.decrypt':
+    case 'nip44.decrypt':
+      if (record === 'unknown') return intl.formatMessage(messages.rememberReadPrivateSession);
+      if (record) return intl.formatMessage(messages.rememberReadRecord, { label: formatNsiteRecord(record, intl) });
+      return intl.formatMessage(session ? messages.rememberSession : messages.rememberDecryptMessages);
+    case 'nip04.encrypt':
+    case 'nip44.encrypt':
+      return intl.formatMessage(session ? messages.rememberSession : messages.rememberEncryptMessages);
+    case 'signEvent': {
+      if (record && record !== 'unknown') return intl.formatMessage(messages.rememberWriteRecord, { label: formatNsiteRecord(record, intl) });
+      if (kind === null) return intl.formatMessage(session ? messages.rememberSession : messages.rememberSite);
+      const label = getKindLabel(intl, kind);
+      return intl.formatMessage(session ? messages.rememberSignSession : messages.rememberSignKind, { label });
+    }
+  }
+}
 
 function getPromptTitle(prompt: NsitePromptState, intl: IntlShape): string {
   const { type, kind, record } = prompt;
@@ -317,7 +362,7 @@ export function NsitePermissionPrompt({
                 htmlFor="nsite-remember"
                 className="text-xs text-muted-foreground cursor-pointer select-none"
               >
-                {intl.formatMessage(prompt.rememberMode === 'session' ? messages.rememberSession : messages.rememberSite)}
+                {getRememberLabel(prompt, intl)}
               </Label>
             </div>
           )}
