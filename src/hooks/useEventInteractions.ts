@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useZapReceiptCheck } from '@/hooks/useZapReceiptCheck';
+import { isDisplayableZap } from '@/lib/zapReceipt';
 import { isCustomEmoji, getCustomEmojiUrl } from '@/lib/customEmoji';
 import { isNostrId } from '@/lib/nostrId';
 import { zapReceiptAmountMsat } from '@/lib/zapReceipt';
@@ -234,7 +235,7 @@ export function useEventInteractions(eventId: string | undefined, author: string
   const { data: raw } = query;
   const data = useMemo(() => raw && {
     ...raw,
-    zaps: raw.zaps.filter(({ receipt }) => isZapToAuthor(receipt, author) && checkZap(receipt) !== 'forged'),
+    zaps: raw.zaps.filter(({ receipt }) => isZapToAuthor(receipt, author) && isDisplayableZap(checkZap(receipt))),
   }, [raw, author, checkZap]);
 
   return { ...query, data };

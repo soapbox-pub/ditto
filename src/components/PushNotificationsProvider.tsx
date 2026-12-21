@@ -28,6 +28,7 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useEncryptedSettings } from '@/hooks/useEncryptedSettings';
 import { useFollowList } from '@/hooks/useFollowActions';
 import { useMuteList } from '@/hooks/useMuteList';
+import { getKnownZappers, useZapReceiptCheck } from '@/hooks/useZapReceiptCheck';
 import { getEffectiveRelays } from '@/lib/appRelays';
 import { createPushAdapter } from '@/lib/push';
 import { dismissReadNotifications } from '@/lib/push/dismissRead';
@@ -81,9 +82,18 @@ export function PushNotificationsProvider({ children }: { children: ReactNode })
   const prefs = settings?.notificationPreferences ?? undefined;
   const style = settings?.notificationStyle ?? 'push';
 
+  // The user's zappers, so push only watches zap receipts they signed. While
+  // they're still being looked up, none (no zap pushes yet rather than
+  // forged ones); if the lookup fails, the ones this device remembers.
+  const { zappers: resolvedZappers, pending: zappersPending } = useZapReceiptCheck(user?.pubkey);
+  const zappers = useMemo(() => {
+    if (!user || zappersPending) return [];
+    return resolvedZappers ?? getKnownZappers(config.appId, user.pubkey);
+  }, [user, zappersPending, resolvedZappers, config.appId]);
+
   // Keep the latest context reachable from callbacks without rebuilding them.
   const contextRef = useRef<Omit<PushContext, 'pubkey'>>({});
-  contextRef.current = { prefs, relays, follows, mutes, style };
+  contextRef.current = { prefs, relays, follows, mutes, style, zappers };
 
   // ─── Bring the adapter up ─────────────────────────────────────────────────
 
@@ -141,6 +151,7 @@ export function PushNotificationsProvider({ children }: { children: ReactNode })
   const relaysKey = relays.join(',');
   const prefsKey = JSON.stringify(prefs ?? {});
   const mutesKey = JSON.stringify(mutes);
+  const zappersKey = zappers.slice().sort().join(',');
 
   // Native: on/off is the synced setting. Wait for settings to load so the
   // first subscription doesn't briefly watch every type the user turned off.
@@ -148,7 +159,9 @@ export function PushNotificationsProvider({ children }: { children: ReactNode })
 
   useEffect(() => {
     if (!ready || !adapter.followsSyncedSetting) return;
-    if (user && settingsLoading) return;
+    // Wait for settings, and for the zapper lookup so a launch doesn't
+    // resubscribe twice (first without zaps, then with them).
+    if (user && (settingsLoading || zappersPending)) return;
 
     const run = nativeWanted && user
       ? adapter.enable({ ...contextRef.current, pubkey: user.pubkey }).then(() => setEnabled(true))
@@ -156,19 +169,19 @@ export function PushNotificationsProvider({ children }: { children: ReactNode })
 
     run.catch((err) => console.error('[push] Failed to configure native notifications:', err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [adapter, ready, nativeWanted, user?.pubkey, settingsLoading, followsKey, relaysKey, prefsKey, mutesKey, style]);
+  }, [adapter, ready, nativeWanted, user?.pubkey, settingsLoading, zappersPending, followsKey, relaysKey, prefsKey, mutesKey, zappersKey, style]);
 
   // Everywhere else: push is turned on from settings, and once on, follows
   // whatever it is built from. The adapter skips a set that would change
   // nothing, so this costs nothing on an ordinary launch.
   useEffect(() => {
-    if (!ready || adapter.followsSyncedSetting || !enabled || !user) return;
+    if (!ready || adapter.followsSyncedSetting || !enabled || !user || zappersPending) return;
     pushPubkey.current = user.pubkey;
     adapter.sync({ ...contextRef.current, pubkey: user.pubkey }).catch((err) => {
       console.error('[push] Failed to re-sync subscriptions:', err);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [adapter, ready, enabled, user?.pubkey, followsKey, relaysKey, prefsKey, mutesKey]);
+  }, [adapter, ready, enabled, user?.pubkey, zappersPending, followsKey, relaysKey, prefsKey, mutesKey, zappersKey]);
 
   // Logging out the account push was set up for turns it off. Switching to
   // another logged-in account instead moves it over (above). Native follows

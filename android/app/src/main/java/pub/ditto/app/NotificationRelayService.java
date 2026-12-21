@@ -216,6 +216,9 @@ public class NotificationRelayService extends Service {
     // follow" re-check for when the filters had to go without `authors`.
     private final Set<String> follows = new HashSet<>();
     private boolean onlyFollowing = false;
+    // The user's lightning providers' zapper pubkeys: the only signers whose
+    // kind 9735 receipts become notifications (ZapReceiptGate).
+    private final Set<String> zappers = new HashSet<>();
     // The user's mute list: notifications the in-app list would hide are never shown.
     private MuteFilter mutes = MuteFilter.EMPTY;
 
@@ -507,6 +510,8 @@ public class NotificationRelayService extends Service {
         follows.clear();
         follows.addAll(parseStringArray(prefs.getString("follows", null)));
         onlyFollowing = prefs.getBoolean("onlyFollowing", false);
+        zappers.clear();
+        zappers.addAll(parseStringArray(prefs.getString("zappers", null)));
         mutes = MuteFilter.parse(prefs.getString("mutes", null));
 
         relayFilters.clear();
@@ -1473,6 +1478,8 @@ public class NotificationRelayService extends Service {
         for (JSONObject event : events) {
             String id = event.optString("id");
             if (id.isEmpty() || notifiedIds.contains(id)) continue;
+            // Anyone can sign a zap receipt; only the user's zappers' count.
+            if (!ZapReceiptGate.allows(event, zappers)) continue;
             String sender = NostrPoller.getSenderPubkey(event);
             if (sender.equals(userPubkey)) continue; // skip self-interactions
             // "Only from people I follow", re-checked here for when the follow

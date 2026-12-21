@@ -6097,6 +6097,7 @@
   "zapDialog.walletNoReply": "接続中のウォレットから応答がなく、オフラインの可能性があります。すでに支払われていないか確認してから、別の方法でこのインボイスを支払ってください。インボイスは一度しか支払えません。",
   "zapMenu.zapAllMembers": "メンバー全員にザップ",
   "zapMenu.zapAuthor": "作成者にザップ",
+  "zapReceipt.forged": "このZapは受取人のウォレットによる署名がないため、信頼できません。",
   "zapSuccess.bitcoinSent": "ビットコインを送りました",
   "zapSuccess.donationSent": "寄付を送りました",
   "zapSuccess.done": "完了",

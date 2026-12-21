@@ -74,3 +74,53 @@ export function zapReceiptAmountMsat(event: NostrEvent): number {
     return 0;
   }
 }
+
+/**
+ * What a zap receipt is, as far as this app can tell:
+ *
+ * - `genuine`: well-formed, and signed by one of the recipient's lightning
+ *   providers (or the recipient has no provider to check it against).
+ * - `unverified`: well-formed, signed by an unknown key, but older than the
+ *   recipient's current profile, so possibly from a provider they used
+ *   before. Shown as such, never counted as new.
+ * - `forged`: malformed, or signed by a key that isn't the recipient's
+ *   provider. Never shown, counted or notified.
+ * - `pending`: still finding out who the recipient's provider is. Treated
+ *   like `forged` until it settles, so a forged zap never flashes in.
+ */
+export type ZapReceiptVerdict = 'genuine' | 'unverified' | 'forged' | 'pending';
+
+export interface ZapperState {
+  /** The recipient's known zapper pubkeys, or undefined if none are known. */
+  zappers: ReadonlySet<string> | undefined;
+  /** Whether the recipient's profile or LNURL endpoints are still loading. */
+  pending: boolean;
+  /** `created_at` of the recipient's current profile. */
+  profileCreatedAt: number | undefined;
+}
+
+/**
+ * The single check every place that shows, counts or notifies a zap receipt
+ * uses. Anyone can sign a kind 9735, so on top of the receipt being
+ * internally consistent ({@link isValidZapReceipt}) it must be signed by the
+ * `nostrPubkey` the recipient's LNURL endpoint advertises (NIP-57).
+ * Non-receipts are always `genuine`.
+ */
+export function judgeZapReceipt(event: NostrEvent, state: ZapperState): ZapReceiptVerdict {
+  if (event.kind !== 9735) return 'genuine';
+  if (!isValidZapReceipt(event)) return 'forged';
+  if (state.pending) return 'pending';
+  if (!state.zappers || state.zappers.has(event.pubkey)) return 'genuine';
+  return state.profileCreatedAt !== undefined && event.created_at < state.profileCreatedAt ? 'unverified' : 'forged';
+}
+
+/** Whether a verdict lets a receipt be displayed (genuine, or flagged unverified). */
+export function isDisplayableZap(verdict: ZapReceiptVerdict): boolean {
+  return verdict === 'genuine' || verdict === 'unverified';
+}
+
+/** The recipient a zap receipt pays: its `p` tag, if well-formed. */
+export function zapReceiptRecipient(event: NostrEvent): string | undefined {
+  const p = tagValue(event.tags, 'p');
+  return p && isNostrId(p) ? p : undefined;
+}

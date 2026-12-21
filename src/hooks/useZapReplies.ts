@@ -1,8 +1,11 @@
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
 
 import { extractZapAmount, extractZapMessage, extractZapSender } from '@/hooks/useEventInteractions';
+import { useZapReceiptCheck } from '@/hooks/useZapReceiptCheck';
+import { isDisplayableZap, zapReceiptRecipient } from '@/lib/zapReceipt';
 
 /**
  * Fetches kind 9735 Lightning zap receipts targeting an event that carry a
@@ -16,6 +19,11 @@ import { extractZapAmount, extractZapMessage, extractZapSender } from '@/hooks/u
  * Both the lowercase `#e` tag (event roots) and the `#a` coordinate (for
  * addressable roots like articles) are queried, because NIP-57 zap requests
  * tag whichever the target is.
+ *
+ * Each receipt must pay the post's author and be signed by their lightning
+ * provider (see `useZapReceiptCheck`): anyone can sign a kind 9735, and a
+ * forged one would put words and a sats amount under the post. Receipts are
+ * withheld until the provider is known.
  */
 export function useZapReplies(event: NostrEvent | undefined) {
   const { nostr } = useNostr();
@@ -24,7 +32,9 @@ export function useZapReplies(event: NostrEvent | undefined) {
   const dTag = isAddressable ? event.tags.find(([n]) => n === 'd')?.[1] ?? '' : '';
   const aCoord = isAddressable && event ? `${event.kind}:${event.pubkey}:${dTag}` : '';
 
-  return useQuery<NostrEvent[]>({
+  const { checkZap } = useZapReceiptCheck(event?.pubkey);
+
+  const query = useQuery<NostrEvent[]>({
     queryKey: ['zap-replies', event?.id ?? '', aCoord],
     queryFn: async ({ signal }) => {
       if (!event) return [];
@@ -56,4 +66,12 @@ export function useZapReplies(event: NostrEvent | undefined) {
     enabled: !!event,
     staleTime: 30_000,
   });
+
+  const author = event?.pubkey;
+  const data = useMemo(
+    () => query.data?.filter((e) => zapReceiptRecipient(e) === author && isDisplayableZap(checkZap(e))),
+    [query.data, author, checkZap],
+  );
+
+  return { ...query, data };
 }

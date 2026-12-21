@@ -49,6 +49,12 @@ export interface PushContext {
    * service worker or the native apps.
    */
   mutes?: PushMutes;
+  /**
+   * Pubkeys of the user's lightning providers' zappers (NIP-57 `nostrPubkey`).
+   * Zap receipts are watched only from these, since anyone can sign a kind
+   * 9735; with none known, Lightning zaps aren't watched at all.
+   */
+  zappers?: string[];
   /** Native only: 'persistent' holds a relay connection open on Android. */
   style?: 'push' | 'persistent';
 }

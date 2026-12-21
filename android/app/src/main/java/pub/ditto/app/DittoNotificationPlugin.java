@@ -113,7 +113,8 @@ public class DittoNotificationPlugin extends Plugin {
      * Also carries what the renderer needs beside the filters: the user (whose
      * own events are never shown), the follow set (the "only from people I
      * follow" re-check, and the spam detectors' trust exemption), the mute
-     * list, and the delivery style.
+     * list, the user's zapper pubkeys (the only signers whose zap receipts are
+     * shown, see {@link ZapReceiptGate}), and the delivery style.
      */
     @PluginMethod
     public void setSubscriptions(PluginCall call) {
@@ -124,9 +125,11 @@ public class DittoNotificationPlugin extends Plugin {
         JSObject mutes = call.getObject("mutes");
         JSONArray subscriptions = null;
         JSONArray follows = null;
+        JSONArray zappers = null;
         try {
             subscriptions = call.getArray("subscriptions");
             follows = call.getArray("follows");
+            zappers = call.getArray("zappers");
         } catch (Exception e) {
             Log.w(TAG, "Failed to read subscriptions", e);
         }
@@ -140,6 +143,7 @@ public class DittoNotificationPlugin extends Plugin {
                     .putString("userPubkey", userPubkey)
                     .putString("subscriptions", subscriptions.toString())
                     .putString("follows", follows != null ? follows.toString() : "[]")
+                    .putString("zappers", zappers != null ? zappers.toString() : "[]")
                     .putBoolean("onlyFollowing", onlyFollowing)
                     .putString("mutes", mutes != null ? mutes.toString() : null)
                     .putString("notificationStyle", notificationStyle)

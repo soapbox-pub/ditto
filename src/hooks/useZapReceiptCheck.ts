@@ -7,6 +7,9 @@ import { useAuthor } from '@/hooks/useAuthor';
 import { resolveLnurlPay, type LnurlSource } from '@/lib/lnurlPay';
 import { isNostrId } from '@/lib/nostrId';
 import { getStorageKey } from '@/lib/storageKey';
+import { judgeZapReceipt, zapReceiptRecipient, type ZapReceiptVerdict } from '@/lib/zapReceipt';
+
+export type { ZapReceiptVerdict } from '@/lib/zapReceipt';
 
 /** Resolve the zapper pubkey a single payment pointer advertises, if any. */
 async function resolveZapper(source: LnurlSource, signal: AbortSignal): Promise<string | null> {
@@ -16,6 +19,11 @@ async function resolveZapper(source: LnurlSource, signal: AbortSignal): Promise<
 
 function knownZappersKey(appId: string, pubkey: string): string {
   return getStorageKey(appId, `known-zappers:${pubkey}`);
+}
+
+/** The zapper pubkeys this device has seen for `pubkey`'s lightning providers. */
+export function getKnownZappers(appId: string, pubkey: string): string[] {
+  return readKnownZappers(knownZappersKey(appId, pubkey));
 }
 
 function readKnownZappers(key: string): string[] {
@@ -41,16 +49,19 @@ function readKnownZappers(key: string): string[] {
  *   receipt, so they must be shown as such and never count as unread.
  *   Newer ones are `forged`.
  *
- * Every receipt is `genuine` until a provider is known (no lightning
- * address, endpoint unreachable, or zaps not supported), since there is
- * nothing to check it against. Non-zap events are always `genuine`. `key`
- * changes whenever the check does, for query keys.
+ * Receipts are `pending` while the recipient's profile and LNURL endpoints
+ * load, and `genuine` if there turns out to be no provider to check against
+ * (no lightning address, endpoint unreachable, or zaps not supported).
+ * Malformed receipts are `forged`. Non-zap events are always `genuine`.
+ * `key` changes whenever the check does, for query keys.
  */
-export type ZapReceiptVerdict = 'genuine' | 'unverified' | 'forged';
-
 export function useZapReceiptCheck(pubkey: string | undefined): {
   checkZap: (event: NostrEvent) => ZapReceiptVerdict;
   key: string;
+  /** Every zapper pubkey known for `pubkey` (current and remembered), once resolved. */
+  zappers: string[] | undefined;
+  /** Whether the profile or LNURL lookups are still running. */
+  pending: boolean;
 } {
   const { config } = useAppContext();
   const author = useAuthor(pubkey);
@@ -58,7 +69,7 @@ export function useZapReceiptCheck(pubkey: string | undefined): {
   const lud06 = author.data?.metadata?.lud06;
   const profileCreatedAt = author.data?.event?.created_at;
 
-  const { data: zappers } = useQuery({
+  const { data: zappers, isPending: zappersPending } = useQuery({
     queryKey: ['lnurl-zappers', pubkey ?? '', lud16 ?? '', lud06 ?? ''],
     enabled: !!pubkey && !!(lud16 || lud06),
     staleTime: 60 * 60 * 1000,
@@ -86,12 +97,29 @@ export function useZapReceiptCheck(pubkey: string | undefined): {
 
   const zapperSet = useMemo(() => (zappers ? new Set(zappers) : undefined), [zappers]);
 
-  const checkZap = useCallback((event: NostrEvent): ZapReceiptVerdict => {
-    if (event.kind !== 9735 || !zapperSet || zapperSet.has(event.pubkey)) return 'genuine';
-    return profileCreatedAt !== undefined && event.created_at < profileCreatedAt ? 'unverified' : 'forged';
-  }, [zapperSet, profileCreatedAt]);
+  const lookupEnabled = !!pubkey && !!(lud16 || lud06);
+  const pending = !!pubkey && (author.isLoading || (lookupEnabled && zappersPending));
 
-  const key = zappers ? `${zappers.slice().sort().join(',')}@${profileCreatedAt ?? 0}` : 'any';
+  const checkZap = useCallback(
+    (event: NostrEvent): ZapReceiptVerdict => judgeZapReceipt(event, { zappers: zapperSet, pending, profileCreatedAt }),
+    [zapperSet, pending, profileCreatedAt],
+  );
 
-  return { checkZap, key };
+  const key = pending ? 'pending' : zappers ? `${zappers.slice().sort().join(',')}@${profileCreatedAt ?? 0}` : 'any';
+
+  return { checkZap, key, zappers: zappers ?? undefined, pending };
+}
+
+/**
+ * The verdict on one zap receipt, checked against the provider of the
+ * recipient it names. For cards that show a single receipt (feed zaps,
+ * embeds, the receipt's own page).
+ */
+export function useZapReceiptVerdict(event: NostrEvent | undefined): ZapReceiptVerdict {
+  const recipient = event?.kind === 9735 ? zapReceiptRecipient(event) : undefined;
+  const { checkZap } = useZapReceiptCheck(recipient);
+  if (!event) return 'pending';
+  if (event.kind !== 9735) return 'genuine';
+  if (!recipient) return 'forged';
+  return checkZap(event);
 }

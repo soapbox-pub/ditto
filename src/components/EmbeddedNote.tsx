@@ -1,4 +1,5 @@
 import { lazy, type ReactNode, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ZapReceiptGate, UnverifiedZapNotice } from '@/components/ZapReceiptGate';
 import { Link, useNavigate } from 'react-router-dom';
 import { nip19 } from 'nostr-tools';
 import type { NostrEvent } from '@nostrify/nostrify';
@@ -189,7 +190,15 @@ function EmbeddedEventBody({ event, className, disableHoverCards, highlightText,
 
   // Kind 9735 zap receipts get a compact zap card instead of rendering raw JSON
   if (event.kind === 9735) {
-    return <EmbeddedZapCard event={event} className={className} disableHoverCards={disableHoverCards} />;
+    return (
+      <ZapReceiptGate
+        receipt={event}
+        pending={<EmbeddedNoteSkeleton className={className} />}
+        fallback={<UnverifiedZapNotice className={cn('rounded-2xl embed-bubble px-3 py-2.5', className)} />}
+      >
+        <EmbeddedZapCard event={event} className={className} disableHoverCards={disableHoverCards} />
+      </ZapReceiptGate>
+    );
   }
 
   // Kind 8333 on-chain zaps (see NIP.md) get the same compact treatment as

@@ -1,4 +1,5 @@
 import type { NostrEvent } from "@nostrify/nostrify";
+import { ZapReceiptGate } from "@/components/ZapReceiptGate";
 import { EmbedExpandContext } from '@/contexts/EmbedExpandContext';
 import {
   Award,
@@ -1767,12 +1768,18 @@ const NoteCardImpl = memo(function NoteCardImpl({
  * tombstone instead of escaping to the app-level boundary in `MainLayout`.
  */
 export function NoteCard(props: NoteCardProps) {
+  // A Lightning zap receipt, as the card itself or the "zapped" overlay on
+  // it, shows only once it's signed by the recipient's provider.
+  const receipt = props.event.kind === 9735
+    ? props.event
+    : props.zappedBy?.event.kind === 9735 ? props.zappedBy.event : undefined;
+  const card = <NoteCardImpl {...props} />;
   return (
     <ErrorBoundary
       fallback={<BrokenEventFallback className={props.className} />}
       resetKeys={[props.event.id]}
     >
-      <NoteCardImpl {...props} />
+      {receipt ? <ZapReceiptGate receipt={receipt}>{card}</ZapReceiptGate> : card}
     </ErrorBoundary>
   );
 }

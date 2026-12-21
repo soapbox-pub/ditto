@@ -29,6 +29,8 @@ interface SetSubscriptionsOptions {
   onlyFollowing?: boolean;
   /** The mute list, so nothing the in-app list hides is shown natively. */
   mutes?: PushMutes;
+  /** Zapper pubkeys whose kind 9735 receipts may be shown; others are dropped. */
+  zappers?: string[];
   /** 'persistent' holds relay connections open on Android; 'push' polls. */
   notificationStyle?: 'push' | 'persistent';
 }
@@ -121,6 +123,7 @@ export class NativeHost implements PushHost {
       follows: context.follows ?? [],
       onlyFollowing: context.prefs?.onlyFollowing === true,
       mutes: context.mutes,
+      zappers: context.zappers ?? [],
       notificationStyle: context.style ?? 'push',
     });
   }

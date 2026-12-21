@@ -6097,6 +6097,7 @@
   "zapDialog.walletNoReply": "Deine verbundene Wallet hat nicht geantwortet und ist vielleicht offline. Prüf, ob sie nicht schon bezahlt hat, und bezahl diese Rechnung dann auf anderem Weg. Sie kann nur einmal bezahlt werden.",
   "zapMenu.zapAllMembers": "Alle Mitglieder zappen",
   "zapMenu.zapAuthor": "Autor zappen",
+  "zapReceipt.forged": "Dieser Zap ist nicht von der Wallet des Empfängers signiert, daher ist ihm nicht zu trauen.",
   "zapSuccess.bitcoinSent": "Bitcoin gesendet",
   "zapSuccess.donationSent": "Spende gesendet",
   "zapSuccess.done": "Fertig",

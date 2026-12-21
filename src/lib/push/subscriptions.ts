@@ -12,6 +12,9 @@ import type { NostrFilter } from '@nostrify/nostrify';
 import { getEnabledNotificationTypes } from '@/lib/notificationKinds';
 import { NAPP_LIMITS, type NappSubscription } from '@/lib/push/napp';
 import type { PushContext } from '@/lib/push/types';
+import { isNostrId } from '@/lib/nostrId';
+
+const ZAP_RECEIPT_KIND = 9735;
 
 /** Strip trailing slashes and drop anything that isn't a relay URL. */
 export function normalizeRelays(urls: string[]): string[] {
@@ -48,7 +51,7 @@ function chunk<T>(items: T[], size: number): T[][] {
  * switched off — which clears the subscriptions without clearing the adapter's
  * own enabled flag, so flipping a type back on resubscribes.
  */
-export function buildPushSubscriptions({ pubkey, prefs, relays = [], follows = [] }: PushContext): NappSubscription[] {
+export function buildPushSubscriptions({ pubkey, prefs, relays = [], follows = [], zappers = [] }: PushContext): NappSubscription[] {
   const relayUrls = normalizeRelays(relays).slice(0, NAPP_LIMITS.relaysPerSubscription);
   if (!relayUrls.length) return [];
 
@@ -62,11 +65,21 @@ export function buildPushSubscriptions({ pubkey, prefs, relays = [], follows = [
     ? follows
     : undefined;
 
-  const filters: NostrFilter[] = getEnabledNotificationTypes(prefs).map((type) => ({
-    kinds: type.kinds,
-    '#p': [pubkey],
-    ...(authors ? { authors } : {}),
-  }));
+  // A Lightning zap receipt is signed by the recipient's LNURL provider, not
+  // the sender, and anyone can sign one, so receipts are only watched from
+  // the user's known zappers (the renderer re-checks the sender against the
+  // follow set). With no zapper known, no receipt can be told from a forgery.
+  const zapperAuthors = zappers.filter(isNostrId).slice(0, NAPP_LIMITS.filterEntries);
+  const filters: NostrFilter[] = getEnabledNotificationTypes(prefs).flatMap((type): NostrFilter[] => {
+    if (!type.kinds.includes(ZAP_RECEIPT_KIND)) {
+      return [{ kinds: type.kinds, '#p': [pubkey], ...(authors ? { authors } : {}) }];
+    }
+    const others = type.kinds.filter((kind) => kind !== ZAP_RECEIPT_KIND);
+    return [
+      ...(others.length ? [{ kinds: others, '#p': [pubkey], ...(authors ? { authors } : {}) }] : []),
+      ...(zapperAuthors.length ? [{ kinds: [ZAP_RECEIPT_KIND], '#p': [pubkey], authors: zapperAuthors }] : []),
+    ];
+  });
 
   if (!filters.length) return [];
 

@@ -8,6 +8,7 @@ import { useCurrentUser } from './useCurrentUser';
 import { useEncryptedSettings } from './useEncryptedSettings';
 import { useFollowList } from './useFollowActions';
 import { useZapReceiptCheck } from './useZapReceiptCheck';
+import { isDisplayableZap } from '@/lib/zapReceipt';
 import { parseBadgeATag } from '@/lib/badgeUtils';
 import { fetchFeedPage, type FeedCursor } from '@/lib/feedPager';
 import { LETTER_KIND } from '@/lib/letterTypes';
@@ -376,7 +377,7 @@ export function useNotifications(): NotificationData {
       if (seen.has(item.event.id)) return [];
       seen.add(item.event.id);
       const verdict = checkZap(item.event);
-      if (verdict === 'forged') return [];
+      if (!isDisplayableZap(verdict)) return [];
       return verdict === 'unverified' ? [{ ...item, unverified: true }] : [item];
     });
   }, [data?.pages, checkZap]);

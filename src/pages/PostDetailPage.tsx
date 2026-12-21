@@ -1,4 +1,5 @@
 import type { NostrEvent } from "@nostrify/nostrify";
+import { ZapReceiptGate, UnverifiedZapNotice } from "@/components/ZapReceiptGate";
 import { useNostr } from "@nostrify/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSeoMeta } from "@/hooks/useSeoMeta";
@@ -2423,7 +2424,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
       )}
 
       {/* Kind 9735 — Zap receipt: mirrors reaction card layout exactly */}
-      {isZap && (() => {
+      {isZap && <ZapReceiptGate receipt={event} fallback={<UnverifiedZapNotice className="px-4 py-3" />}>{(() => {
         const zapAmountSats = Math.floor(extractZapAmount(event) / 1000);
         const zapMsg = extractZapMessage(event);
         return (
@@ -2497,7 +2498,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
             <InteractionsModal target={event} open={interactionsOpen} onOpenChange={setInteractionsOpen} initialTab={interactionsTab} />
           </article>
         );
-      })()}
+      })()}</ZapReceiptGate>}
 
       {/* Kind 8333 — On-chain zap: render the same shape as the 9735 zap
           card above. The two rails look intentionally identical so readers

@@ -1,4 +1,6 @@
 import type React from 'react';
+import { useZapReceiptVerdict } from '@/hooks/useZapReceiptCheck';
+import { isDisplayableZap } from '@/lib/zapReceipt';
 import { type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { defineMessages, FormattedMessage, useIntl, type IntlShape, type MessageDescriptor } from 'react-intl';
@@ -1053,8 +1055,12 @@ function ReactionCommentContext({ event, className }: { event: NostrEvent; class
  * the P tag / description JSON.
  */
 function ZapCommentContext({ event, className }: { event: NostrEvent; className?: string }) {
-  const sats = useMemo(() => getZapAmountSats(event), [event]);
-  const senderPubkey = useMemo(() => getZapSenderPubkey(event), [event]);
+  // A Lightning receipt's amount and sender are only as good as its signer:
+  // until it checks out against the recipient's provider, it's just "a zap".
+  const verdict = useZapReceiptVerdict(event.kind === 9735 ? event : undefined);
+  const trusted = event.kind !== 9735 || isDisplayableZap(verdict);
+  const sats = useMemo(() => (trusted ? getZapAmountSats(event) : 0), [event, trusted]);
+  const senderPubkey = useMemo(() => (trusted ? getZapSenderPubkey(event) : ''), [event, trusted]);
   const { format: formatMoney } = useFormatMoney();
 
   const author = useAuthor(senderPubkey || undefined);
