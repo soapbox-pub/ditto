@@ -20,6 +20,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { parseBadgeDefinition, type BadgeData } from '@/lib/parseBadgeDefinition';
 import { BadgeThumbnail } from '@/components/BadgeThumbnail';
 import { parseProfileBadges } from '@/lib/parseProfileBadges';
+import { useVerifiedBadgeRefs } from '@/hooks/useVerifiedBadgeRefs';
 import { EmbeddedPeopleListCard } from '@/components/EmbeddedPeopleListCard';
 import { EmbeddedRelayListCard } from '@/components/EmbeddedRelayListCard';
 import { EmbeddedProfileCard } from '@/components/EmbeddedProfileCard';
@@ -409,7 +410,9 @@ export function EmbeddedProfileBadgesCard({ event, className }: { event: NostrEv
   const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
   const profileUrl = useProfileUrl(event.pubkey, metadata);
 
-  const badgeRefs = useMemo(() => parseProfileBadges(event), [event]);
+  const listedRefs = useMemo(() => parseProfileBadges(event), [event]);
+  // The list is the author's own claim; show only badges their issuer awarded.
+  const { refs: badgeRefs } = useVerifiedBadgeRefs(event.pubkey, listedRefs);
 
   // Fetch badge definitions for the preview
   const { data: badgeDefs } = useQuery({

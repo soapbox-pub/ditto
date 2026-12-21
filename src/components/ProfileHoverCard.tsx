@@ -20,7 +20,7 @@ import { useProfileUrl } from '@/hooks/useProfileUrl';
 import { FollowButton } from '@/components/FollowButton';
 import { BadgeThumbnail } from '@/components/BadgeThumbnail';
 import { StreakBadge } from '@/components/StreakBadge';
-import { useProfileBadges } from '@/hooks/useProfileBadges';
+import { useVerifiedProfileBadges } from '@/hooks/useVerifiedProfileBadges';
 import { useBadgeDefinitions } from '@/hooks/useBadgeDefinitions';
 import { cn } from '@/lib/utils';
 
@@ -48,7 +48,7 @@ function ProfileHoverCardBody({ pubkey }: { pubkey: string }) {
   const { data: nip05Verified } = useNip05Verify(nip05, pubkey);
   const nip05Display = nip05Verified && nip05 ? formatNip05Display(nip05) : undefined;
   const { status: userStatus, url: statusUrl, tags: statusTags } = useUserStatus(pubkey);
-  const { refs: badgeRefs } = useProfileBadges(pubkey);
+  const { refs: badgeRefs } = useVerifiedProfileBadges(pubkey);
   const firstFive = badgeRefs.slice(0, 5);
   const { badgeMap } = useBadgeDefinitions(firstFive);
 

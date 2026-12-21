@@ -96,7 +96,7 @@ import { FollowQRDialog } from '@/components/FollowQRDialog';
 import { ProfileRecoveryDialog } from '@/components/ProfileRecoveryDialog';
 import { GiveBadgeDialog } from '@/components/GiveBadgeDialog';
 import { BadgeThumbnail } from '@/components/BadgeThumbnail';
-import { useProfileBadges } from '@/hooks/useProfileBadges';
+import { useVerifiedProfileBadges } from '@/hooks/useVerifiedProfileBadges';
 import { useVerifiedBadgeRefs } from '@/hooks/useVerifiedBadgeRefs';
 import { useBadgeDefinitions } from '@/hooks/useBadgeDefinitions';
 import { ProfileTabEditModal } from '@/components/ProfileTabEditModal';
@@ -2113,8 +2113,7 @@ function ProfilePageInner() {
   }, [mediaData?.pages]);
 
   // Profile badges for bio section
-  const { refs: listedBadgeRefs } = useProfileBadges(pubkey);
-  const { refs: badgeRefs } = useVerifiedBadgeRefs(pubkey, listedBadgeRefs);
+  const { refs: badgeRefs } = useVerifiedProfileBadges(pubkey);
   const firstBadgeRefs = useMemo(() => badgeRefs.slice(0, 5), [badgeRefs]);
   const { badgeMap, isLoading: badgeDefsLoading } = useBadgeDefinitions(firstBadgeRefs);
 

@@ -17,7 +17,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import type { EmojiSelection } from '@/components/EmojiPicker';
-import { useProfileBadges } from '@/hooks/useProfileBadges';
+import { useVerifiedProfileBadges } from '@/hooks/useVerifiedProfileBadges';
 import { useBadgeDefinitions } from '@/hooks/useBadgeDefinitions';
 import { BadgeShowcaseGrid } from '@/components/BadgeShowcaseGrid';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
@@ -138,7 +138,7 @@ export function ProfileCard({
 
   const { user } = useCurrentUser();
   const isOwnProfile = !!pubkey && !!user && pubkey === user.pubkey;
-  const { refs: badgeRefs, isLoading: badgesLoading } = useProfileBadges(pubkey);
+  const { refs: badgeRefs, isLoading: badgesLoading } = useVerifiedProfileBadges(pubkey);
   const { badgeMap, isLoading: defsLoading } = useBadgeDefinitions(badgeRefs);
 
   const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });

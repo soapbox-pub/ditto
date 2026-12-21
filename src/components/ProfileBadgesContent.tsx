@@ -10,6 +10,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 
 import { parseBadgeDefinition, type BadgeData } from '@/lib/parseBadgeDefinition';
 import { parseProfileBadges } from '@/lib/parseProfileBadges';
+import { useVerifiedBadgeRefs } from '@/hooks/useVerifiedBadgeRefs';
 import { BadgeThumbnail } from '@/components/BadgeThumbnail';
 
 /** Maximum badges to show in the preview grid before truncating. */
@@ -25,7 +26,9 @@ interface ProfileBadgesContentProps {
  */
 export function ProfileBadgesContent({ event }: ProfileBadgesContentProps) {
   const { nostr } = useNostr();
-  const badgeRefs = useMemo(() => parseProfileBadges(event), [event]);
+  const listedRefs = useMemo(() => parseProfileBadges(event), [event]);
+  // The list is the author's own claim; show only badges their issuer awarded.
+  const { refs: badgeRefs, isLoading: awardsLoading } = useVerifiedBadgeRefs(event.pubkey, listedRefs);
 
   // Fetch all referenced badge definitions in a single query
   const badgeDefsQuery = useQuery({
@@ -63,7 +66,7 @@ export function ProfileBadgesContent({ event }: ProfileBadgesContentProps) {
 
   const [expanded, setExpanded] = useState(false);
 
-  if (badgeRefs.length === 0) return null;
+  if (badgeRefs.length === 0 && !awardsLoading) return null;
 
   // When overflowing, reserve one grid cell for the "+N" indicator
   const hasOverflow = badgeRefs.length > PREVIEW_LIMIT;
@@ -74,9 +77,9 @@ export function ProfileBadgesContent({ event }: ProfileBadgesContentProps) {
   return (
     <div className="mt-3 space-y-3">
       {/* Badge grid */}
-      {badgeDefsQuery.isLoading ? (
+      {awardsLoading || badgeDefsQuery.isLoading ? (
         <div className="grid grid-cols-4 sm:grid-cols-6 gap-3">
-          {badgeRefs.slice(0, visibleLimit).map((ref, idx) => (
+          {(awardsLoading ? listedRefs : badgeRefs).slice(0, visibleLimit).map((ref, idx) => (
             <div key={`${ref.aTag}-${idx}`} className="flex flex-col items-center gap-1.5">
               <Skeleton className="size-12 rounded-lg" />
               <Skeleton className="h-2.5 w-12" />
