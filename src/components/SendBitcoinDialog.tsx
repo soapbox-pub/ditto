@@ -2,7 +2,6 @@ import { profileName } from '@/lib/getDisplayName';
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { defineMessages, FormattedMessage, type IntlShape, useIntl } from 'react-intl';
-import { nip19 } from 'nostr-tools';
 import {
   AlertTriangle,
   Bitcoin,
@@ -47,6 +46,7 @@ import { useAppContext } from '@/hooks/useAppContext';
 import { useSearchProfiles, type SearchProfile } from '@/hooks/useSearchProfiles';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useNip05Resolve } from '@/hooks/useNip05Resolve';
+import { useRecipientIdentity } from '@/hooks/useRecipientIdentity';
 import { PortalContainerProvider } from '@/hooks/usePortalContainer';
 import { detectIdentifier, type IdentifierMatch } from '@/lib/nostrIdentifier';
 import { isNostrId } from '@/lib/nostrId';
@@ -1392,8 +1392,9 @@ function SelectedRecipientChip({
       ? intl.formatMessage({ id: 'sendBitcoin.recipient.spAddress', defaultMessage: 'Silent payment address' })
       : intl.formatMessage({ id: 'sendBitcoin.recipient.btcAddress', defaultMessage: 'Bitcoin address' });
 
+  const identity = useRecipientIdentity(metadata?.nip05, pubkey);
   const subtitle = pubkey
-    ? metadata?.nip05 ?? nip19.npubEncode(pubkey)
+    ? identity.text
     : `${address.slice(0, 12)}…${address.slice(-8)}`;
 
   return (
@@ -1421,7 +1422,7 @@ function SelectedRecipientChip({
         <div className="text-sm font-medium truncate">
           {pubkey ? <EmojifiedText tags={tags}>{displayName}</EmojifiedText> : displayName}
         </div>
-        <div className={cn('text-xs text-muted-foreground truncate', !pubkey && 'font-mono')}>
+        <div className={cn('text-xs text-muted-foreground truncate', (!pubkey || !identity.verified) && 'font-mono')}>
           {subtitle}
         </div>
       </div>
@@ -1453,7 +1454,7 @@ function ProfileRow({
   const intl = useIntl();
   const { metadata, pubkey } = profile;
   const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const subtitle = metadata.nip05 ?? nip19.npubEncode(pubkey);
+  const identity = useRecipientIdentity(metadata.nip05, pubkey);
 
   return (
     <button
@@ -1488,8 +1489,8 @@ function ProfileRow({
         <div className="font-semibold text-sm truncate">
           <EmojifiedText tags={profile.event.tags}>{displayName}</EmojifiedText>
         </div>
-        <div className={cn('text-xs text-muted-foreground truncate', !metadata.nip05 && 'font-mono')}>
-          {subtitle}
+        <div className={cn('text-xs text-muted-foreground truncate', !identity.verified && 'font-mono')}>
+          {identity.text}
         </div>
       </div>
     </button>
@@ -1525,11 +1526,10 @@ function IdentifierRow({
     ? profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' })
     : match.type === 'nip05' ? match.identifier : '';
 
-  const subtitle = match.type === 'nip05'
-    ? match.identifier
-    : pubkey
-      ? metadata?.nip05 ?? `${pubkey.slice(0, 8)}…${pubkey.slice(-4)}`
-      : '';
+  // A typed NIP-05 address is shown as typed: it's what resolved to this
+  // pubkey. Otherwise the profile's own claim is shown only once verified.
+  const identity = useRecipientIdentity(match.type === 'nip05' ? undefined : metadata?.nip05, pubkey);
+  const subtitle = match.type === 'nip05' ? match.identifier : pubkey ? identity.text : '';
 
   const handleClick = useCallback(() => {
     if (!pubkey) return;
@@ -1591,7 +1591,7 @@ function IdentifierRow({
             <EmojifiedText tags={author.data?.event?.tags ?? []}>{displayName}</EmojifiedText>
           )}
         </div>
-        <div className={cn('text-xs text-muted-foreground truncate', match.type !== 'nip05' && !metadata?.nip05 && 'font-mono')}>
+        <div className={cn('text-xs text-muted-foreground truncate', match.type !== 'nip05' && !identity.verified && 'font-mono')}>
           {subtitle}
         </div>
       </div>
