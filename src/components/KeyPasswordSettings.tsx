@@ -156,7 +156,8 @@ export function KeyPasswordSettings({ nsec, pubkey }: { nsec: string; pubkey: st
   const locked = useKeyLocked(pubkey);
   const minutes = useAutoLockMinutes();
 
-  const [view, setView] = useState<'closed' | 'form' | 'show'>('closed');
+  // 'verify': the current password, asked before a new backup replaces the old one.
+  const [view, setView] = useState<'closed' | 'verify' | 'form' | 'show'>('closed');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
@@ -334,10 +335,27 @@ export function KeyPasswordSettings({ nsec, pubkey }: { nsec: string; pubkey: st
             <button
               type="button"
               className="text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:underline"
-              onClick={() => setView('form')}
+              // Re-encrypting replaces the backup (and the lock's copy) with one
+              // under a password of the caller's choosing, so it takes the
+              // current password first, like revealing the key or the lock.
+              onClick={() => { setJustCreated(false); setView('verify'); }}
             >
               <FormattedMessage id="settings.profile.keyLock.newPassword" defaultMessage="Make a new one with a different password" />
             </button>
+          </div>
+        )}
+
+        {view === 'verify' && ncryptsec && (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              <FormattedMessage id="settings.profile.keyLock.currentPasswordFirst" defaultMessage="Enter your current password first." />
+            </p>
+            <PasswordCheckForm
+              ncryptsec={ncryptsec}
+              submitLabel={<FormattedMessage id="settings.profile.keyLock.continue" defaultMessage="Continue" />}
+              onPassed={() => setView('form')}
+              onCancel={() => setView('show')}
+            />
           </div>
         )}
 
