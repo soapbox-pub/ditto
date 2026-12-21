@@ -1,4 +1,5 @@
 import { profileName } from '@/lib/getDisplayName';
+import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Bird, Droplets, ExternalLink, FileText, Globe, MapPin, MessageCircle, Package, Play, Repeat2, Share2, Stars, User, Users, Wind } from 'lucide-react';
@@ -1267,9 +1268,7 @@ export function ProfilePreview({ pubkey }: { pubkey: string }) {
           {displayName}
         </p>
         {metadata?.nip05 && (
-          <p className="text-xs text-muted-foreground truncate">
-            {metadata.nip05}
-          </p>
+          <VerifiedNip05Text nip05={metadata.nip05} pubkey={pubkey} className="text-xs text-muted-foreground truncate block" />
         )}
       </div>
     </Link>

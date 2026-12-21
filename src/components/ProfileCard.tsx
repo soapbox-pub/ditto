@@ -9,6 +9,7 @@ import { BioContent } from '@/components/BioContent';
 import { FallbackImage } from '@/components/FallbackImage';
 import { cn } from '@/lib/utils';
 import { getNip05Domain, formatNip05Display } from '@/lib/nip05';
+import { useNip05Verify } from '@/hooks/useNip05Verify';
 import { ExternalFavicon } from '@/components/ExternalFavicon';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -192,6 +193,13 @@ export function ProfileCard({
 
   const nip05 = metadata.nip05;
   const nip05Domain = nip05 ? getNip05Domain(nip05) : undefined;
+  // The check is a trust mark: draw it only once the identifier resolves to
+  // this pubkey. Unverified (or still verifying) identifiers render as plain
+  // text. Skipped while editing, where the value is the user's draft.
+  const { data: nip05Verified } = useNip05Verify(
+    showNip05 && !editable ? nip05 : undefined,
+    pubkey,
+  );
 
   const addField = () => onExtraFieldsChange?.([...(extraFields ?? []), { label: '', value: '' }]);
   const removeField = (i: number) => onExtraFieldsChange?.((extraFields ?? []).filter((_, idx) => idx !== i));
@@ -361,7 +369,9 @@ export function ProfileCard({
         {/* NIP-05 */}
         {showNip05 && (editable || nip05) && (
           <div className="flex items-center gap-1 mt-2 min-w-0 text-sm text-muted-foreground ml-2">
-            <CheckCircle2 className="size-3.5 text-primary shrink-0" />
+            {!editable && nip05Verified && (
+              <CheckCircle2 className="size-3.5 text-primary shrink-0" data-testid="nip05-verified-check" />
+            )}
             {editable && nip05Focused ? (
               <input
                 type="text"

@@ -9,6 +9,7 @@
  * npub, nprofile, hex pubkey or NIP-05 address resolves straight to that
  * account, like the wallet's recipient picker.
  */
+import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { profileName } from '@/lib/getDisplayName';
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { Search, Loader2, Plus, UserPlus, Users, Check, X } from 'lucide-react';
@@ -321,7 +322,7 @@ function MemberRow({ pubkey, metadata, pictureImeta, isMember, isPending, isSele
           )}
         </div>
         {metadata?.nip05 && (
-          <div className="text-xs text-muted-foreground truncate">{metadata.nip05}</div>
+          <VerifiedNip05Text nip05={metadata.nip05} pubkey={pubkey} className="text-xs text-muted-foreground truncate block" />
         )}
       </div>
       <Button

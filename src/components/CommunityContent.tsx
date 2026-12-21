@@ -1,4 +1,5 @@
 import { profileName } from '@/lib/getDisplayName';
+import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { useMemo, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
@@ -67,7 +68,7 @@ function ModeratorRow({ pubkey }: { pubkey: string }) {
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium truncate group-hover:underline">{name}</p>
         {metadata?.nip05 && (
-          <p className="text-xs text-muted-foreground truncate">{metadata.nip05}</p>
+          <VerifiedNip05Text nip05={metadata.nip05} pubkey={pubkey} className="text-xs text-muted-foreground truncate block" />
         )}
       </div>
       <Badge variant="secondary" className="text-xs shrink-0"><FormattedMessage id="community.moderator" defaultMessage="Moderator" /></Badge>
@@ -201,7 +202,7 @@ export function CommunityContent({ event }: { event: NostrEvent }) {
           <div className="min-w-0 flex-1">
             <p className="font-medium truncate group-hover:underline">{ownerName}</p>
             {ownerMetadata?.nip05 && (
-              <p className="text-xs text-muted-foreground truncate">{ownerMetadata.nip05}</p>
+              <VerifiedNip05Text nip05={ownerMetadata.nip05} pubkey={event.pubkey} className="text-xs text-muted-foreground truncate block" />
             )}
           </div>
         </Link>
