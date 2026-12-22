@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.46.15] - 2026-12-22
+
+A security update. Zaps only count when they're real: Bitcoin zaps show up only when the sender actually paid from their own wallet, and zaps Ditto can't check are labelled and left out of totals. Apps you open in Ditto have to ask every time before touching your wallet, mini apps only run if they match what was posted, and risky downloads are saved safely.
+
+### Changed
+- On-chain Bitcoin zaps only appear, and only count, when the transaction was paid from the sender's own wallet; zaps naming someone else's payment no longer show up at all
+- Zaps that can't be checked are marked "Unverified" and left out of zap totals
+- Apps you open in Ditto ask every time before reading or changing your wallet, or sending a wallet payment request, and never offer to remember it
+- Asking to delete your wallet backup or settings now comes with a clear warning about what would be lost
+
+### Fixed
+- Security: a Bitcoin zap's amount is shown only after its transaction checks out, so nobody can claim a zap they didn't send
+- Security: each Bitcoin payment counts once, however many posts it's named on
+- Security: backdated or forged zaps no longer show up or count as real
+- Security: mini apps only run if their file matches the one that was posted
+- Security: downloaded web pages, scripts and app installers are saved as plain text on iPhone and Android
+- Security: the app's browsing data is no longer included in Android backups
+
 ## [2.46.14] - 2026-12-20
 
 Ditto now only shows check marks, badges, zaps and stream hosts that are genuine, and always shows who you're paying before you send.
