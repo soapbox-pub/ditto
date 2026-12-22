@@ -18,6 +18,28 @@ export function safeFilename(name: string): string {
   return cleaned || 'download';
 }
 
+/** Extensions a viewer opens as a document that can run script, markup that can, or an app installer. */
+const ACTIVE_CONTENT_EXT = /\.(?:html?|xht(?:ml)?|shtml|mht(?:ml)?|svgz?|[cm]?js|xml|xslt?|apks?|xapk|ipa)$/i;
+
+/**
+ * {@link safeFilename} for a file saved where other apps, or the app's own
+ * WebView, may open it: a name ending in an active-content or installable
+ * extension (`.html`, `.svg`, `.js`, `.xml`, `.apk`, …) gets `.txt` appended,
+ * so it opens as text rather than as a page or an installer. The name is the
+ * sender's choice (an attachment's imeta `alt`, or its URL).
+ */
+export function inertFilename(name: string): string {
+  // Trailing dots and spaces are dropped first: `page.html.` is still a page to some viewers.
+  const base = safeFilename(name).replace(/[.\s]+$/, '') || 'download';
+  return ACTIVE_CONTENT_EXT.test(base) ? `${base}.txt` : base;
+}
+
+/** The name to save a file under here: {@link inertFilename} on native, {@link safeFilename} on the web. */
+function savedFilename(name: string): string {
+  // The web download keeps the name: the browser saves it outside any origin.
+  return Capacitor.isNativePlatform() ? inertFilename(name) : safeFilename(name);
+}
+
 /**
  * Download a text file to the user's device.
  *
@@ -72,10 +94,11 @@ export function bytesToBase64(bytes: Uint8Array): string {
  *
  * Mirrors {@link downloadTextFile} for raw bytes: the `<a download>` blob trick
  * on the web, and a base64 `Filesystem.writeFile` to Documents on native (where
- * the anchor pattern silently fails in WKWebView).
+ * the anchor pattern silently fails in WKWebView). On native a page, script,
+ * markup or installer name is saved as text ({@link inertFilename}).
  */
 export async function downloadBinaryFile(filename: string, bytes: Uint8Array): Promise<void> {
-  filename = safeFilename(filename);
+  filename = savedFilename(filename);
   if (Capacitor.isNativePlatform()) {
     const { Filesystem, Directory } = await import('@capacitor/filesystem');
     // No `encoding` → Capacitor treats `data` as base64.
@@ -183,7 +206,8 @@ export function filenameFromUrl(url: string): string {
  *   there is no client-side way to force a download of an unreadable resource.
  */
 export async function downloadUrl(url: string, filename?: string): Promise<'downloaded' | 'opened'> {
-  const name = safeFilename(filename ?? filenameFromUrl(url));
+  // On native a page, script, markup or installer name gets `.txt` appended.
+  const name = savedFilename(filename ?? filenameFromUrl(url));
 
   if (Capacitor.getPlatform() === 'android') {
     try {

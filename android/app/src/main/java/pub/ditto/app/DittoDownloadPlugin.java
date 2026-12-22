@@ -78,7 +78,8 @@ public class DittoDownloadPlugin extends Plugin {
             return;
         }
 
-        String safeName = safeFilename(filename);
+        // The name is the sender's: a page, script, markup or installer goes in as text.
+        String safeName = inertFilename(filename);
 
         try {
             DownloadManager.Request request = new DownloadManager.Request(uri);
@@ -208,5 +209,22 @@ public class DittoDownloadPlugin extends Plugin {
                 .trim();
         if (cleaned.length() > 200) cleaned = cleaned.substring(0, 200);
         return cleaned.isEmpty() ? "download" : cleaned;
+    }
+
+    /** Extensions opened as a document that can run script, markup that can, or an app installer. */
+    private static final java.util.regex.Pattern ACTIVE_CONTENT_EXT = java.util.regex.Pattern.compile(
+            "\\.(?:html?|xht(?:ml)?|shtml|mht(?:ml)?|svgz?|[cm]?js|xml|xslt?|apks?|xapk|ipa)$",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * {@link #safeFilename} with trailing dots and spaces dropped, and {@code .txt}
+     * appended to a name ending in an active-content or installable extension,
+     * so a file another app opens from Downloads opens as text. Mirrors
+     * {@code inertFilename} in {@code src/lib/downloadFile.ts}.
+     */
+    static String inertFilename(String name) {
+        String base = safeFilename(name).replaceAll("[.\\s]+$", "");
+        if (base.isEmpty()) base = "download";
+        return ACTIVE_CONTENT_EXT.matcher(base).find() ? base + ".txt" : base;
     }
 }
