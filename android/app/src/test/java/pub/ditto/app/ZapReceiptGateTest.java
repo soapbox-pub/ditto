@@ -56,6 +56,20 @@ public class ZapReceiptGateTest {
     }
 
     @Test
+    public void dropsReceiptWhoseRequestZapsAnotherEvent() throws Exception {
+        JSONObject event = receipt(ZAPPER, USER, USER);
+        JSONArray tags = event.getJSONArray("tags");
+        JSONObject request = new JSONObject(tags.getJSONArray(2).getString(1));
+        request.getJSONArray("tags").put(new JSONArray().put("e").put("1".repeat(64)));
+        tags.put(2, new JSONArray().put("description").put(request.toString()));
+        tags.put(new JSONArray().put("e").put("2".repeat(64)));
+        assertFalse(ZapReceiptGate.allows(event, ZAPPERS));
+
+        tags.put(tags.length() - 1, new JSONArray().put("e").put("1".repeat(64)));
+        assertTrue(ZapReceiptGate.allows(event, ZAPPERS));
+    }
+
+    @Test
     public void dropsReceiptWithoutARequest() throws Exception {
         JSONObject event = new JSONObject()
                 .put("kind", 9735)

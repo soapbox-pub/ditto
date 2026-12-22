@@ -1,5 +1,6 @@
 import type { NostrEvent } from "@nostrify/nostrify";
-import { ZapReceiptGate } from "@/components/ZapReceiptGate";
+import { UnverifiedZapLabel, ZapReceiptGate } from "@/components/ZapReceiptGate";
+import { UnverifiedZapContext, useIsUnverifiedZap } from "@/contexts/UnverifiedZapContext";
 import { EmbedExpandContext } from '@/contexts/EmbedExpandContext';
 import {
   Award,
@@ -569,6 +570,10 @@ const NoteCardImpl = memo(function NoteCardImpl({
   // its self-reported `amount` tag.
   const ownZapSats = useZapAmountSats(isZap ? event : undefined) ?? 0;
   const zappedBySats = useZapAmountSats(zappedBy?.event) ?? 0;
+  // A Lightning receipt `NoteCard` let through as unverified: its sender and
+  // amount are labelled as such wherever they're shown.
+  const zapUnverified = useIsUnverifiedZap();
+  const unverifiedZapLabel = zapUnverified ? <UnverifiedZapLabel /> : null;
   const isProfile = event.kind === 0;
   const isBlobbiState = event.kind === 31124;
   // Read the two tags needed for the interact gate directly instead of importing
@@ -1165,10 +1170,15 @@ const NoteCardImpl = memo(function NoteCardImpl({
       iconClassName="text-amber-500"
       action={intl.formatMessage({ id: "noteCard.wrapper.zapped", defaultMessage: "zapped" })}
       actionEvent={zappedBy.event}
-      extra={zappedBySats > 0 ? (
-        <span className="font-semibold text-amber-500">
-          {formatMoney(zappedBySats)}
-        </span>
+      extra={zappedBySats > 0 || unverifiedZapLabel ? (
+        <>
+          {zappedBySats > 0 && (
+            <span className="font-semibold text-amber-500">
+              {formatMoney(zappedBySats)}
+            </span>
+          )}
+          {unverifiedZapLabel}
+        </>
       ) : undefined}
     />
   ) : repostedBy ? (
@@ -1355,6 +1365,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
                 <Zap className="size-3.5 fill-amber-500" />
                 {zapAmountSats > 0 ? formatMoney(zapAmountSats) : <FormattedMessage id="noteCard.zappedBadge" defaultMessage="zapped" />}
               </span>
+              {unverifiedZapLabel}
             </div>
             <div className="flex items-center gap-1 text-sm text-muted-foreground min-w-0 pr-2">
               {zapSenderNip05 && zapSenderNip05Pending && <Skeleton className="h-3 w-24" />}
@@ -1420,10 +1431,15 @@ const NoteCardImpl = memo(function NoteCardImpl({
           iconClassName="text-amber-500"
           action={intl.formatMessage({ id: "noteCard.wrapper.zapped", defaultMessage: "zapped" })}
           actionEvent={event}
-          extra={zapSats > 0 ? (
-            <span className="font-semibold text-amber-500">
-              {formatMoney(zapSats)}
-            </span>
+          extra={zapSats > 0 || unverifiedZapLabel ? (
+            <>
+              {zapSats > 0 && (
+                <span className="font-semibold text-amber-500">
+                  {formatMoney(zapSats)}
+                </span>
+              )}
+              {unverifiedZapLabel}
+            </>
           ) : undefined}
         />
         {/* Recipient's profile header — matches the normal kind-1 author block. */}
@@ -1602,10 +1618,15 @@ const NoteCardImpl = memo(function NoteCardImpl({
               ? intl.formatMessage({ id: "noteCard.actor.zappedPeople", defaultMessage: "zapped {count, plural, one {# person} other {# people}}" }, { count: zapRecipients.length })
               : intl.formatMessage({ id: "noteCard.actor.zapped", defaultMessage: "zapped" })}
             timestampLabel={timeAgo(event.created_at, intl)}
-            extra={zapAmountSats > 0 ? (
-              <span className="text-sm font-semibold text-amber-500 shrink-0">
-                {formatMoney(zapAmountSats)}
-              </span>
+            extra={zapAmountSats > 0 || unverifiedZapLabel ? (
+              <>
+                {zapAmountSats > 0 && (
+                  <span className="text-sm font-semibold text-amber-500 shrink-0">
+                    {formatMoney(zapAmountSats)}
+                  </span>
+                )}
+                {unverifiedZapLabel}
+              </>
             ) : undefined}
           />
         }
@@ -1785,7 +1806,9 @@ export function NoteCard(props: NoteCardProps) {
       fallback={<BrokenEventFallback className={props.className} />}
       resetKeys={[props.event.id]}
     >
-      {receipt ? <ZapReceiptGate receipt={receipt}>{card}</ZapReceiptGate> : card}
+      {receipt ? (
+        <ZapReceiptGate receipt={receipt} target={receipt === props.event ? undefined : props.event}>{card}</ZapReceiptGate>
+      ) : <UnverifiedZapContext.Provider value={false}>{card}</UnverifiedZapContext.Provider>}
     </ErrorBoundary>
   );
 }

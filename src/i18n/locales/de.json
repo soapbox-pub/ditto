@@ -6123,6 +6123,7 @@
   "zapMenu.zapAuthor": "Autor zappen",
   "zapReceipt.forged": "Dieser Zap ist nicht von der Wallet des Empfängers signiert, daher ist ihm nicht zu trauen.",
   "zapReceipt.onchainUnverified": "Dieser On-Chain-Zap ließ sich nicht anhand seiner Bitcoin-Transaktion prüfen, daher ist ihm nicht zu trauen.",
+  "zapReceipt.unverified.title": "Diese Quittung wurde nicht von einem bekannten Lightning-Anbieter des Empfängers signiert, daher könnten Absender und Betrag erfunden sein.",
   "zapSuccess.bitcoinSent": "Bitcoin gesendet",
   "zapSuccess.donationSent": "Spende gesendet",
   "zapSuccess.done": "Fertig",

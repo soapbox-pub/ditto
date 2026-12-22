@@ -1,4 +1,6 @@
 import type { NostrEvent } from "@nostrify/nostrify";
+import { UnverifiedZapLabel } from '@/components/ZapReceiptGate';
+import { useIsUnverifiedZap } from '@/contexts/UnverifiedZapContext';
 import { Zap } from "lucide-react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { Link } from "react-router-dom";
@@ -40,6 +42,7 @@ interface StandaloneZapBodyProps {
  * recipient, since a quoted profile would repeat the same person.
  */
 export function StandaloneZapBody({ event, sender, amountSats, message, recipient, zappedEventId }: StandaloneZapBodyProps) {
+  const unverified = useIsUnverifiedZap();
   const intl = useIntl();
   const { format: formatMoney } = useFormatMoney();
   const target = useEvent(zappedEventId, undefined, recipient);
@@ -81,6 +84,7 @@ export function StandaloneZapBody({ event, sender, amountSats, message, recipien
             )}
             {amountSats > 0 && <span className="text-sm text-muted-foreground">·</span>}
             <span className="text-sm text-muted-foreground whitespace-nowrap">{timeAgo(event.created_at, intl)}</span>
+            {unverified && <UnverifiedZapLabel />}
           </div>
         </div>
       </div>

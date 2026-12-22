@@ -34,6 +34,12 @@ export interface ZapEntry {
   createdAt: number;
   /** The kind 9735 receipt, for checking who signed it. */
   receipt: NostrEvent;
+  /**
+   * Set when the receipt can't be checked against a provider of the
+   * author's (see `judgeZapReceipt`): shown labelled, never counted in a
+   * total.
+   */
+  unverified?: boolean;
 }
 
 export interface QuoteEntry {
@@ -120,9 +126,10 @@ export function extractZapMessage(event: NostrEvent): string {
  * lightning providers (see `useZapReceiptCheck`), since anyone can publish a
  * kind 9735 tagging the event. That check fetches the author's LNURL from the
  * viewer's device, so only pass `author` when the viewer has asked to see the
- * zaps; without it no zaps are returned.
+ * zaps; without it no zaps are returned. Pass the event's `createdAt` too, so
+ * a receipt dated before the event is dropped as forged.
  */
-export function useEventInteractions(eventId: string | undefined, author: string | undefined) {
+export function useEventInteractions(eventId: string | undefined, author: string | undefined, createdAt?: number) {
   const { nostr } = useNostr();
   const { checkZap } = useZapReceiptCheck(author);
 
@@ -233,10 +240,19 @@ export function useEventInteractions(eventId: string | undefined, author: string
   });
 
   const { data: raw } = query;
-  const data = useMemo(() => raw && {
-    ...raw,
-    zaps: raw.zaps.filter(({ receipt }) => isZapToAuthor(receipt, author) && isDisplayableZap(checkZap(receipt))),
-  }, [raw, author, checkZap]);
+  const data = useMemo(() => {
+    if (!raw) return raw;
+    const target = createdAt === undefined ? undefined : { created_at: createdAt };
+    return {
+      ...raw,
+      zaps: raw.zaps.flatMap((zap) => {
+        if (!isZapToAuthor(zap.receipt, author)) return [];
+        const verdict = checkZap(zap.receipt, target);
+        if (!isDisplayableZap(verdict)) return [];
+        return verdict === 'unverified' ? [{ ...zap, unverified: true }] : [zap];
+      }),
+    };
+  }, [raw, author, createdAt, checkZap]);
 
   return { ...query, data };
 }

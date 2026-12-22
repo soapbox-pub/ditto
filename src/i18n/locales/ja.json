@@ -6123,6 +6123,7 @@
   "zapMenu.zapAuthor": "作成者にザップ",
   "zapReceipt.forged": "このZapは受取人のウォレットによる署名がないため、信頼できません。",
   "zapReceipt.onchainUnverified": "このオンチェーンZapはBitcoinトランザクションで検証できなかったため、信頼できません。",
+  "zapReceipt.unverified.title": "このレシートは受取人の既知のLightningプロバイダーによる署名がないため、送信者と金額が偽物の可能性があります。",
   "zapSuccess.bitcoinSent": "ビットコインを送りました",
   "zapSuccess.donationSent": "寄付を送りました",
   "zapSuccess.done": "完了",

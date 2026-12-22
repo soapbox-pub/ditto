@@ -33,6 +33,7 @@ import { useProfileUrl } from '@/hooks/useProfileUrl';
 import { countZapRecipients, getZapAmountSats, getZapSenderPubkey } from '@/lib/zapHelpers';
 import { onchainZapAmountFor, useVerifiedOnchainZaps } from '@/hooks/useOnchainZaps';
 import { useZapAmountSats } from '@/hooks/useZapAmountSats';
+import { UnverifiedZapLabel } from '@/components/ZapReceiptGate';
 import { useFormatMoney } from '@/hooks/useFormatMoney';
 import { encodeEventAddress } from '@/lib/encodeEvent';
 import { cn } from '@/lib/utils';
@@ -888,7 +889,7 @@ function ZapNotification({ item, isNew }: { item: NotificationItem; isNew: boole
           action={
             <>
               <ActionLink event={event}>{actionText}</ActionLink>
-              {item.unverified && <UnverifiedZapLabel />}
+              {item.unverified && <UnverifiedZapLabel own />}
             </>
           }
         />
@@ -897,25 +898,6 @@ function ZapNotification({ item, isNew }: { item: NotificationItem; isNew: boole
         ? <ZapRecipientCard recipientPubkey={recipientPubkey} timestamp={event.created_at} />
         : <ReferencedNoteCard item={item} />}
     </NotificationWrapper>
-  );
-}
-
-/**
- * Marks a zap receipt that wasn't signed by any lightning provider this
- * device knows for the user, so its sender and amount may be made up.
- */
-function UnverifiedZapLabel() {
-  const intl = useIntl();
-  return (
-    <span
-      className="ml-1.5 rounded-full border border-border px-1.5 py-0.5 text-xs text-muted-foreground"
-      title={intl.formatMessage({
-        id: 'notifications.zapUnverified.title',
-        defaultMessage: 'This receipt was not signed by a known lightning provider of yours, so the sender and amount may be made up.',
-      })}
-    >
-      <FormattedMessage id="notifications.zapUnverified" defaultMessage="Unverified" />
-    </span>
   );
 }
 

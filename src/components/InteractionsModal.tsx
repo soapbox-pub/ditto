@@ -24,6 +24,7 @@ import { formatNumber } from '@/lib/formatNumber';
 import { useFormatMoney } from '@/hooks/useFormatMoney';
 import { cn } from '@/lib/utils';
 import { MenuDivider } from '@/components/ActionMenu';
+import { UnverifiedZapLabel } from '@/components/ZapReceiptGate';
 
 export type InteractionTab = 'reposts' | 'quotes' | 'reactions' | 'zaps';
 
@@ -47,6 +48,8 @@ interface UnifiedZap {
   /** Pubkey + event id used for the source-event nevent link. */
   linkPubkey: string;
   linkEventId: string;
+  /** A Lightning receipt that couldn't be checked: labelled, and left out of the total. */
+  unverified?: boolean;
 }
 
 interface InteractionsModalProps {
@@ -63,7 +66,7 @@ interface InteractionsModalProps {
 export function InteractionsModal({ target, open, onOpenChange, initialTab = 'reposts' }: InteractionsModalProps) {
   const intl = useIntl();
   const [activeTab, setActiveTab] = useState<InteractionTab>(initialTab);
-  const { data, isLoading } = useEventInteractions(open ? target.id : undefined, open ? target.pubkey : undefined);
+  const { data, isLoading } = useEventInteractions(open ? target.id : undefined, open ? target.pubkey : undefined, target.created_at);
   const { zaps: onchainZaps, isLoading: isLoadingOnchain } = useOnchainZaps(
     open ? target : undefined,
   );
@@ -301,7 +304,9 @@ function ZapsTab({ zaps }: { zaps: UnifiedZap[] }) {
     return <EmptyState message={defineMessage({ id: 'interactionsModal.empty.zaps', defaultMessage: 'No zaps yet' })} />;
   }
 
-  const totalSats = zaps.reduce((sum, z) => sum + z.amountSats, 0);
+  // Unverified receipts are listed (labelled) but never counted.
+  const counted = zaps.filter((z) => !z.unverified);
+  const totalSats = counted.reduce((sum, z) => sum + z.amountSats, 0);
 
   return (
     <div>
@@ -313,7 +318,7 @@ function ZapsTab({ zaps }: { zaps: UnifiedZap[] }) {
           <FormattedMessage
             id="interactionsModal.zapTotal"
             defaultMessage="from {count, plural, one {# zap} other {# zaps}}"
-            values={{ count: zaps.length }}
+            values={{ count: counted.length }}
           />
         </span>
       </div>
@@ -454,6 +459,7 @@ function ZapRow({ zap }: { zap: UnifiedZap }) {
           {metadata?.nip05 && (
             <VerifiedNip05Text nip05={metadata.nip05} pubkey={zap.senderPubkey} className="text-xs text-muted-foreground truncate" />
           )}
+          {zap.unverified && <UnverifiedZapLabel className="ml-0" />}
         </div>
         {zap.message && (
           <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{zap.message}</p>
@@ -485,6 +491,7 @@ function mergeZaps(lightning: ZapEntry[], onchain: OnchainZapEntry[]): UnifiedZa
     createdAt: z.createdAt,
     linkPubkey: z.senderPubkey,
     linkEventId: z.eventId,
+    unverified: z.unverified,
   }));
 
   const btcRows: UnifiedZap[] = onchain.map((z) => ({

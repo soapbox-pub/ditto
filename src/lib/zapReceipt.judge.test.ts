@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { testZapReceipt } from '@/test/zapFixtures';
-import { isDisplayableZap, judgeZapReceipt } from './zapReceipt';
+import { isCountableZap, isDisplayableZap, judgeZapReceipt } from './zapReceipt';
 
 const RECIPIENT = 'a'.repeat(64);
 const ZAPPER = 'b'.repeat(64);
@@ -21,9 +21,34 @@ describe('judgeZapReceipt', () => {
     expect(isDisplayableZap(verdict)).toBe(false);
   });
 
-  it('marks an unknown signer older than the profile as unverified', () => {
+  it('marks an unknown signer older than the profile as unverified, shown but never counted', () => {
     const event = testZapReceipt({ signer: ATTACKER, recipient: RECIPIENT, createdAt: 50 });
-    expect(judgeZapReceipt(event, { zappers, pending: false, profileCreatedAt: 100 })).toBe('unverified');
+    const verdict = judgeZapReceipt(event, { zappers, pending: false, profileCreatedAt: 100 });
+    expect(verdict).toBe('unverified');
+    expect(isDisplayableZap(verdict)).toBe(true);
+    expect(isCountableZap(verdict)).toBe(false);
+  });
+
+  it('marks every receipt unverified when the recipient has no known zapper', () => {
+    const event = testZapReceipt({ signer: ATTACKER, recipient: RECIPIENT });
+    expect(judgeZapReceipt(event, { zappers: undefined, pending: false, profileCreatedAt: 100 })).toBe('unverified');
+    expect(judgeZapReceipt(event, { zappers: new Set(), pending: false, profileCreatedAt: 100 })).toBe('unverified');
+  });
+
+  it('rejects a receipt dated before the event it zaps, even from the zapper', () => {
+    const event = testZapReceipt({ signer: ZAPPER, recipient: RECIPIENT, createdAt: 50 });
+    const state = { zappers, pending: false, profileCreatedAt: 100 };
+    expect(judgeZapReceipt(event, state, { created_at: 60 })).toBe('forged');
+    expect(judgeZapReceipt(event, state, { created_at: 40 })).toBe('genuine');
+    const unknown = testZapReceipt({ signer: ATTACKER, recipient: RECIPIENT, createdAt: 50 });
+    expect(judgeZapReceipt(unknown, state, { created_at: 60 })).toBe('forged');
+  });
+
+  it('counts only genuine receipts', () => {
+    expect(isCountableZap('genuine')).toBe(true);
+    expect(isCountableZap('unverified')).toBe(false);
+    expect(isCountableZap('pending')).toBe(false);
+    expect(isCountableZap('forged')).toBe(false);
   });
 
   it('withholds receipts while the zapper is still being looked up', () => {

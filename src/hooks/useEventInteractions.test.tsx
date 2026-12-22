@@ -16,11 +16,18 @@ const PROVIDER = 'b'.repeat(64);
 const ATTACKER = 'c'.repeat(64);
 const SENDER = 'd'.repeat(64);
 const POST = 'e'.repeat(64);
+const UNKNOWN = '9'.repeat(64);
 
-// The author's lightning provider is PROVIDER; anything else is forged.
+// The author's lightning provider is PROVIDER; UNKNOWN can't be told from an
+// old provider (unverified); anything else, or anything dated before the
+// target, is forged.
 vi.mock('@/hooks/useZapReceiptCheck', () => ({
   useZapReceiptCheck: (pubkey: string | undefined) => ({
-    checkZap: (event: NostrEvent) => (pubkey && event.pubkey !== PROVIDER ? 'forged' : 'genuine'),
+    checkZap: (event: NostrEvent, target?: { created_at: number }) => {
+      if (target && event.created_at < target.created_at) return 'forged';
+      if (!pubkey || event.pubkey === PROVIDER) return 'genuine';
+      return event.pubkey === UNKNOWN ? 'unverified' : 'forged';
+    },
     key: 'test',
   }),
 }));
@@ -63,6 +70,24 @@ describe('useEventInteractions zaps', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.zaps.map((z) => z.eventId)).toEqual(['1'.repeat(64)]);
+  });
+
+  it('flags unverified receipts and drops ones dated before the post', async () => {
+    query.mockResolvedValue([
+      receipt('1'.repeat(64), PROVIDER, AUTHOR),
+      receipt('4'.repeat(64), UNKNOWN, AUTHOR),
+    ]);
+    const { result } = renderHook(() => useEventInteractions(POST, AUTHOR, 500), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.zaps.map((z) => [z.eventId, !!z.unverified])).toEqual([
+      ['1'.repeat(64), false],
+      ['4'.repeat(64), true],
+    ]);
+
+    const late = renderHook(() => useEventInteractions(POST, AUTHOR, 5000), { wrapper });
+    await waitFor(() => expect(late.result.current.isSuccess).toBe(true));
+    expect(late.result.current.data?.zaps).toEqual([]);
   });
 
   it('returns no zaps when no author is given', async () => {

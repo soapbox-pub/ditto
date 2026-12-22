@@ -13,8 +13,13 @@ import java.util.Set;
  * their LNURL endpoint advertises). The web app resolves those and hands them
  * over with the subscriptions ({@code zappers}); with none known, no receipt
  * can be told from a forgery and none is shown. The receipt must also embed a
- * kind 9734 zap request that names the same recipient, as the in-app check
- * ({@code isValidZapReceipt} in {@code src/lib/zapReceipt.ts}) requires.
+ * kind 9734 zap request that names the same recipient and zapped event, as
+ * the in-app check ({@code isValidZapReceipt} in {@code src/lib/zapReceipt.ts})
+ * requires. With no zapper known the web app judges a receipt
+ * {@code unverified}: it may be listed with a label but never notifies or
+ * counts, which is why none passes here. (The web app also rejects a receipt
+ * dated before the event it zaps; the service doesn't fetch that event, and
+ * only receipts from the user's own zappers reach this far.)
  *
  * Everything that isn't a kind 9735 passes.
  */
@@ -40,6 +45,9 @@ final class ZapReceiptGate {
         }
         if (request.optInt("kind") != 9734) return false;
         if (!recipient.equals(tagValue(request.optJSONArray("tags"), "p"))) return false;
+
+        String target = tagValue(request.optJSONArray("tags"), "e");
+        if (target != null && !target.equals(tagValue(event.optJSONArray("tags"), "e"))) return false;
 
         String sender = tagValue(event.optJSONArray("tags"), "P");
         return sender == null || sender.equals(request.optString("pubkey"));

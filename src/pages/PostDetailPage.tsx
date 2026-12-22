@@ -1,5 +1,5 @@
 import type { NostrEvent } from "@nostrify/nostrify";
-import { ZapReceiptGate, UnverifiedZapNotice } from "@/components/ZapReceiptGate";
+import { ZapReceiptGate, UnverifiedZapNotice, UnverifiedZapMark } from "@/components/ZapReceiptGate";
 import { useNostr } from "@nostrify/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSeoMeta } from "@/hooks/useSeoMeta";
@@ -2473,6 +2473,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
                         {formatMoney(zapAmountSats)}
                       </span>
                     )}
+                    <UnverifiedZapMark />
                   </>
                 )}
               </div>

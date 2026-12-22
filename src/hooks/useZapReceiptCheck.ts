@@ -50,13 +50,15 @@ function readKnownZappers(key: string): string[] {
  *   Newer ones are `forged`.
  *
  * Receipts are `pending` while the recipient's profile and LNURL endpoints
- * load, and `genuine` if there turns out to be no provider to check against
- * (no lightning address, endpoint unreachable, or zaps not supported).
- * Malformed receipts are `forged`. Non-zap events are always `genuine`.
+ * load. If there's no provider to check against right now (no lightning
+ * address, endpoint unreachable, or zaps not supported), the providers this
+ * device remembers for them still apply; with none, every receipt is
+ * `unverified`. Malformed receipts, and receipts dated before the `target`
+ * they zap, are `forged`. Non-zap events are always `genuine`.
  * `key` changes whenever the check does, for query keys.
  */
 export function useZapReceiptCheck(pubkey: string | undefined): {
-  checkZap: (event: NostrEvent) => ZapReceiptVerdict;
+  checkZap: (event: NostrEvent, target?: { created_at: number }) => ZapReceiptVerdict;
   key: string;
   /** Every zapper pubkey known for `pubkey` (current and remembered), once resolved. */
   zappers: string[] | undefined;
@@ -80,12 +82,14 @@ export function useZapReceiptCheck(pubkey: string | undefined): {
       if (lud06) sources.push({ lud06 });
       const results = await Promise.allSettled(sources.map((source) => resolveZapper(source, signal)));
       const current = results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
-      if (!current.length || !pubkey) return null;
+      if (!pubkey) return null;
 
       // Remember every provider seen for this account, so their receipts
-      // stay valid after a switch.
+      // stay valid after a switch (or while the current one is unreachable).
       const key = knownZappersKey(config.appId, pubkey);
-      const known = [...new Set([...readKnownZappers(key), ...current])];
+      const remembered = readKnownZappers(key);
+      if (!current.length) return remembered.length ? remembered : null;
+      const known = [...new Set([...remembered, ...current])];
       try {
         localStorage.setItem(key, JSON.stringify(known));
       } catch {
@@ -95,19 +99,30 @@ export function useZapReceiptCheck(pubkey: string | undefined): {
     },
   });
 
-  const zapperSet = useMemo(() => (zappers ? new Set(zappers) : undefined), [zappers]);
-
   const lookupEnabled = !!pubkey && !!(lud16 || lud06);
+
+  // With no lightning address to look up, the providers this device saw for
+  // them before are all there is to check against.
+  const rememberedZappers = useMemo(
+    () => (pubkey && !lookupEnabled && !author.isLoading ? getKnownZappers(config.appId, pubkey) : []),
+    [pubkey, lookupEnabled, author.isLoading, config.appId],
+  );
+  const effectiveZappers = lookupEnabled ? zappers : rememberedZappers.length ? rememberedZappers : null;
+  const zapperSet = useMemo(() => (effectiveZappers ? new Set(effectiveZappers) : undefined), [effectiveZappers]);
+
   const pending = !!pubkey && (author.isLoading || (lookupEnabled && zappersPending));
 
   const checkZap = useCallback(
-    (event: NostrEvent): ZapReceiptVerdict => judgeZapReceipt(event, { zappers: zapperSet, pending, profileCreatedAt }),
+    (event: NostrEvent, target?: { created_at: number }): ZapReceiptVerdict =>
+      judgeZapReceipt(event, { zappers: zapperSet, pending, profileCreatedAt }, target),
     [zapperSet, pending, profileCreatedAt],
   );
 
-  const key = pending ? 'pending' : zappers ? `${zappers.slice().sort().join(',')}@${profileCreatedAt ?? 0}` : 'any';
+  const key = pending
+    ? 'pending'
+    : effectiveZappers ? `${effectiveZappers.slice().sort().join(',')}@${profileCreatedAt ?? 0}` : 'none';
 
-  return { checkZap, key, zappers: zappers ?? undefined, pending };
+  return { checkZap, key, zappers: effectiveZappers ?? undefined, pending };
 }
 
 /**
@@ -115,11 +130,14 @@ export function useZapReceiptCheck(pubkey: string | undefined): {
  * recipient it names. For cards that show a single receipt (feed zaps,
  * embeds, the receipt's own page).
  */
-export function useZapReceiptVerdict(event: NostrEvent | undefined): ZapReceiptVerdict {
+export function useZapReceiptVerdict(
+  event: NostrEvent | undefined,
+  target?: { created_at: number },
+): ZapReceiptVerdict {
   const recipient = event?.kind === 9735 ? zapReceiptRecipient(event) : undefined;
   const { checkZap } = useZapReceiptCheck(recipient);
   if (!event) return 'pending';
   if (event.kind !== 9735) return 'genuine';
   if (!recipient) return 'forged';
-  return checkZap(event);
+  return checkZap(event, target);
 }

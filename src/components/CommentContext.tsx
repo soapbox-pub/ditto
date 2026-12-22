@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useVerifiedOnchainZap } from '@/hooks/useOnchainZaps';
 import { useZapReceiptVerdict } from '@/hooks/useZapReceiptCheck';
-import { isDisplayableZap } from '@/lib/zapReceipt';
+import { isCountableZap } from '@/lib/zapReceipt';
 import { type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { defineMessages, FormattedMessage, useIntl, type IntlShape, type MessageDescriptor } from 'react-intl';
@@ -1057,12 +1057,13 @@ function ReactionCommentContext({ event, className }: { event: NostrEvent; class
  */
 function ZapCommentContext({ event, className }: { event: NostrEvent; className?: string }) {
   // A Lightning receipt's amount and sender are only as good as its signer:
-  // until it checks out against the recipient's provider, it's just "a zap".
+  // until it checks out against the recipient's provider, it's just "a zap"
+  // (an unverified one stays that way: its sender and amount may be made up).
   // An on-chain zap's are only as good as its transaction: until that's
   // verified to pay the recipients, it's just "a zap" too.
   const verdict = useZapReceiptVerdict(event.kind === 9735 ? event : undefined);
   const onchain = useVerifiedOnchainZap(event.kind === 8333 ? event : undefined);
-  const trusted = event.kind === 9735 ? isDisplayableZap(verdict) : event.kind === 8333 ? !!onchain : true;
+  const trusted = event.kind === 9735 ? isCountableZap(verdict) : event.kind === 8333 ? !!onchain : true;
   const sats = useMemo(
     () => (!trusted ? 0 : event.kind === 8333 ? onchain?.amountSats ?? 0 : getZapAmountSats(event)),
     [event, trusted, onchain],

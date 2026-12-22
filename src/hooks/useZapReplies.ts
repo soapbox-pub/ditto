@@ -69,8 +69,8 @@ export function useZapReplies(event: NostrEvent | undefined) {
 
   const author = event?.pubkey;
   const data = useMemo(
-    () => query.data?.filter((e) => zapReceiptRecipient(e) === author && isDisplayableZap(checkZap(e))),
-    [query.data, author, checkZap],
+    () => query.data?.filter((e) => zapReceiptRecipient(e) === author && isDisplayableZap(checkZap(e, event))),
+    [query.data, author, checkZap, event],
   );
 
   return { ...query, data };

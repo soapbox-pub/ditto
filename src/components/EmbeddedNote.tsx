@@ -1,5 +1,5 @@
 import { lazy, type ReactNode, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ZapReceiptGate, UnverifiedZapNotice } from '@/components/ZapReceiptGate';
+import { ZapReceiptGate, UnverifiedZapMark, UnverifiedZapNotice } from '@/components/ZapReceiptGate';
 import { Link, useNavigate } from 'react-router-dom';
 import { nip19 } from 'nostr-tools';
 import type { NostrEvent } from '@nostrify/nostrify';
@@ -845,6 +845,7 @@ function EmbeddedZapCard({ event, className, disableHoverCards }: { event: Nostr
                 verb: (chunks: ReactNode[]) => <span className="text-sm text-muted-foreground">{chunks}</span>,
               }}
             />
+            <UnverifiedZapMark className="ml-0" />
             <span className="text-xs text-muted-foreground shrink-0">
               · {timeAgo(event.created_at, intl)}
             </span>
