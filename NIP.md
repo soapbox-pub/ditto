@@ -151,7 +151,9 @@ When a client needs to attribute a multi-recipient event to one specific recipie
 
 **Sender/recipient identity:** Clients SHOULD reject events where the sender's pubkey (`event.pubkey`) appears in **any** `p` tag. Self-zaps are trivial to fabricate (the sender already controls the destination address) and contribute nothing meaningful to zap totals.
 
-**Deduplication:** Clients SHOULD deduplicate events that reference the same `txid` (an attacker could publish many events pointing at one real transaction). One kind 8333 event per (txid, target) pair is canonical — when multiple events reference the same `txid` for the same target, the earliest is preferred.
+Anyone can publish a kind 8333 naming someone else's transaction, so clients MUST NOT credit `event.pubkey` as the sender unless at least one of the transaction's inputs spends from the sender's derived Taproot address. Events that fail this check SHOULD be discarded (Ditto discards them).
+
+**Deduplication:** One transaction is one zap. Clients SHOULD deduplicate events that reference the same `txid` across **all** targets (a sender could otherwise publish many events pointing at one real transaction). Among the events for a `txid` whose author funded the transaction, the earliest (`created_at`, then lowest id) is canonical; events from authors who didn't fund it never displace it.
 
 **Network scope:** This specification applies to Bitcoin **mainnet** only. Testnet, signet, and other networks are out of scope; addresses and txids on those networks MUST NOT be used in kind 8333 events.
 

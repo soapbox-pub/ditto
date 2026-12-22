@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useNostr } from '@nostrify/react';
-import type { NostrEvent } from '@nostrify/nostrify';
+import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
 
 import { fetchTxDetail } from '@/lib/esploraApi';
 import { useAppContext } from '@/hooks/useAppContext';
@@ -11,7 +11,10 @@ export interface OnchainZapEntry {
   event: NostrEvent;
   /** Bitcoin transaction id (lowercase hex). */
   txid: string;
-  /** Pubkey of the sender (the 8333 event author). */
+  /**
+   * Pubkey of the sender: the 8333 event author, who is only credited when
+   * the transaction spends from their derived Taproot address.
+   */
   senderPubkey: string;
   /**
    * Pubkey of the primary recipient — the first `p` tag in the event.
@@ -95,6 +98,16 @@ export function extractOnchainZapRecipients(event: NostrEvent): string[] {
   return out;
 }
 
+/** Where to look for other kind 8333 events naming the same transaction. */
+export interface OnchainZapSiblingSource {
+  query(filters: NostrFilter[], opts?: { signal?: AbortSignal }): Promise<NostrEvent[]>;
+}
+
+/** Whether `a` claims a transaction before `b` does (earliest, then lowest id). */
+function claimsFirst(a: NostrEvent, b: NostrEvent): boolean {
+  return a.created_at !== b.created_at ? a.created_at < b.created_at : a.id < b.id;
+}
+
 /**
  * Verify a kind 8333 on-chain zap event against the Bitcoin blockchain.
  *
@@ -103,17 +116,29 @@ export function extractOnchainZapRecipients(event: NostrEvent): string[] {
  * Self-zaps are rejected (sender appearing in any `p` tag), and outputs
  * paying back to the sender's own address are excluded as change.
  *
+ * Anyone can name any transaction in a kind 8333, so the event's author is
+ * only credited as the sender when at least one of the transaction's inputs
+ * spends from their derived Taproot address; otherwise the event is
+ * rejected. And one transaction is one zap: with `siblings`, every other
+ * kind 8333 naming the same txid is fetched, and only the first one (by
+ * `created_at`, then id) from an author who funded the transaction counts,
+ * whatever it targets.
+ *
  * Returns `null` if the event is malformed, the transaction can't be
- * fetched, or none of the listed recipients received anything on-chain.
+ * fetched, isn't funded by the author, is claimed first by another of the
+ * funder's events, or none of the listed recipients received anything
+ * on-chain.
  *
  * @param event       The kind 8333 event to verify.
  * @param esploraApis Ordered list of Esplora REST roots used to fetch the tx detail.
  * @param signal      Optional abort signal (e.g. from TanStack Query).
+ * @param siblings    Where to find other kind 8333 events for the same txid.
  */
 export async function verifyOnchainZap(
   event: NostrEvent,
   esploraApis: string[],
   signal?: AbortSignal,
+  siblings?: OnchainZapSiblingSource,
 ): Promise<OnchainZapEntry | null> {
   const txid = extractOnchainZapTxid(event);
   const recipientPubkeys = extractOnchainZapRecipients(event);
@@ -136,12 +161,40 @@ export async function verifyOnchainZap(
   if (recipientAddresses.size === 0) return null;
 
   const senderAddress = nostrPubkeyToBitcoinAddress(event.pubkey);
+  if (!senderAddress) return null;
 
   let detail;
   try {
     detail = await fetchTxDetail(txid, esploraApis, signal);
   } catch {
     return null;
+  }
+
+  // The author must have funded the transaction, or they're claiming
+  // someone else's payment as their own.
+  const inputAddresses = new Set(detail.inputs.flatMap((i) => (i.address ? [i.address] : [])));
+  if (!inputAddresses.has(senderAddress)) return null;
+
+  // One transaction, one zap: if another event by someone who funded it
+  // claimed it first (for this target or any other), this one is a copy.
+  if (siblings) {
+    let others: NostrEvent[] = [];
+    try {
+      others = await siblings.query(
+        [{ kinds: [8333], '#i': ['bitcoin:tx:' + txid], limit: 50 }],
+        { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000) },
+      );
+    } catch {
+      // Relays unreachable: judge the event on its own.
+    }
+    for (const other of others) {
+      if (other.id === event.id || other.kind !== 8333) continue;
+      if (extractOnchainZapTxid(other) !== txid) continue;
+      if (!claimsFirst(other, event)) continue;
+      if (extractOnchainZapRecipients(other).includes(other.pubkey)) continue;
+      const otherAddress = nostrPubkeyToBitcoinAddress(other.pubkey);
+      if (otherAddress && inputAddresses.has(otherAddress)) return null;
+    }
   }
 
   const paidByAddress = new Map<string, number>();
@@ -192,19 +245,13 @@ export function onchainZapAmountFor(entry: OnchainZapEntry, recipient?: string):
 }
 
 /** The TanStack Query options that verify one kind 8333 event on-chain. */
-function verifyOnchainZapQuery(event: NostrEvent, esploraApis: string[]) {
+function verifyOnchainZapQuery(event: NostrEvent, esploraApis: string[], siblings: OnchainZapSiblingSource) {
   return {
-    queryKey: [
-      'onchain-zaps',
-      'verify',
-      esploraApis,
-      extractOnchainZapTxid(event),
-      // Include the full sorted recipient list so a multi-recipient event
-      // doesn't collide with a single-recipient event that happens to
-      // share the first `p`. Sorted because order doesn't affect verification.
-      extractOnchainZapRecipients(event).slice().sort().join(','),
-    ],
-    queryFn: ({ signal }: { signal: AbortSignal }) => verifyOnchainZap(event, esploraApis, signal),
+    // Keyed by event id: the verdict depends on the event's author, txid,
+    // recipients and timestamp, so two events naming the same transaction
+    // must never share one.
+    queryKey: ['onchain-zaps', 'verify', esploraApis, event.id],
+    queryFn: ({ signal }: { signal: AbortSignal }) => verifyOnchainZap(event, esploraApis, signal, siblings),
     staleTime: 60_000,
   };
 }
@@ -240,22 +287,15 @@ export function useOnchainZaps(target: NostrEvent | undefined) {
 
       const events = await nostr.query(filters, { signal: combined });
 
-      // Dedupe by event id, then by txid (one canonical zap per tx per target).
+      // Dedupe by event id only. Which event a transaction counts for is
+      // decided by verification (the first one by someone who funded it,
+      // across every target), not by whoever got an event in first here:
+      // anyone can publish an earlier event naming someone else's txid.
       const byId = new Map<string, NostrEvent>();
-      for (const e of events) byId.set(e.id, e);
-
-      const byTxid = new Map<string, NostrEvent>();
-      for (const e of byId.values()) {
-        const txid = extractOnchainZapTxid(e);
-        if (!txid) continue;
-        const existing = byTxid.get(txid);
-        // Prefer the earliest event for each txid (first to claim this tx).
-        if (!existing || e.created_at < existing.created_at) {
-          byTxid.set(txid, e);
-        }
+      for (const e of events) {
+        if (extractOnchainZapTxid(e)) byId.set(e.id, e);
       }
-
-      return Array.from(byTxid.values());
+      return Array.from(byId.values());
     },
     enabled: !!target,
     staleTime: 30_000,
@@ -264,12 +304,18 @@ export function useOnchainZaps(target: NostrEvent | undefined) {
   // Step 2: verify each event on-chain (parallel, cached per (txid, recipients))
   const events = eventsQuery.data ?? [];
   const verifications = useQueries({
-    queries: events.map((event) => verifyOnchainZapQuery(event, esploraApis)),
+    queries: events.map((event) => verifyOnchainZapQuery(event, esploraApis, nostr)),
   });
 
+  // One entry per transaction, whatever verification made of the rest.
+  const seenTxids = new Set<string>();
   const verified: OnchainZapEntry[] = verifications
     .map((v) => v.data)
-    .filter((v): v is OnchainZapEntry => !!v);
+    .filter((v): v is OnchainZapEntry => {
+      if (!v || seenTxids.has(v.txid)) return false;
+      seenTxids.add(v.txid);
+      return true;
+    });
 
   // Sort by verified amount (largest first)
   verified.sort((a, b) => b.amountSats - a.amountSats);
@@ -295,12 +341,13 @@ export function useOnchainZaps(target: NostrEvent | undefined) {
  * (invalid tx, wrong recipient, self-zap, etc.), or the entry.
  */
 export function useVerifiedOnchainZap(event: NostrEvent | undefined): OnchainZapEntry | null | undefined {
+  const { nostr } = useNostr();
   const { config } = useAppContext();
   const { esploraApis } = config;
   const isOnchain = event?.kind === 8333;
 
   const { data } = useQuery({
-    ...(isOnchain ? verifyOnchainZapQuery(event, esploraApis) : {
+    ...(isOnchain ? verifyOnchainZapQuery(event, esploraApis, nostr) : {
       queryKey: ['onchain-zaps', 'verify', 'none'],
       queryFn: () => null,
     }),
@@ -317,12 +364,13 @@ export function useVerifiedOnchainZap(event: NostrEvent | undefined): OnchainZap
  * `null` if it failed, or the entry. Events of other kinds are skipped.
  */
 export function useVerifiedOnchainZaps(events: NostrEvent[]): Map<string, OnchainZapEntry | null | undefined> {
+  const { nostr } = useNostr();
   const { config } = useAppContext();
   const { esploraApis } = config;
   const onchain = events.filter((e) => e.kind === 8333);
 
   return useQueries({
-    queries: onchain.map((event) => verifyOnchainZapQuery(event, esploraApis)),
+    queries: onchain.map((event) => verifyOnchainZapQuery(event, esploraApis, nostr)),
     combine: (results) => {
       const map = new Map<string, OnchainZapEntry | null | undefined>();
       results.forEach((r, i) => map.set(onchain[i].id, r.data));

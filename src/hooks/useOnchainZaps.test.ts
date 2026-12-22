@@ -28,12 +28,12 @@ function addr(pubkey: string): string {
   return a;
 }
 
-function zap(recipients: string[], amount: number, sk = senderSk): NostrEvent {
+function zap(recipients: string[], amount: number, sk = senderSk, createdAt = 1_700_000_000, extra: string[][] = []): NostrEvent {
   return finalizeEvent({
     kind: 8333,
     content: '',
-    created_at: 1_700_000_000,
-    tags: [['i', 'bitcoin:tx:' + TXID], ...recipients.map((p) => ['p', p]), ['amount', String(amount)]],
+    created_at: createdAt,
+    tags: [['i', 'bitcoin:tx:' + TXID], ...recipients.map((p) => ['p', p]), ['amount', String(amount)], ...extra],
   }, sk);
 }
 
@@ -73,5 +73,29 @@ describe('verifyOnchainZap', () => {
     expect(entry && onchainZapAmountFor(entry, alice)).toBe(900);
     expect(entry && onchainZapAmountFor(entry, bob)).toBe(100);
     expect(entry && onchainZapAmountFor(entry, sender)).toBe(0);
+  });
+
+  it("doesn't credit an author who didn't fund the transaction", async () => {
+    const stranger = getPublicKey(generateSecretKey());
+    fetchTxDetail.mockResolvedValue(tx([[addr(alice), 1000]], [addr(stranger)]));
+    expect(await verifyOnchainZap(zap([alice], 1000), ['https://esplora.test'])).toBeNull();
+  });
+
+  it('counts a transaction once, for the first event its funder published', async () => {
+    fetchTxDetail.mockResolvedValue(tx([[addr(alice), 1000]]));
+    const first = zap([alice], 1000, senderSk, 1_700_000_000, [['e', '1'.repeat(64)]]);
+    const copy = zap([alice], 1000, senderSk, 1_700_000_100, [['e', '2'.repeat(64)]]);
+    const siblings = { query: () => Promise.resolve([first, copy]) };
+    expect(await verifyOnchainZap(copy, ['https://esplora.test'], undefined, siblings)).toBeNull();
+    expect(await verifyOnchainZap(first, ['https://esplora.test'], undefined, siblings)).not.toBeNull();
+  });
+
+  it("isn't displaced by an earlier event from someone who didn't fund the transaction", async () => {
+    fetchTxDetail.mockResolvedValue(tx([[addr(alice), 1000]]));
+    const squatter = zap([alice], 1000, generateSecretKey(), 1_600_000_000);
+    const real = zap([alice], 1000);
+    const siblings = { query: () => Promise.resolve([squatter, real]) };
+    expect(await verifyOnchainZap(real, ['https://esplora.test'], undefined, siblings)).not.toBeNull();
+    expect(await verifyOnchainZap(squatter, ['https://esplora.test'], undefined, siblings)).toBeNull();
   });
 });
