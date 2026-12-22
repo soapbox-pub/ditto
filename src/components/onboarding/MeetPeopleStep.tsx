@@ -1307,7 +1307,7 @@ function TalkTile({ work }: { work: WelcomeTalk }) {
 function GameArt({ game }: { game: WelcomeGame }) {
   return (
     <div className="flex aspect-square items-center justify-center" onClick={(e) => e.stopPropagation()}>
-      <WebxdcEmbed url={game.url} uuid={game.uuid} name={game.name} icon={game.icon} showNameCard={false} className="mt-0 w-[92%]" />
+      <WebxdcEmbed url={game.url} uuid={game.uuid} name={game.name} icon={game.icon} sha256={game.sha256} showNameCard={false} className="mt-0 w-[92%]" />
     </div>
   );
 }

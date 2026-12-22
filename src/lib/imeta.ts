@@ -1,5 +1,6 @@
 import { parseFileEncryption, type FileEncryption } from '@/lib/encryptedFile';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
+import { parseSha256 } from '@/lib/webxdcFetch';
 
 /**
  * Keep an imeta URL only if it's `https:` or a BUD-10 `blossom:` URI (resolved
@@ -33,6 +34,11 @@ export interface ImetaEntry {
   duration?: string;
   /** Alternative sources for the same file, from repeated `fallback` fields. */
   fallbacks?: string[];
+  /**
+   * sha256 of the file as served (NIP-94 `x`), lowercase hex. Content that
+   * runs, like a webxdc app, is checked against it before it's used.
+   */
+  x?: string;
   /**
    * Present when the file is encrypted. `mime` is then the type of the
    * plaintext, and `url` addresses ciphertext that must be decrypted before it
@@ -88,6 +94,7 @@ export function parseImetaEntries(tags: string[][]): ImetaEntry[] {
       size: fields.size,
       duration: fields.duration,
       fallbacks: fallbacks.length ? fallbacks : undefined,
+      x: parseSha256(fields.x),
       encryption: parseFileEncryption({
         algorithm: fields['encryption-algorithm'],
         key: fields['decryption-key'],

@@ -26,6 +26,13 @@ export interface WebxdcEmbedProps {
   /** App icon URL. */
   icon?: string;
   /**
+   * sha256 of the `.xdc` as served (NIP-94 `x`). When given, the archive
+   * runs only if its bytes match, trying `fallbacks` on a mismatch.
+   */
+  sha256?: string;
+  /** Other URLs serving the same `.xdc`. */
+  fallbacks?: string[];
+  /**
    * Present when the `.xdc` bundle (and its icon) serve ciphertext. Both are
    * decrypted to object URLs, which `resolveXdc` fetches like any other URL.
    */
@@ -68,7 +75,7 @@ function useElementRect(el: HTMLElement | null): Rect | null {
  * then opens a fullscreen panel (covering the center column on desktop, the
  * full screen on mobile) when the user clicks Play — matching the nsite UX.
  */
-export function WebxdcEmbed({ url: originalUrl, uuid, name, icon: originalIcon, encryption, showNameCard = true, className }: WebxdcEmbedProps) {
+export function WebxdcEmbed({ url: originalUrl, uuid, name, icon: originalIcon, sha256, fallbacks, encryption, showNameCard = true, className }: WebxdcEmbedProps) {
   const intl = useIntl();
   const [launched, setLaunched] = useState(false);
   const [showGamepad, setShowGamepad] = useState(false);
@@ -195,6 +202,10 @@ export function WebxdcEmbed({ url: originalUrl, uuid, name, icon: originalIcon, 
           id={iframeId}
           url={url}
           uuid={uuid}
+          // An encrypted bundle is checked against its plaintext hash (`ox`)
+          // as it's decrypted; `x` is the ciphertext's.
+          sha256={encryption ? undefined : sha256}
+          fallbacks={encryption ? undefined : fallbacks}
         />
       </div>
 
@@ -324,7 +335,9 @@ const WebxdcIframe = forwardRef<WebxdcHandle, {
   id: string;
   url: string;
   uuid?: string;
-}>(function WebxdcIframe({ id, url, uuid }, ref) {
+  sha256?: string;
+  fallbacks?: string[];
+}>(function WebxdcIframe({ id, url, uuid, sha256, fallbacks }, ref) {
   const webxdc = useWebxdc(uuid ?? '');
 
   return (
@@ -332,6 +345,8 @@ const WebxdcIframe = forwardRef<WebxdcHandle, {
       ref={ref}
       id={id}
       xdc={url}
+      sha256={sha256}
+      fallbacks={fallbacks}
       webxdc={webxdc}
       className="w-full h-full border-0"
     />

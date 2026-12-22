@@ -12,6 +12,7 @@ import { isNostrId } from '@/lib/nostrId';
 import { OCARINA_SONG_KIND, parseSong } from '@/lib/ocarinaSong';
 import { isHashtagStuffed, isOffTopicEvent, isSparseCollection, OFF_TOPIC, OFF_TOPIC_BUILD, SAFE_SEARCH } from '@/lib/newcomerFilter';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
+import { parseSha256 } from '@/lib/webxdcFetch';
 import { parseThemeDefinition, THEME_DEFINITION_KIND, type ThemeDefinition } from '@/lib/themeEvent';
 
 const DAY = 24 * 60 * 60;
@@ -80,7 +81,15 @@ const HOT = `sort:hot distinct:author ${SAFE_SEARCH}`;
 const NOT_A_GAME = /tester|counter|\bapi\b|\btest\b|demo|openttd/i;
 
 export interface WelcomePhoto { event: NostrEvent; image: ImetaEntry }
-export interface WelcomeGame { event: NostrEvent; url: string; uuid?: string; name: string; icon: string }
+export interface WelcomeGame {
+  event: NostrEvent;
+  url: string;
+  uuid?: string;
+  name: string;
+  icon: string;
+  /** sha256 of the `.xdc` (NIP-94 `x`), checked before it runs. */
+  sha256?: string;
+}
 export interface WelcomeTheme { event: NostrEvent; theme: ThemeDefinition }
 export interface WelcomeTrack { event: NostrEvent; track: ParsedMusicTrack }
 export interface WelcomeCover { event: NostrEvent; title: string; summary?: string; image?: string }
@@ -233,7 +242,7 @@ function gameOf(event: NostrEvent): WelcomeGame | undefined {
   const url = sanitizeUrl(tagValue(event, 'url'));
   const icon = sanitizeUrl(tagValue(event, 'image'));
   if (!name || !url || !icon || NOT_A_GAME.test(name) || OFF_TOPIC.test(name)) return;
-  return { event, url, icon, name, uuid: tagValue(event, 'webxdc') };
+  return { event, url, icon, name, uuid: tagValue(event, 'webxdc'), sha256: parseSha256(tagValue(event, 'x')) };
 }
 
 function themeOf(event: NostrEvent): WelcomeTheme | undefined {

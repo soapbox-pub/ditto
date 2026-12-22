@@ -12,6 +12,8 @@ import type { Webxdc as WebxdcAPI, ReceivedStatusUpdate } from '@webxdc/types/we
 
 import { SandboxFrame, type SandboxFrameHandle } from '@/components/SandboxFrame';
 import { getMimeType, bytesToBase64, injectScriptTags } from '@/lib/sandbox';
+import { sha256Hex } from '@/lib/nsiteBlossom';
+import { fetchXdc, XdcHashMismatchError } from '@/lib/webxdcFetch';
 import type { FileResponse } from '@/lib/sandbox';
 
 // ---------------------------------------------------------------------------
@@ -24,6 +26,15 @@ export interface WebxdcProps
   id: string;
   /** The `.xdc` archive: raw bytes or a URL to fetch them from. */
   xdc: Uint8Array | string;
+  /**
+   * The archive's sha256 (the NIP-94 `x` of the event that published it).
+   * When given, the bytes must hash to it or the app isn't run; other
+   * sources in `fallbacks` are tried first. Without it the archive is
+   * trusted as fetched, so apps posted without an `x` tag keep working.
+   */
+  sha256?: string;
+  /** Other URLs serving the same archive, tried in order on a hash mismatch or error. */
+  fallbacks?: string[];
   /** A `Webxdc` instance that backs the iframe's webxdc API calls. */
   webxdc: WebxdcAPI<unknown>;
 }
@@ -55,13 +66,10 @@ const WEBXDC_CSP = [
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Resolve `xdc` prop to a Uint8Array. */
-async function resolveXdc(xdc: Uint8Array | string): Promise<Uint8Array> {
-  if (typeof xdc === 'string') {
-    const res = await fetch(xdc);
-    if (!res.ok) throw new Error(`Failed to fetch xdc: ${res.status}`);
-    return new Uint8Array(await res.arrayBuffer());
-  }
+/** Resolve `xdc` prop to a Uint8Array, checked against `sha256` when it's given. */
+async function resolveXdc(xdc: Uint8Array | string, sha256?: string, fallbacks: string[] = []): Promise<Uint8Array> {
+  if (typeof xdc === 'string') return fetchXdc([xdc, ...fallbacks], sha256);
+  if (sha256 && (await sha256Hex(xdc)) !== sha256) throw new XdcHashMismatchError(sha256);
   return xdc;
 }
 
@@ -230,19 +238,21 @@ function generateWebxdcBridge(api: WebxdcAPI<unknown>): string {
  *     them to the provided `WebxdcAPI` instance.
  */
 export const Webxdc = forwardRef<WebxdcHandle, WebxdcProps>(function Webxdc(
-  { id, xdc, webxdc, ...iframeProps },
+  { id, xdc, sha256, fallbacks, webxdc, ...iframeProps },
   ref,
 ) {
   const sandboxRef = useRef<SandboxFrameHandle>(null);
 
   // Keep latest props in refs so callbacks always see current values.
   const webxdcRef = useRef(webxdc);
-  const xdcRef = useRef(xdc);
+  const xdcRef = useRef({ xdc, sha256, fallbacks });
   useEffect(() => { webxdcRef.current = webxdc; }, [webxdc]);
-  useEffect(() => { xdcRef.current = xdc; }, [xdc]);
+  useEffect(() => { xdcRef.current = { xdc, sha256, fallbacks }; }, [xdc, sha256, fallbacks]);
 
   // The unzipped file map, populated on first `onReady`.
   const fileMapRef = useRef<Map<string, Uint8Array> | null>(null);
+  // Set when the archive didn't match its hash: it's never run.
+  const mismatchRef = useRef(false);
   // The generated bridge script, cached per webxdc instance.
   const bridgeScriptRef = useRef<string>('');
 
@@ -276,10 +286,12 @@ export const Webxdc = forwardRef<WebxdcHandle, WebxdcProps>(function Webxdc(
 
   const onReady = useCallback(async () => {
     try {
-      const bytes = await resolveXdc(xdcRef.current);
+      const { xdc, sha256, fallbacks } = xdcRef.current;
+      const bytes = await resolveXdc(xdc, sha256, fallbacks);
       fileMapRef.current = unzipXdc(bytes);
       bridgeScriptRef.current = generateWebxdcBridge(webxdcRef.current);
     } catch (err) {
+      if (err instanceof XdcHashMismatchError) mismatchRef.current = true;
       console.error('[Webxdc] Failed to initialise:', err);
     }
   }, []);
@@ -290,6 +302,13 @@ export const Webxdc = forwardRef<WebxdcHandle, WebxdcProps>(function Webxdc(
 
   const resolveFile = useCallback(async (pathname: string): Promise<FileResponse | null> => {
     const fileMap = fileMapRef.current;
+    if (!fileMap && mismatchRef.current) {
+      return {
+        status: 502,
+        contentType: 'text/plain; charset=utf-8',
+        body: new TextEncoder().encode("This app's file doesn't match the one that was posted, so it wasn't opened."),
+      };
+    }
     if (!fileMap) {
       // Archive not loaded yet — return a 503.
       return {

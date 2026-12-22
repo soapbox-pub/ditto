@@ -34,6 +34,13 @@ describe('parseImetaEntries', () => {
     });
   });
 
+  it('keeps a well-formed `x` hash, lowercased, and drops a malformed one', () => {
+    const hash = 'AB'.repeat(32);
+    const [entry] = parseImetaEntries([['imeta', 'url https://blossom.example/app.xdc', 'x ' + hash]]);
+    expect(entry.x).toBe(hash.toLowerCase());
+    expect(parseImetaEntries([ENCRYPTED_TAG])[0].x).toBeUndefined();
+  });
+
   it('collects repeated fallback fields instead of overwriting them', () => {
     const [entry] = parseImetaEntries([ENCRYPTED_TAG]);
     expect(entry.fallbacks).toHaveLength(2);

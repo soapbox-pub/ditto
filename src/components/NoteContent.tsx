@@ -1096,6 +1096,8 @@ export function NoteContent({
                     uuid={imeta.webxdc}
                     name={imeta.summary}
                     icon={imeta.thumbnail}
+                    sha256={imeta.x}
+                    fallbacks={imeta.fallbacks}
                     encryption={imeta.encryption}
                   />
                 </MediaGate>

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ImageGallery } from '@/components/ImageGallery';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { WebxdcEmbed } from '@/components/WebxdcEmbed';
+import { parseSha256 } from '@/lib/webxdcFetch';
 import { AudioVisualizer } from '@/components/AudioVisualizer';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useToast } from '@/hooks/useToast';
@@ -188,6 +189,8 @@ export function FileMetadataContent({ event, compact }: FileMetadataContentProps
             url={url}
             uuid={webxdcId}
             icon={thumb}
+            sha256={parseSha256(getTag(event.tags, 'x'))}
+            fallbacks={getTags(event.tags, 'fallback').filter((f) => !!sanitizeUrl(f))}
             encryption={encryption}
             showNameCard={false}
           />
