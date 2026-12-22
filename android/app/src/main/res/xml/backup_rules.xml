@@ -2,25 +2,22 @@
 <!--
     Android Auto Backup rules (Android 11 and below).
 
-    Ditto excludes WebView storage (Local Storage, IndexedDB, databases) and
-    any shared_prefs that hold sensitive credentials so they don't end up in
-    Google Drive backups. Keychain/KeyStore entries used by
-    capacitor-secure-storage-plugin are not backed up by default, so we don't
-    need to exclude those explicitly; but we also exclude the plugin's
-    SharedPreferences (`cap_sec`): if KeyStore setup fails, the plugin falls
-    back to storing values there as plain base64, nsec included.
+    Ditto leaves the WebView's data (localStorage, IndexedDB, Cache Storage,
+    cookies) out of Google Drive backups: it sits in app_webview/ at the root
+    of the app's data directory, not under files/, so it takes domain="root".
+    Nothing there is meant to survive a restore.
+
+    Keychain/KeyStore entries used by capacitor-secure-storage-plugin are not
+    backed up, but the plugin's SharedPreferences (`cap_sec`) are excluded
+    too: if KeyStore setup fails, the plugin falls back to storing values
+    there as plain base64, nsec included.
 
     See: https://developer.android.com/guide/topics/data/autobackup
 -->
 <full-backup-content>
-    <!-- WebView: localStorage, IndexedDB, cookies, caches -->
-    <exclude domain="file" path="app_webview/" />
-    <exclude domain="database" path="webview.db" />
-    <exclude domain="database" path="webviewCache.db" />
+    <!-- WebView: localStorage, IndexedDB, Cache Storage, cookies -->
+    <exclude domain="root" path="app_webview/" />
 
     <!-- capacitor-secure-storage-plugin SharedPreferences -->
     <exclude domain="sharedpref" path="cap_sec.xml" />
-
-    <!-- Capacitor preferences plugin — may contain app-level settings -->
-    <exclude domain="sharedpref" path="CapacitorStorage.xml" />
 </full-backup-content>
