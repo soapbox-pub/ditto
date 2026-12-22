@@ -282,9 +282,9 @@ export function useNsiteSignerRpc({
           .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
           .filter((e) => e.pubkey === user.pubkey);
       }
-      return { warning: detectDestructiveEvent(template, found, Math.floor(Date.now() / 1000)), found };
+      return { warning: detectDestructiveEvent(template, found, Math.floor(Date.now() / 1000), config.appId), found };
     },
-    [nostr, store, user],
+    [nostr, store, user, config.appId],
   );
 
   /**

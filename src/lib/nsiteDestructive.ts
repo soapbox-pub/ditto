@@ -9,6 +9,8 @@
  */
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
 
+import { describeNsiteRecord } from '@/lib/nsitePermissions';
+
 /** Why an event is destructive. */
 export type NsiteDestructiveWarning =
   | { type: 'vanish' }
@@ -17,6 +19,8 @@ export type NsiteDestructiveWarning =
   | { type: 'list'; kind: number; removed: number; total: number }
   | { type: 'privateList'; kind: number }
   | { type: 'deleteLists' }
+  /** Deleting a record that holds the user's wallet (Monero or Cashu) or settings. */
+  | { type: 'deleteSensitive'; record: 'wallet' | 'ecash' | 'settings' }
   | { type: 'deleteMany'; count: number };
 
 /** The event template as it will be signed. */
@@ -60,6 +64,18 @@ function stringTags(tags: unknown): string[][] {
 
 function getDTag(tags: unknown): string {
   return stringTags(tags).find(([n]) => n === 'd')?.[1] ?? '';
+}
+
+/**
+ * Which sensitive record (see `describeNsiteRecord`) a kind and `d` tag
+ * name, if any. A kind 30078 needs its `d` tag (and Ditto's app id) to be
+ * told apart from other apps' data.
+ */
+function sensitiveRecord(kind: number, dTag: string | null, appId: string | undefined): 'wallet' | 'ecash' | 'settings' | null {
+  if (kind === 30078 && (dTag === null || !appId)) return null;
+  const record = describeNsiteRecord(kind, dTag, appId ?? '');
+  if (!record.sensitive) return null;
+  return record.type === 'ecash' ? 'ecash' : record.type === 'settings' ? 'settings' : 'wallet';
 }
 
 /** Event ids a kind 5 deletion targets. */
@@ -109,11 +125,13 @@ function profileFields(content: string): Map<string, string> {
  * @param found The result of `destructiveLookupFilter`: the current profile or
  *   list (newest first), or the events a deletion targets.
  * @param now Current time in seconds.
+ * @param appId Ditto's app id, to recognise its own kind 30078 records.
  */
 export function detectDestructiveEvent(
   template: NsiteEventTemplate,
   found: NostrEvent[],
   now: number,
+  appId?: string,
 ): NsiteDestructiveWarning | null {
   const { kind } = template;
 
@@ -128,6 +146,18 @@ export function detectDestructiveEvent(
     const ids = deletionIds(tags);
     const coords = tags.flatMap(([n, v]) => (n === 'a' && v ? [v] : []));
     const kinds = tags.flatMap(([n, v]) => (n === 'k' ? [Number(v)] : []));
+
+    // A wallet or settings record, by coordinate, kind, or among the events
+    // found for the ids: deleting it can lose the user's money.
+    const sensitive = [
+      ...coords.map((c) => {
+        const [k, , ...d] = c.split(':');
+        return sensitiveRecord(Number(k), d.join(':'), appId);
+      }),
+      ...kinds.map((k) => sensitiveRecord(k, null, appId)),
+      ...found.filter((e) => ids.includes(e.id)).map((e) => sensitiveRecord(e.kind, getDTag(e.tags), appId)),
+    ].find((r) => r !== null);
+    if (sensitive) return { type: 'deleteSensitive', record: sensitive };
 
     const hitsList = coords.some((c) => isProtectedKind(Number(c.split(':')[0])))
       || kinds.some(isProtectedKind)

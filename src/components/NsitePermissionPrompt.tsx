@@ -107,6 +107,18 @@ const messages = defineMessages({
     id: 'nsite.prompt.danger.deleteLists',
     defaultMessage: 'This would delete your profile, your follows, or one of your lists.',
   },
+  dangerDeleteWallet: {
+    id: 'nsite.prompt.danger.deleteWallet',
+    defaultMessage: 'This would delete your Monero wallet backup. Without another copy of its seed, the money in it is lost.',
+  },
+  dangerDeleteEcash: {
+    id: 'nsite.prompt.danger.deleteEcash',
+    defaultMessage: 'This would delete part of your Cashu wallet: its key or ecash tokens. Deleted ecash can be lost for good.',
+  },
+  dangerDeleteSettings: {
+    id: 'nsite.prompt.danger.deleteSettings',
+    defaultMessage: 'This would delete your Ditto settings, including your relays and content filters.',
+  },
   dangerDeleteMany: {
     id: 'nsite.prompt.danger.deleteMany',
     defaultMessage: 'This would delete {count} of your posts.',
@@ -218,6 +230,12 @@ function getDestructiveWarning(prompt: NsitePromptState, intl: IntlShape): strin
       return intl.formatMessage(messages.dangerDeleteLists);
     case 'deleteMany':
       return intl.formatMessage(messages.dangerDeleteMany, { count: warning.count });
+    case 'deleteSensitive':
+      return intl.formatMessage(
+        warning.record === 'wallet' ? messages.dangerDeleteWallet
+          : warning.record === 'ecash' ? messages.dangerDeleteEcash
+            : messages.dangerDeleteSettings,
+      );
   }
 }
 
