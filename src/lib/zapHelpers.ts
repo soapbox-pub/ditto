@@ -4,78 +4,34 @@ import { extractZapAmount } from '@/hooks/useEventInteractions';
 export { getZapSenderPubkey } from '@/lib/zapSender';
 
 /**
- * Extracts the zap amount in sats from either a kind 9735 Lightning zap
- * receipt or a kind 8333 on-chain Bitcoin zap event.
+ * Extracts the amount in sats of a kind 9735 Lightning zap receipt.
  *
- * Kind 9735 (NIP-57): the amount may live in (in order) the receipt's
- * `amount` tag (millisats), the embedded zap-request JSON's `amount` tag
- * (millisats), or — as a last resort — encoded inside the `bolt11`
- * invoice itself. Some LNURL providers omit the `amount` tag entirely
- * and rely solely on bolt11, which is why callers that don't fall back
- * to bolt11 will display "X zapped you" with no amount.
+ * The amount may live in (in order) the receipt's `amount` tag
+ * (millisats), the embedded zap-request JSON's `amount` tag (millisats),
+ * or — as a last resort — encoded inside the `bolt11` invoice itself.
+ * Some LNURL providers omit the `amount` tag entirely and rely solely on
+ * bolt11, which is why callers that don't fall back to bolt11 will
+ * display "X zapped you" with no amount.
  *
- * Kind 8333: the `amount` tag carries sats directly (see NIP.md). For
- * multi-recipient batch zaps this is the **total** across all recipients
- * — callers that want the share paid to a single recipient should use
- * {@link getZapAmountSatsForRecipient}.
+ * Kind 8333 on-chain zaps always return 0: their `amount` tag is
+ * self-reported by the sender, so the only amount that may be shown or
+ * counted is the one verified against the transaction
+ * (`useVerifiedOnchainZap`, or `useZapAmountSats` for either kind).
  *
  * Returns 0 when no amount can be determined.
  */
 export function getZapAmountSats(event: NostrEvent): number {
-  if (event.kind === 8333) {
-    const amountTag = event.tags.find(([name]) => name === 'amount');
-    if (amountTag?.[1]) {
-      const sats = parseInt(amountTag[1], 10);
-      if (!isNaN(sats) && sats > 0) return sats;
-    }
-    return 0;
-  }
+  if (event.kind !== 9735) return 0;
 
-  // Kind 9735: extractZapAmount returns millisats and already falls back
-  // through amount tag → description.tags amount → bolt11 invoice.
+  // extractZapAmount returns millisats and already falls back through
+  // amount tag → description.tags amount → bolt11 invoice.
   const msats = extractZapAmount(event);
   return Math.floor(msats / 1000);
 }
 
 /**
- * Returns the zap amount in sats *attributable to a single recipient*.
- *
- * For kind 9735 Lightning receipts and single-recipient kind 8333 events
- * this is identical to {@link getZapAmountSats}.
- *
- * For multi-recipient kind 8333 batch zaps (NIP-BC: one tx, many `p`
- * tags, total in the `amount` tag), the per-recipient amount is not
- * encoded in the event — the spec says verifiers should recompute it by
- * matching each recipient's derived Taproot address against the on-chain
- * tx outputs. That's an async, esplora-dependent lookup, which is too
- * expensive for a notification card that renders synchronously.
- *
- * As a pragmatic approximation we evenly split the total across the
- * listed recipients. Ditto's own zap-many flow always pays an equal
- * amount per recipient so this is exact for batches we produced; for
- * batches from other clients it's a reasonable estimate that will
- * never be more wrong than the recipient count.
- *
- * Without this split, a $250 zap-all sent to 500 people would render
- * to each recipient as "X zapped you $250", which is what users have
- * actually complained about.
- *
- * Returns 0 when no amount can be determined.
- */
-export function getZapAmountSatsForRecipient(event: NostrEvent): number {
-  const total = getZapAmountSats(event);
-  if (event.kind !== 8333 || total === 0) return total;
-
-  const recipientCount = countZapRecipients(event);
-  if (recipientCount <= 1) return total;
-
-  return Math.floor(total / recipientCount);
-}
-
-/**
  * Counts unique recipient `p` tags on a zap event. Used to detect
- * multi-recipient kind 8333 batch zaps and to evenly split the total
- * amount in {@link getZapAmountSatsForRecipient}.
+ * multi-recipient kind 8333 batch zaps.
  */
 export function countZapRecipients(event: NostrEvent): number {
   const seen = new Set<string>();

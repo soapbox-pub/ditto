@@ -115,7 +115,11 @@ export interface ZapOverlay {
   event: NostrEvent;
   /** Pubkey of the sender (resolved through P-tag / description / event.pubkey). */
   pubkey: string;
-  /** Zap amount in sats. May be 0 if unparseable. */
+  /**
+   * Lightning zap amount in sats. May be 0 if unparseable. Always 0 for kind
+   * 8333, whose amount is only known once its transaction is verified
+   * (`useZapAmountSats`).
+   */
   sats: number;
 }
 

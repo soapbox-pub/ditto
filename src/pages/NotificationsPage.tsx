@@ -30,7 +30,9 @@ import { nip19 } from 'nostr-tools';
 import { isReplyEvent } from '@/lib/nostrEvents';
 import { getAvatarShape, emojiAvatarBorderStyle } from '@/lib/avatarShape';
 import { useProfileUrl } from '@/hooks/useProfileUrl';
-import { countZapRecipients, getZapAmountSatsForRecipient, getZapSenderPubkey } from '@/lib/zapHelpers';
+import { countZapRecipients, getZapAmountSats, getZapSenderPubkey } from '@/lib/zapHelpers';
+import { onchainZapAmountFor, useVerifiedOnchainZaps } from '@/hooks/useOnchainZaps';
+import { useZapAmountSats } from '@/hooks/useZapAmountSats';
 import { useFormatMoney } from '@/hooks/useFormatMoney';
 import { encodeEventAddress } from '@/lib/encodeEvent';
 import { cn } from '@/lib/utils';
@@ -842,10 +844,12 @@ function ZapNotification({ item, isNew }: { item: NotificationItem; isNew: boole
   const intl = useIntl();
   const { event } = item;
 
-  // For multi-recipient kind 8333 batch zaps, show the per-recipient
-  // share rather than the total — otherwise everyone in a 500-way
-  // zap-all sees "X zapped you $250" when they actually got $0.50.
-  const zapAmount = useMemo(() => getZapAmountSatsForRecipient(event), [event]);
+  // A kind 8333's amount is only shown once its transaction is verified,
+  // and then only the share the transaction paid the user — otherwise
+  // everyone in a 500-way zap-all sees "X zapped you $250" when they
+  // actually got $0.50, or anyone could claim any amount.
+  const { user } = useCurrentUser();
+  const zapAmount = useZapAmountSats(event, user?.pubkey) ?? 0;
   const senderPubkey = useMemo(() => getZapSenderPubkey(event), [event]);
   const recipientCount = useMemo(() => countZapRecipients(event), [event]);
   const { format: formatMoney } = useFormatMoney();
@@ -1057,16 +1061,23 @@ function RepostNotificationGroup({ group }: { group: GroupedNotificationItem }) 
 function ZapNotificationGroup({ group }: { group: GroupedNotificationItem }) {
   // Sum zap amounts across all actors in the group. Mixes lightning (9735)
   // and on-chain (8333) zaps — both contribute their sat value to the total.
-  // For multi-recipient kind 8333 batch zaps we use the per-recipient share
-  // (not the total across all recipients), so a 500-way zap-all shows up as
-  // each recipient's actual share, not the full batch total.
-  const totalSats = useMemo(() => {
-    let total = 0;
-    for (const item of group.actors) {
-      total += getZapAmountSatsForRecipient(item.event);
+  // A kind 8333 counts only once its transaction is verified, and then only
+  // the share it paid the user (not the total across all recipients), so a
+  // 500-way zap-all shows up as each recipient's actual share.
+  const { user } = useCurrentUser();
+  const actorEvents = useMemo(() => group.actors.map((item) => item.event), [group.actors]);
+  const onchain = useVerifiedOnchainZaps(actorEvents);
+  let totalSats = 0;
+  for (const item of group.actors) {
+    // Unverified receipts never count toward a total.
+    if (item.unverified) continue;
+    if (item.event.kind === 8333) {
+      const entry = onchain.get(item.event.id);
+      if (entry) totalSats += onchainZapAmountFor(entry, user?.pubkey);
+    } else {
+      totalSats += getZapAmountSats(item.event);
     }
-    return total;
-  }, [group.actors]);
+  }
 
   // Extract sender pubkeys from zap events to use as the actor pubkeys
   // (for 9735 the receipt is signed by the LNURL provider; for 8333 the

@@ -59,13 +59,10 @@ export function ZapContent({ event, recipientPubkey }: ZapContentProps) {
   );
   const isMultiRecipient = isOnchain && recipientPubkeys.length > 1;
 
+  // An on-chain zap's `amount` tag is self-reported, so only the verified
+  // amount is ever shown: nothing while verifying, nothing if it fails.
   const sats = useMemo(() => {
-    if (isOnchain) {
-      if (verified?.amountSats) return verified.amountSats;
-      const amountTag = event.tags.find(([n]) => n === 'amount');
-      const n = amountTag?.[1] ? parseInt(amountTag[1], 10) : 0;
-      return Number.isFinite(n) && n > 0 ? n : 0;
-    }
+    if (isOnchain) return verified?.amountSats ?? 0;
     return Math.floor(extractZapAmount(event) / 1000);
   }, [event, isOnchain, verified]);
 
@@ -83,11 +80,13 @@ export function ZapContent({ event, recipientPubkey }: ZapContentProps) {
         <ZapRecipientLine pubkey={recipientPubkey} />
       ) : null}
 
-      {sats > 0 && (
+      {(sats > 0 || failedVerification || isVerifying) && (
         <div className="flex items-baseline gap-2 flex-wrap">
-          <span className="text-3xl font-bold text-amber-500 tabular-nums">
-            {formatMoney(sats)}
-          </span>
+          {sats > 0 && (
+            <span className="text-3xl font-bold text-amber-500 tabular-nums">
+              {formatMoney(sats)}
+            </span>
+          )}
           {failedVerification ? (
             <span className="text-xs text-muted-foreground">
               <FormattedMessage id="zapContent.unverified" defaultMessage="unverified" />

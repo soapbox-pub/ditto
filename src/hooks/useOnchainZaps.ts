@@ -31,6 +31,12 @@ export interface OnchainZapEntry {
    * semantic in the spec).
    */
   amountSats: number;
+  /**
+   * Verified amount paid to each listed recipient's derived Taproot address,
+   * in sats, capped at {@link amountSats}. Recipients the tx didn't pay are
+   * absent.
+   */
+  amountsByRecipient: Record<string, number>;
   /** Sender's self-reported amount (may differ from verified). */
   claimedAmountSats: number;
   /** Comment from the 8333 event content. */
@@ -138,19 +144,27 @@ export async function verifyOnchainZap(
     return null;
   }
 
-  const amountSats = detail.outputs
-    .filter((o) =>
-      // Pay outputs only — exclude any output back to the sender (change)
-      // regardless of whether it accidentally appears in the recipient set.
-      o.address !== senderAddress && recipientAddresses.has(o.address ?? ''),
-    )
-    .reduce((sum, o) => sum + o.value, 0);
+  const paidByAddress = new Map<string, number>();
+  for (const o of detail.outputs) {
+    // Pay outputs only — exclude any output back to the sender (change)
+    // regardless of whether it accidentally appears in the recipient set.
+    if (!o.address || o.address === senderAddress || !recipientAddresses.has(o.address)) continue;
+    paidByAddress.set(o.address, (paidByAddress.get(o.address) ?? 0) + o.value);
+  }
+  const amountSats = [...paidByAddress.values()].reduce((sum, v) => sum + v, 0);
 
   if (amountSats === 0) return null;
 
   const claimed = extractOnchainZapClaimedAmount(event);
   // If the sender is claiming more than the tx actually paid, cap it at the verified amount.
   const effectiveClaim = Math.min(claimed || amountSats, amountSats);
+
+  const amountsByRecipient: Record<string, number> = {};
+  for (const pk of recipientPubkeys) {
+    const addr = nostrPubkeyToBitcoinAddress(pk);
+    const paid = addr ? paidByAddress.get(addr) ?? 0 : 0;
+    if (paid > 0) amountsByRecipient[pk] = Math.min(paid, effectiveClaim);
+  }
 
   return {
     event,
@@ -159,10 +173,39 @@ export async function verifyOnchainZap(
     recipientPubkey: recipientPubkeys[0],
     recipientPubkeys,
     amountSats: effectiveClaim,
+    amountsByRecipient,
     claimedAmountSats: claimed,
     comment: event.content,
     createdAt: event.created_at,
     confirmed: detail.confirmed,
+  };
+}
+
+/**
+ * The amount a verified on-chain zap paid one recipient, in sats: what the tx
+ * paid their derived address (capped at the verified total). Without a
+ * recipient, the verified total.
+ */
+export function onchainZapAmountFor(entry: OnchainZapEntry, recipient?: string): number {
+  if (!recipient) return entry.amountSats;
+  return entry.amountsByRecipient[recipient] ?? 0;
+}
+
+/** The TanStack Query options that verify one kind 8333 event on-chain. */
+function verifyOnchainZapQuery(event: NostrEvent, esploraApis: string[]) {
+  return {
+    queryKey: [
+      'onchain-zaps',
+      'verify',
+      esploraApis,
+      extractOnchainZapTxid(event),
+      // Include the full sorted recipient list so a multi-recipient event
+      // doesn't collide with a single-recipient event that happens to
+      // share the first `p`. Sorted because order doesn't affect verification.
+      extractOnchainZapRecipients(event).slice().sort().join(','),
+    ],
+    queryFn: ({ signal }: { signal: AbortSignal }) => verifyOnchainZap(event, esploraApis, signal),
+    staleTime: 60_000,
   };
 }
 
@@ -221,20 +264,7 @@ export function useOnchainZaps(target: NostrEvent | undefined) {
   // Step 2: verify each event on-chain (parallel, cached per (txid, recipients))
   const events = eventsQuery.data ?? [];
   const verifications = useQueries({
-    queries: events.map((event) => ({
-      queryKey: [
-        'onchain-zaps',
-        'verify',
-        esploraApis,
-        extractOnchainZapTxid(event),
-        // Include the full sorted recipient list so a multi-recipient event
-        // doesn't collide with a single-recipient event that happens to
-        // share the first `p`. Sorted because order doesn't affect verification.
-        extractOnchainZapRecipients(event).slice().sort().join(','),
-      ],
-      queryFn: ({ signal }) => verifyOnchainZap(event, esploraApis, signal),
-      staleTime: 60_000,
-    })),
+    queries: events.map((event) => verifyOnchainZapQuery(event, esploraApis)),
   });
 
   const verified: OnchainZapEntry[] = verifications
@@ -267,17 +297,36 @@ export function useOnchainZaps(target: NostrEvent | undefined) {
 export function useVerifiedOnchainZap(event: NostrEvent | undefined): OnchainZapEntry | null | undefined {
   const { config } = useAppContext();
   const { esploraApis } = config;
-  const txid = event ? extractOnchainZapTxid(event) : null;
-  const recipients = event ? extractOnchainZapRecipients(event) : [];
-  const recipientsKey = recipients.slice().sort().join(',');
+  const isOnchain = event?.kind === 8333;
 
   const { data } = useQuery({
-    queryKey: ['onchain-zaps', 'verify', esploraApis, txid, recipientsKey],
-    queryFn: ({ signal }) => verifyOnchainZap(event!, esploraApis, signal),
-    enabled: !!event && !!txid && recipients.length > 0,
-    staleTime: 60_000,
+    ...(isOnchain ? verifyOnchainZapQuery(event, esploraApis) : {
+      queryKey: ['onchain-zaps', 'verify', 'none'],
+      queryFn: () => null,
+    }),
+    enabled: isOnchain,
   });
 
-  if (!event) return null;
+  if (!event || !isOnchain) return null;
   return data;
+}
+
+/**
+ * Verify many kind 8333 events at once (notification lists, grouped rows).
+ * Returns each event's verification by id: `undefined` while it loads,
+ * `null` if it failed, or the entry. Events of other kinds are skipped.
+ */
+export function useVerifiedOnchainZaps(events: NostrEvent[]): Map<string, OnchainZapEntry | null | undefined> {
+  const { config } = useAppContext();
+  const { esploraApis } = config;
+  const onchain = events.filter((e) => e.kind === 8333);
+
+  return useQueries({
+    queries: onchain.map((event) => verifyOnchainZapQuery(event, esploraApis)),
+    combine: (results) => {
+      const map = new Map<string, OnchainZapEntry | null | undefined>();
+      results.forEach((r, i) => map.set(onchain[i].id, r.data));
+      return map;
+    },
+  });
 }

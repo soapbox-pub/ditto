@@ -7,6 +7,7 @@ import { useAppContext } from './useAppContext';
 import { useCurrentUser } from './useCurrentUser';
 import { useEncryptedSettings } from './useEncryptedSettings';
 import { useFollowList } from './useFollowActions';
+import { useVerifiedOnchainZaps } from './useOnchainZaps';
 import { useZapReceiptCheck } from './useZapReceiptCheck';
 import { isDisplayableZap } from '@/lib/zapReceipt';
 import { parseBadgeATag } from '@/lib/badgeUtils';
@@ -370,7 +371,7 @@ export function useNotifications(): NotificationData {
   const { checkZap } = useZapReceiptCheck(user?.pubkey);
 
   // Flatten and deduplicate across pages
-  const items = useMemo(() => {
+  const checkedItems = useMemo(() => {
     if (!data?.pages) return [];
     const seen = new Set<string>();
     return data.pages.flatMap((page) => page.items).flatMap((item) => {
@@ -381,6 +382,21 @@ export function useNotifications(): NotificationData {
       return verdict === 'unverified' ? [{ ...item, unverified: true }] : [item];
     });
   }, [data?.pages, checkZap]);
+
+  // Anyone can sign a kind 8333 naming any transaction and amount, so an
+  // on-chain zap is dropped once its transaction fails to verify. While it's
+  // verifying it's shown without an amount (the card reads the verified one).
+  const checkedEvents = useMemo(() => checkedItems.map((item) => item.event), [checkedItems]);
+  const onchainVerifications = useVerifiedOnchainZaps(checkedEvents);
+  const failedOnchainKey = [...onchainVerifications]
+    .flatMap(([id, entry]) => (entry === null ? [id] : []))
+    .sort()
+    .join(',');
+  const items = useMemo(() => {
+    if (!failedOnchainKey) return checkedItems;
+    const failed = new Set(failedOnchainKey.split(','));
+    return checkedItems.filter((item) => !failed.has(item.event.id));
+  }, [checkedItems, failedOnchainKey]);
 
   // Only use cursor if settings have actually loaded, otherwise null
   const remoteCursor = settings !== undefined && settings !== null

@@ -63,7 +63,7 @@ import { BADGE_AWARD_KIND, BADGE_DEFINITION_KIND, isProfileBadgesEvent, parseBad
 import { useBadgeDefinitions } from '@/hooks/useBadgeDefinitions';
 import { BadgeThumbnail } from '@/components/BadgeThumbnail';
 import { extractZapAmount, extractZapSender, extractZapMessage } from '@/hooks/useEventInteractions';
-import { extractOnchainZapClaimedAmount, extractOnchainZapRecipients, useVerifiedOnchainZap } from '@/hooks/useOnchainZaps';
+import { extractOnchainZapRecipients, useVerifiedOnchainZap } from '@/hooks/useOnchainZaps';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { useFormatMoney } from '@/hooks/useFormatMoney';
 import { timeAgo } from '@/lib/timeAgo';
@@ -204,8 +204,17 @@ function EmbeddedEventBody({ event, className, disableHoverCards, highlightText,
   // Kind 8333 on-chain zaps (see NIP.md) get the same compact treatment as
   // Lightning receipts — the two rails look intentionally identical to
   // readers, mirroring the Zaps tab in InteractionsModal.
+  // Shown only once the transaction is verified to pay the recipients.
   if (event.kind === 8333) {
-    return <EmbeddedOnchainZapCard event={event} className={className} disableHoverCards={disableHoverCards} />;
+    return (
+      <ZapReceiptGate
+        receipt={event}
+        pending={<EmbeddedNoteSkeleton className={className} />}
+        fallback={<UnverifiedZapNotice onchain className={cn('rounded-2xl embed-bubble px-3 py-2.5', className)} />}
+      >
+        <EmbeddedOnchainZapCard event={event} className={className} disableHoverCards={disableHoverCards} />
+      </ZapReceiptGate>
+    );
   }
 
   // Kind 8 badge award events get a compact badge card
@@ -860,10 +869,9 @@ function EmbeddedZapCard({ event, className, disableHoverCards }: { event: Nostr
  * bolt bubble, avatar, name + "zapped" + amount + timestamp line, and
  * italic message below.
  *
- * The amount shown is the sender's self-reported `amount` tag until the
- * blockchain verification resolves, at which point we swap in the verified
- * amount. If verification fails (bogus tx, self-zap, wrong recipient) we
- * render a muted "unverified" tag so the card doesn't silently lie.
+ * Rendered behind `ZapReceiptGate`, so it only appears once the
+ * transaction is verified, and the amount shown is the verified one, never
+ * the sender's self-reported `amount` tag.
  */
 function EmbeddedOnchainZapCard({ event, className, disableHoverCards }: { event: NostrEvent; className?: string; disableHoverCards?: boolean }) {
   const navigate = useNavigate();
@@ -877,13 +885,10 @@ function EmbeddedOnchainZapCard({ event, className, disableHoverCards }: { event
   // Sender authors the 8333 event themselves (unlike 9735 where the LNURL
   // server is the author and the sender lives in a P tag).
   const senderPubkey = event.pubkey;
-  const claimed = useMemo(() => extractOnchainZapClaimedAmount(event), [event]);
   const recipientPubkeys = useMemo(() => extractOnchainZapRecipients(event), [event]);
   const isMultiRecipient = recipientPubkeys.length > 1;
   const verified = useVerifiedOnchainZap(event);
-  const amountSats = verified?.amountSats ?? claimed;
-  const isVerifying = verified === undefined;
-  const failedVerification = verified === null;
+  const amountSats = verified?.amountSats ?? 0;
   const message = event.content;
 
   const sender = useAuthor(senderPubkey);
@@ -978,13 +983,6 @@ function EmbeddedOnchainZapCard({ event, className, disableHoverCards }: { event
                 values={zapValues}
               />
             )}
-            {/* Muted hint that this is an on-chain rather than Lightning zap,
-                and that the amount is either verifying or couldn't be verified. */}
-            {failedVerification ? (
-              <span className="text-[11px] text-muted-foreground shrink-0">· <FormattedMessage id="embeddedNote.unverified" defaultMessage="unverified" /></span>
-            ) : isVerifying ? (
-              <span className="text-[11px] text-muted-foreground shrink-0">· <FormattedMessage id="embeddedNote.verifying" defaultMessage="verifying…" /></span>
-            ) : null}
             <span className="text-xs text-muted-foreground shrink-0">
               · {timeAgo(event.created_at, intl)}
             </span>

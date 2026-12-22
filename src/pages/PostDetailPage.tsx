@@ -255,7 +255,7 @@ import { useAuthor } from "@/hooks/useAuthor";
 import { useComments } from "@/hooks/useComments";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useEventInteractions, extractZapAmount, extractZapSender, extractZapMessage } from "@/hooks/useEventInteractions";
-import { extractOnchainZapClaimedAmount, extractOnchainZapRecipients, useOnchainZaps, useVerifiedOnchainZap } from "@/hooks/useOnchainZaps";
+import { extractOnchainZapRecipients, useOnchainZaps, useVerifiedOnchainZap } from "@/hooks/useOnchainZaps";
 import { useMuteFilter } from "@/hooks/useMuteFilter";
 import { useProfileUrl } from "@/hooks/useProfileUrl";
 import { REPLIES_LIMIT, useReplies } from "@/hooks/useReplies";
@@ -1328,8 +1328,8 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   const zapSenderDisplayName = getDisplayName(zapSenderMeta, zapSenderPubkeyRaw);
   const zapSenderProfileUrl = useProfileUrl(zapSenderPubkeyRaw, zapSenderMeta);
 
-  // For kind 8333 on-chain zaps, verify the tx against mempool.space so we
-  // can display the real paid amount instead of the self-reported tag.
+  // For kind 8333 on-chain zaps, verify the tx against mempool.space: only
+  // the real paid amount is displayed, never the self-reported tag.
   // `useVerifiedOnchainZap` is a no-op when the kind isn't 8333.
   const verifiedOnchainZap = useVerifiedOnchainZap(event.kind === 8333 ? event : undefined);
 
@@ -2505,8 +2505,9 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
           don't have to reason about Lightning vs. on-chain; a small
           "verifying…" / "unverified" hint is the only tell. */}
       {isOnchainZap && (() => {
-        const claimed = extractOnchainZapClaimedAmount(event);
-        const amountSats = verifiedOnchainZap?.amountSats ?? claimed;
+        // Only the verified amount is shown, never the self-reported tag:
+        // nothing while verifying, nothing (and "unverified") if it fails.
+        const amountSats = verifiedOnchainZap?.amountSats ?? 0;
         const isVerifying = verifiedOnchainZap === undefined;
         const failedVerification = verifiedOnchainZap === null;
         const zapMsg = event.content;

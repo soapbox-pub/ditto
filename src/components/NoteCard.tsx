@@ -194,7 +194,8 @@ import { useProfileUrl } from "@/hooks/useProfileUrl";
 import { useEventStats } from "@/hooks/useTrending";
 import { useFormatMoney } from "@/hooks/useFormatMoney";
 import { extractZapMessage } from "@/hooks/useEventInteractions";
-import { getZapAmountSats, getZapSenderPubkey } from "@/lib/zapHelpers";
+import { getZapSenderPubkey } from "@/lib/zapHelpers";
+import { useZapAmountSats } from "@/hooks/useZapAmountSats";
 import { extractOnchainZapRecipients } from "@/hooks/useOnchainZaps";
 import { isBlockedEvent } from "@/lib/blockedTerms";
 import { getDisplayName, profileName } from "@/lib/getDisplayName";
@@ -563,6 +564,11 @@ const NoteCardImpl = memo(function NoteCardImpl({
     () => event.kind === 8333 && extractOnchainZapRecipients(event).length > 1,
     [event],
   );
+  // Zap amounts as far as they can be trusted: a kind 8333's only once its
+  // transaction is verified (the card is gated on that by `NoteCard`), never
+  // its self-reported `amount` tag.
+  const ownZapSats = useZapAmountSats(isZap ? event : undefined) ?? 0;
+  const zappedBySats = useZapAmountSats(zappedBy?.event) ?? 0;
   const isProfile = event.kind === 0;
   const isBlobbiState = event.kind === 31124;
   // Read the two tags needed for the interact gate directly instead of importing
@@ -1159,9 +1165,9 @@ const NoteCardImpl = memo(function NoteCardImpl({
       iconClassName="text-amber-500"
       action={intl.formatMessage({ id: "noteCard.wrapper.zapped", defaultMessage: "zapped" })}
       actionEvent={zappedBy.event}
-      extra={zappedBy.sats > 0 ? (
+      extra={zappedBySats > 0 ? (
         <span className="font-semibold text-amber-500">
-          {formatMoney(zappedBy.sats)}
+          {formatMoney(zappedBySats)}
         </span>
       ) : undefined}
     />
@@ -1283,7 +1289,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
         <StandaloneZapBody
           event={event}
           sender={zapSenderPubkey || undefined}
-          amountSats={getZapAmountSats(event)}
+          amountSats={ownZapSats}
           message={extractZapMessage(event) || (event.kind === 8333 ? event.content : "")}
           recipient={recipient}
           zappedEventId={isNostrId(zappedEventId) ? zappedEventId : undefined}
@@ -1296,7 +1302,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
   }
 
   if (isZap && zapAsReply) {
-    const zapAmountSats = getZapAmountSats(event);
+    const zapAmountSats = ownZapSats;
     const zapMessage = extractZapMessage(event) || (event.kind === 8333 ? event.content : "");
     // Who/what is being zapped — the `p` recipients (validated, sender excluded)
     // and the zapped event, mirroring a reply's "Replying to" context row.
@@ -1387,7 +1393,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
   }
 
   if (isZap && profileZapRecipient && !isMultiRecipientOnchainZap) {
-    const zapSats = getZapAmountSats(event);
+    const zapSats = ownZapSats;
     // Kind 8333: event.pubkey is the sender. Kind 9735: P tag / description.pubkey.
     const senderPubkey = event.kind === 8333 ? event.pubkey : (zapSenderPubkey || event.pubkey);
     const onRecipientClick = (e: React.MouseEvent) => {
@@ -1571,12 +1577,10 @@ const NoteCardImpl = memo(function NoteCardImpl({
   // fall through to this branch even when `profileZapRecipient` is set, so
   // the avatar stack can replace the single-recipient layout.
   if (isZap && (!profileZapRecipient || isMultiRecipientOnchainZap)) {
-    // `getZapAmountSats` handles both kinds — kind 9735 reads the bolt11
-    // millisats and divides by 1000; kind 8333 reads the `amount` tag
-    // (already in sats). The previous `extractZapAmount(event) / 1000`
-    // path only worked for kind 9735 and silently divided kind 8333 sats
-    // by 1000, displaying 1/1000th of the actual zap.
-    const zapAmountSats = getZapAmountSats(event);
+    // `ownZapSats` handles both kinds — kind 9735 reads the bolt11
+    // millisats and divides by 1000; kind 8333 uses the amount verified
+    // against its transaction (already in sats).
+    const zapAmountSats = ownZapSats;
     const zapMessage = extractZapMessage(event);
     const iconSize = threaded || threadedLast ? "size-10" : "size-11";
     // Multi-recipient batch zap (NIP-BC) — render the recipient pubkeys as
@@ -1768,11 +1772,13 @@ const NoteCardImpl = memo(function NoteCardImpl({
  * tombstone instead of escaping to the app-level boundary in `MainLayout`.
  */
 export function NoteCard(props: NoteCardProps) {
-  // A Lightning zap receipt, as the card itself or the "zapped" overlay on
-  // it, shows only once it's signed by the recipient's provider.
-  const receipt = props.event.kind === 9735
+  // A zap, as the card itself or the "zapped" overlay on it, shows only once
+  // it checks out: a Lightning receipt signed by the recipient's provider, an
+  // on-chain zap verified against its transaction.
+  const isZapKind = (kind: number) => kind === 9735 || kind === 8333;
+  const receipt = isZapKind(props.event.kind)
     ? props.event
-    : props.zappedBy?.event.kind === 9735 ? props.zappedBy.event : undefined;
+    : props.zappedBy && isZapKind(props.zappedBy.event.kind) ? props.zappedBy.event : undefined;
   const card = <NoteCardImpl {...props} />;
   return (
     <ErrorBoundary

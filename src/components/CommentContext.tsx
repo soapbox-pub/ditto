@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useVerifiedOnchainZap } from '@/hooks/useOnchainZaps';
 import { useZapReceiptVerdict } from '@/hooks/useZapReceiptCheck';
 import { isDisplayableZap } from '@/lib/zapReceipt';
 import { type ReactNode, useMemo } from 'react';
@@ -1049,17 +1050,23 @@ function ReactionCommentContext({ event, className }: { event: NostrEvent; class
  * title/name for a zap and ends up showing the NIP-31 `alt` tag (e.g.
  * "Bitcoin zap: 127,897 sats") — sender-less and verbose.
  *
- * `getZapAmountSats` / `getZapSenderPubkey` handle both kinds: kind 8333
- * `amount` is sats and sender is `event.pubkey`; kind 9735 amount falls
- * through (amount tag → description amount → bolt11) and sender comes from
- * the P tag / description JSON.
+ * Kind 8333 amount is the one verified against its transaction and sender
+ * is `event.pubkey`; kind 9735 amount falls through (amount tag →
+ * description amount → bolt11) and sender comes from the P tag /
+ * description JSON.
  */
 function ZapCommentContext({ event, className }: { event: NostrEvent; className?: string }) {
   // A Lightning receipt's amount and sender are only as good as its signer:
   // until it checks out against the recipient's provider, it's just "a zap".
+  // An on-chain zap's are only as good as its transaction: until that's
+  // verified to pay the recipients, it's just "a zap" too.
   const verdict = useZapReceiptVerdict(event.kind === 9735 ? event : undefined);
-  const trusted = event.kind !== 9735 || isDisplayableZap(verdict);
-  const sats = useMemo(() => (trusted ? getZapAmountSats(event) : 0), [event, trusted]);
+  const onchain = useVerifiedOnchainZap(event.kind === 8333 ? event : undefined);
+  const trusted = event.kind === 9735 ? isDisplayableZap(verdict) : event.kind === 8333 ? !!onchain : true;
+  const sats = useMemo(
+    () => (!trusted ? 0 : event.kind === 8333 ? onchain?.amountSats ?? 0 : getZapAmountSats(event)),
+    [event, trusted, onchain],
+  );
   const senderPubkey = useMemo(() => (trusted ? getZapSenderPubkey(event) : ''), [event, trusted]);
   const { format: formatMoney } = useFormatMoney();
 
