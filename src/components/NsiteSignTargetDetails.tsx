@@ -22,6 +22,11 @@ const messages = defineMessages({
   targets: { id: 'nsite.target.targets', defaultMessage: 'Targets' },
   preview: { id: 'nsite.target.preview', defaultMessage: 'Includes' },
   peer: { id: 'nsite.target.peer', defaultMessage: 'Signer message to' },
+  wallet: { id: 'nsite.target.wallet', defaultMessage: 'Wallet request to' },
+  walletWarning: {
+    id: 'nsite.target.walletWarning',
+    defaultMessage: "A wallet request can pay from your wallet. Its contents are encrypted, so what it asks for can't be shown.",
+  },
   unknown: { id: 'nsite.target.unknown', defaultMessage: 'Not given' },
   more: { id: 'nsite.target.more', defaultMessage: 'and {count} more' },
   alwaysAsk: {
@@ -37,7 +42,8 @@ function short(value: string): string {
 /**
  * The specifics of a signature that is asked about every time: the URL and
  * method an HTTP auth unlocks, the Blossom action, servers and file hashes,
- * the relay an AUTH logs in to, or what a deletion deletes.
+ * the relay an AUTH logs in to, what a deletion deletes, or the wallet a
+ * wallet request goes to.
  */
 export function NsiteSignTargetDetails({ target }: { target: NsiteSignTarget }) {
   const intl = useIntl();
@@ -50,6 +56,7 @@ export function NsiteSignTargetDetails({ target }: { target: NsiteSignTarget }) 
   };
 
   const rows: { label: string; value: ReactNode; mono?: boolean }[] = [];
+  let note: string | undefined;
   switch (target.type) {
     case 'httpAuth':
       rows.push({ label: intl.formatMessage(messages.url), value: target.url ?? unknown, mono: true });
@@ -92,6 +99,14 @@ export function NsiteSignTargetDetails({ target }: { target: NsiteSignTarget }) 
         mono: true,
       });
       break;
+    case 'nwc':
+      rows.push({
+        label: intl.formatMessage(messages.wallet),
+        value: target.wallet ? short(tryNpubEncode(target.wallet) ?? target.wallet) : unknown,
+        mono: true,
+      });
+      note = intl.formatMessage(messages.walletWarning);
+      break;
   }
 
   return (
@@ -104,6 +119,7 @@ export function NsiteSignTargetDetails({ target }: { target: NsiteSignTarget }) 
           </div>
         ))}
       </dl>
+      {note && <p className="text-sm">{note}</p>}
       <p className="text-xs text-muted-foreground">{intl.formatMessage(messages.alwaysAsk)}</p>
     </div>
   );

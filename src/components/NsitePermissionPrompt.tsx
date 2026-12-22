@@ -77,6 +77,18 @@ const messages = defineMessages({
     defaultMessage: 'This will replace your Ditto settings, including your relays and content filters.',
   },
   settingsRead: { id: 'nsite.prompt.settingsRead', defaultMessage: 'This record contains your Ditto settings.' },
+  ecashWrite: {
+    id: 'nsite.prompt.ecashWrite',
+    defaultMessage: 'This will replace part of your Cashu wallet. A site that changes its key or tokens can take your ecash.',
+  },
+  ecashRead: {
+    id: 'nsite.prompt.ecashRead',
+    defaultMessage: "This record is part of your Cashu wallet. Its key and tokens are money: anyone who reads them can spend your ecash.",
+  },
+  secretRead: {
+    id: 'nsite.prompt.secretRead',
+    defaultMessage: 'This contains a secret: a private key, a seed phrase or a wallet connection. Anyone who reads it can act as you or spend from your wallet.',
+  },
   dangerVanish: {
     id: 'nsite.prompt.danger.vanish',
     defaultMessage: 'This asks relays to permanently erase your account and everything you have posted.',
@@ -215,6 +227,8 @@ function getSensitiveWarning(prompt: NsitePromptState, intl: IntlShape): string 
   if (!record || record === 'unknown' || !record.sensitive) return null;
   const write = type === 'signEvent';
   if (record.type === 'settings') return intl.formatMessage(write ? messages.settingsWrite : messages.settingsRead);
+  if (record.type === 'ecash') return intl.formatMessage(write ? messages.ecashWrite : messages.ecashRead);
+  if (record.type === 'secret') return intl.formatMessage(messages.secretRead);
   return intl.formatMessage(write ? messages.walletWrite : messages.walletRead);
 }
 

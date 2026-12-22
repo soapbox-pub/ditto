@@ -133,6 +133,30 @@ describe('useNsiteSignerRpc sensitive plaintext from a peer decrypt', () => {
     await expect(pending).rejects.toThrow('User rejected');
   });
 
+  it.each([
+    ['a NIP-60 wallet key', '[["privkey","' + 'c'.repeat(64) + '"],["mint","https://mint.test"]]', 'ecash', 17375],
+    ['NIP-60 ecash proofs', '{"mint":"https://mint.test","proofs":[{"amount":1,"secret":"s","C":"c","id":"i"}]}', 'ecash', 17375],
+    ['a wallet connection', '{"nwc":"nostr+walletconnect://' + 'd'.repeat(64) + '?relay=wss://r.test&secret=' + 'e'.repeat(64) + '"}', 'secret', null],
+    ['an nsec', 'my key: nsec1' + 'q'.repeat(58), 'secret', null],
+    ['a mnemonic inside JSON', JSON.stringify({ backup: { words: MNEMONIC } }), 'secret', null],
+  ])('asks every time before returning %s', async (_label, plaintext, type, kind) => {
+    grantPeerDecrypt('nip44.decrypt');
+    nip44.decrypt.mockResolvedValue(plaintext);
+    const { result } = setup();
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = result.current.onRpc('nostr.nip44.decrypt', { pubkey: PEER, ciphertext: 'x' }, vi.fn());
+    });
+    await waitFor(() => expect(result.current.pendingPrompt).not.toBeNull());
+    expect(result.current.pendingPrompt).toMatchObject({
+      kind,
+      record: { type, sensitive: true },
+      rememberMode: 'never',
+    });
+    act(() => result.current.resolvePrompt({ allowed: false, remember: false }));
+    await expect(pending).rejects.toThrow('User rejected');
+  });
+
   it('returns the plaintext when the user allows it', async () => {
     grantPeerDecrypt('nip44.decrypt');
     nip44.decrypt.mockResolvedValue(MNEMONIC);
@@ -144,5 +168,29 @@ describe('useNsiteSignerRpc sensitive plaintext from a peer decrypt', () => {
     await waitFor(() => expect(result.current.pendingPrompt).not.toBeNull());
     act(() => result.current.resolvePrompt({ allowed: true, remember: true }));
     await expect(pending).resolves.toBe(MNEMONIC);
+  });
+});
+
+describe('useNsiteSignerRpc NIP-60 wallet records', () => {
+  it.each([17375, 7375, 7376])('never remembers a grant to read kind %i', async (kind) => {
+    const ciphertext = 'wallet-ciphertext';
+    storeQuery.mockResolvedValue([
+      { id: 'f'.repeat(64), pubkey: USER, kind, created_at: 1, content: ciphertext, tags: [], sig: '0'.repeat(128) },
+    ] as never);
+    permissions.set(JSON.stringify(['nip44.decrypt', kind, null]), 'allow');
+    nip44.decrypt.mockResolvedValue('[]');
+    const { result } = setup();
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = result.current.onRpc('nostr.nip44.decrypt', { pubkey: USER, ciphertext }, vi.fn());
+    });
+    await waitFor(() => expect(result.current.pendingPrompt).not.toBeNull());
+    expect(result.current.pendingPrompt).toMatchObject({
+      kind,
+      record: { type: 'ecash', sensitive: true },
+      rememberMode: 'never',
+    });
+    act(() => result.current.resolvePrompt({ allowed: false, remember: false }));
+    await expect(pending).rejects.toThrow('User rejected');
   });
 });

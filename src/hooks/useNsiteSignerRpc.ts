@@ -22,6 +22,7 @@ import {
 import {
   describeNsiteRecord,
   getNsitePermission,
+  NIP60_WALLET_KINDS,
   setNsitePermission,
   type NsitePermissionScope,
   type NsitePermissionType,
@@ -99,11 +100,13 @@ type PromptRequest = Omit<NsitePromptState, 'id'>;
 
 /**
  * Kinds whose content is commonly encrypted to the author's own key: NIP-51
- * private lists, drafts, and NIP-78 app data. Self-decrypt requests are
- * matched against the user's locally stored events of these kinds so the
- * prompt can say what is being read.
+ * private lists, drafts, NIP-78 app data, and NIP-60 Cashu wallets (the
+ * wallet's key, ecash tokens and history, which `describeNsiteRecord` marks
+ * sensitive, so a grant to read them is never remembered). Self-decrypt
+ * requests are matched against the user's locally stored events of these
+ * kinds so the prompt can say what is being read.
  */
-const SELF_ENCRYPTED_KINDS = [10000, 10003, 30000, 30003, 30078, 31234];
+const SELF_ENCRYPTED_KINDS = [10000, 10003, 30000, 30003, 30078, 31234, ...NIP60_WALLET_KINDS];
 
 /** Session key for self-decrypts that matched no known record. */
 const UNKNOWN_SELF_DATA = '<unknown-self-data>';
@@ -333,11 +336,21 @@ export function useNsiteSignerRpc({
     async (type: 'nip04.decrypt' | 'nip44.decrypt', plaintext: string): Promise<void> => {
       const sensitive = sensitivePlaintextType(plaintext);
       if (!sensitive) return;
-      const dTag = sensitiveRecordDTag(config.appId, sensitive);
-      await checkPermission(
-        { type, kind: 30078, dTag },
-        { type, kind: 30078, record: describeNsiteRecord(30078, dTag, config.appId), rememberMode: 'never' },
-      );
+      let kind: number | null = 30078;
+      let dTag: string | null = null;
+      let record: NsiteRecordInfo;
+      if (sensitive === 'ecash') {
+        kind = 17375;
+        record = describeNsiteRecord(kind, null, config.appId);
+      } else if (sensitive === 'secret') {
+        kind = null;
+        dTag = '<secret>';
+        record = { type: 'secret', kind: 0, sensitive: true };
+      } else {
+        dTag = sensitiveRecordDTag(config.appId, sensitive);
+        record = describeNsiteRecord(kind, dTag, config.appId);
+      }
+      await checkPermission({ type, kind, dTag }, { type, kind, record, rememberMode: 'never' });
     },
     [config.appId, checkPermission],
   );
@@ -460,6 +473,10 @@ export function useNsiteSignerRpc({
             const dTag = getDTag(event.tags);
             scope = { type: 'signEvent', kind, dTag };
             record = describeNsiteRecord(kind, dTag, config.appId);
+          } else if (NIP60_WALLET_KINDS.has(kind)) {
+            // Replacing the Cashu wallet or its tokens can swap its key or
+            // spend its ecash: asked about every time.
+            record = describeNsiteRecord(kind, null, config.appId);
           }
 
           // Asked about every time, and never remembered:

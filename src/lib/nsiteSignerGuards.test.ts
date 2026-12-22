@@ -50,4 +50,22 @@ describe('sensitivePlaintextType', () => {
     expect(sensitivePlaintextType(Array(24).fill('abandon').join(' '))).toBe('wallet');
     expect(sensitivePlaintextType('hello')).toBeNull();
   });
+
+  it('flags NIP-60 wallet keys and ecash proofs', () => {
+    expect(sensitivePlaintextType('[["privkey","' + 'c'.repeat(64) + '"],["mint","https://m.test"]]')).toBe('ecash');
+    expect(sensitivePlaintextType('{"mint":"https://m.test","proofs":[]}')).toBe('ecash');
+  });
+
+  it('flags wallet connections, nsecs and seed phrases inside JSON', () => {
+    expect(sensitivePlaintextType('NOSTR+WALLETCONNECT://abc?secret=def')).toBe('secret');
+    expect(sensitivePlaintextType('{"k":"nsec1' + 'q'.repeat(58) + '"}')).toBe('secret');
+    const twelve = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    expect(sensitivePlaintextType(JSON.stringify({ a: [{ b: twelve }] }))).toBe('secret');
+    expect(sensitivePlaintextType('garbled\u0000"' + twelve + '"')).toBe('secret');
+  });
+
+  it('leaves ordinary data alone', () => {
+    expect(sensitivePlaintextType('[["p","' + 'a'.repeat(64) + '"]]')).toBeNull();
+    expect(sensitivePlaintextType('{"note":"see you tomorrow","nsec":"no"}')).toBeNull();
+  });
 });

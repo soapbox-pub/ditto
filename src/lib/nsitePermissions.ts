@@ -259,13 +259,22 @@ export function getNsiteAllowance(
 // Human-readable labels
 // ---------------------------------------------------------------------------
 
+/**
+ * NIP-60 Cashu wallet kinds, encrypted to the user's own key: the wallet
+ * (17375, its private key and mints), unspent tokens (7375, ecash proofs,
+ * which are money to whoever reads them) and spending history (7376).
+ */
+export const NIP60_WALLET_KINDS: ReadonlySet<number> = new Set([17375, 7375, 7376]);
+
 /** One of the user's own records that an nsite wants to read or write. */
 export interface NsiteRecordInfo {
   /**
-   * Ditto's Monero wallet backup, Ditto's settings, another app's kind 30078
-   * data, or a record identified only by its kind.
+   * Ditto's Monero wallet backup, Ditto's settings, a NIP-60 Cashu wallet's
+   * events (its key, ecash tokens or history), some other secret found in
+   * decrypted data (a wallet connection, an nsec, a seed phrase), another
+   * app's kind 30078 data, or a record identified only by its kind.
    */
-  type: 'wallet' | 'settings' | 'appData' | 'kind';
+  type: 'wallet' | 'settings' | 'ecash' | 'secret' | 'appData' | 'kind';
   kind: number;
   /** `d` tag, for app data. */
   dTag?: string;
@@ -283,6 +292,7 @@ export function describeNsiteRecord(
   dTag: string | null,
   appId: string,
 ): NsiteRecordInfo {
+  if (NIP60_WALLET_KINDS.has(kind)) return { type: 'ecash', kind, sensitive: true };
   if (kind === 30078 && dTag !== null) {
     if (dTag === `${appId}/${MONERO_RECORD_D_SUFFIX}`) {
       return { type: 'wallet', kind, sensitive: true };
@@ -299,6 +309,8 @@ const messages = defineMessages({
   wallet: { id: 'nsite.record.wallet', defaultMessage: 'Ditto Monero wallet' },
   settings: { id: 'nsite.record.settings', defaultMessage: 'Ditto settings' },
   appData: { id: 'nsite.record.appData', defaultMessage: 'App data "{dTag}"' },
+  ecash: { id: 'nsite.record.ecash', defaultMessage: 'Cashu wallet ({label})' },
+  secret: { id: 'nsite.record.secret', defaultMessage: 'A secret key or wallet connection' },
   signEvent: { id: 'nsite.permission.signEvent', defaultMessage: 'Sign event' },
   signKind: { id: 'nsite.permission.signKind', defaultMessage: 'Sign: {label}' },
   write: { id: 'nsite.permission.write', defaultMessage: 'Write: {label}' },
@@ -316,6 +328,10 @@ export function formatNsiteRecord(record: NsiteRecordInfo, intl: IntlShape): str
       return intl.formatMessage(messages.wallet);
     case 'settings':
       return intl.formatMessage(messages.settings);
+    case 'ecash':
+      return intl.formatMessage(messages.ecash, { label: getKindLabel(intl, record.kind) });
+    case 'secret':
+      return intl.formatMessage(messages.secret);
     case 'appData':
       return intl.formatMessage(messages.appData, { dTag: record.dTag ?? '' });
     case 'kind':

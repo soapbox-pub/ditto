@@ -44,21 +44,58 @@ export function looksLikeMnemonic(text: string): boolean {
 }
 
 /**
- * Which of Ditto's sensitive records decrypted content looks like, if any.
+ * What sensitive plaintext holds:
+ *
+ * - `wallet`: Ditto's Monero wallet backup, or a bare seed phrase.
+ * - `settings`: Ditto's encrypted settings.
+ * - `ecash`: a NIP-60 Cashu wallet's private key (kind 17375) or ecash
+ *   proofs (kind 7375), which are money to whoever reads them.
+ * - `secret`: some other secret: a Nostr Wallet Connect URI (it spends from
+ *   the wallet it connects), an nsec, or a seed phrase inside JSON.
+ */
+export type SensitivePlaintextType = 'wallet' | 'settings' | 'ecash' | 'secret';
+
+/** `["privkey", …]`, as a NIP-60 wallet event's decrypted tag array has it. */
+const NIP60_PRIVKEY_TAG = /\[\s*"privkey"\s*,/;
+
+/** A Nostr Wallet Connect URI (NIP-47), which carries its spending secret. */
+const NWC_URI = /nostr\+walletconnect:/i;
+
+/** A bech32 nsec (NIP-19), the user's or anyone's private key. */
+const NSEC = /nsec1[02-9ac-hj-np-z]{58}/i;
+
+/** Every JSON string in `text`, unescaped where possible. */
+function jsonStrings(text: string): string[] {
+  const out: string[] = [];
+  for (const match of text.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+    try {
+      out.push(JSON.parse(`"${match[1]}"`) as string);
+    } catch {
+      out.push(match[1]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Which kind of sensitive data decrypted content looks like, if any.
  * Matches raw text rather than parsed JSON: changing a NIP-04 IV garbles the
  * first block of plaintext, so it may not parse, but the rest still leaks. A
  * bare seed phrase counts as the wallet.
  */
-export function sensitivePlaintextType(plaintext: string): 'wallet' | 'settings' | null {
+export function sensitivePlaintextType(plaintext: string): SensitivePlaintextType | null {
   if (WALLET_KEYS.some((key) => hasJsonKey(plaintext, key))) return 'wallet';
   if (looksLikeMnemonic(plaintext)) return 'wallet';
+  if (NIP60_PRIVKEY_TAG.test(plaintext) || hasJsonKey(plaintext, 'proofs')) return 'ecash';
+  if (NWC_URI.test(plaintext) || NSEC.test(plaintext)) return 'secret';
   // Two keys, so another app's data with a common one like "theme" isn't
   // mistaken for Ditto's settings, and a garbled first key doesn't hide them.
   if (SETTINGS_KEYS.filter((key) => hasJsonKey(plaintext, key)).length >= 2) return 'settings';
+  if (jsonStrings(plaintext).some(looksLikeMnemonic)) return 'secret';
   return null;
 }
 
-/** The d tag of the record a sensitive plaintext type stands for. */
+/** The d tag of the kind 30078 record a sensitive plaintext type stands for. */
 export function sensitiveRecordDTag(appId: string, type: 'wallet' | 'settings'): string {
   return `${appId}/${type === 'wallet' ? MONERO_RECORD_D_SUFFIX : 'metadata'}`;
 }

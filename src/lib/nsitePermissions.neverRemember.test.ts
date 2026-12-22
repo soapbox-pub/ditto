@@ -30,6 +30,11 @@ describe('nsite grants for never-remembered kinds', () => {
     expect(getNsiteAllowance('site', USER)?.permissions.map((p) => p.kind)).toEqual([1]);
   });
 
+  it('includes Nostr Wallet Connect requests', () => {
+    setNsitePermission('site', USER, 'Site', { type: 'signEvent', kind: 23194, dTag: null }, true);
+    expect(getNsitePermission('site', USER, { type: 'signEvent', kind: 23194, dTag: null })).toBe('ask');
+  });
+
   it('never stores a new grant for them', () => {
     setNsitePermission('site', USER, 'Site', { type: 'signEvent', kind: 27235, dTag: null }, true);
     expect(getNsitePermission('site', USER, { type: 'signEvent', kind: 27235, dTag: null })).toBe('ask');
