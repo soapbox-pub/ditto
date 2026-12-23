@@ -17,8 +17,11 @@ export function normalizeHexPubkey(value: unknown): string | null {
   return value.toLowerCase();
 }
 
-/** Keys only Ditto's Monero wallet backup holds. */
-const WALLET_KEYS = ['seed', 'cachePassword'];
+/**
+ * The seed of Ditto's Monero wallet backup: a string. An Armada community list
+ * has a `seed` too, but it's an object (a community's first snapshot).
+ */
+const WALLET_SEED = /"seed"\s*:\s*"/;
 
 /** Keys of Ditto's encrypted settings. */
 const SETTINGS_KEYS = Object.keys(EncryptedSettingsSchema.shape);
@@ -84,7 +87,7 @@ function jsonStrings(text: string): string[] {
  * bare seed phrase counts as the wallet.
  */
 export function sensitivePlaintextType(plaintext: string): SensitivePlaintextType | null {
-  if (WALLET_KEYS.some((key) => hasJsonKey(plaintext, key))) return 'wallet';
+  if (WALLET_SEED.test(plaintext) || hasJsonKey(plaintext, 'cachePassword')) return 'wallet';
   if (looksLikeMnemonic(plaintext)) return 'wallet';
   if (NIP60_PRIVKEY_TAG.test(plaintext) || hasJsonKey(plaintext, 'proofs')) return 'ecash';
   if (NWC_URI.test(plaintext) || NSEC.test(plaintext)) return 'secret';

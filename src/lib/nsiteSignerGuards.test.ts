@@ -66,6 +66,8 @@ describe('sensitivePlaintextType', () => {
 
   it('leaves ordinary data alone', () => {
     expect(sensitivePlaintextType('[["p","' + 'a'.repeat(64) + '"]]')).toBeNull();
+    // An Armada community list, whose `seed` is a community snapshot.
+    expect(sensitivePlaintextType('{"frags":1,"entries":[{"seed":{"name":"Fleet"},"added_at":1}]}')).toBeNull();
     expect(sensitivePlaintextType('{"note":"see you tomorrow","nsec":"no"}')).toBeNull();
   });
 });
