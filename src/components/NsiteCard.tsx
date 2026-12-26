@@ -139,11 +139,11 @@ export function NsiteCard({ event, autoPlayKey }: NsiteCardProps) {
 				onClick={(e) => e.stopPropagation()}
 			>
 				{image && (
-					<div className="w-full overflow-hidden bg-muted">
+					<div className="relative w-full overflow-hidden bg-muted" style={{ aspectRatio: '1.91' }}>
 						<GatedImg
 							src={image}
 							alt=""
-							className="w-full h-[180px] object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+							className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
 							loading="lazy"
 							onError={(e) => {
 								(e.currentTarget.parentElement as HTMLElement).style.display = "none";
@@ -273,7 +273,7 @@ export function NsiteCard({ event, autoPlayKey }: NsiteCardProps) {
 function NsiteCardSkeleton() {
 	return (
 		<div className="mt-2 object-card">
-			<Skeleton className="w-full h-[180px] rounded-none" />
+			<Skeleton className="w-full rounded-none" style={{ aspectRatio: '1.91' }} />
 			<div className="px-3.5 py-2.5 space-y-1.5">
 				<Skeleton className="h-3 w-28" />
 				<Skeleton className="h-4 w-3/4" />
