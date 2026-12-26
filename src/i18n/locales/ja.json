@@ -3277,6 +3277,7 @@
   "note.moreMenu.close": "閉じる",
   "note.moreMenu.conversationMuted": "会話をミュートしました",
   "note.moreMenu.conversationUnmuted": "会話のミュートを解除しました",
+  "note.moreMenu.copyIdentifier": "{type}をコピー",
   "note.moreMenu.copyLink": "リンクをコピー",
   "note.moreMenu.delete": "投稿を削除",
   "note.moreMenu.deleteConfirm.confirm": "削除",

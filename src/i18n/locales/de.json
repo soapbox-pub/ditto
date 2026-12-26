@@ -3277,6 +3277,7 @@
   "note.moreMenu.close": "Schließen",
   "note.moreMenu.conversationMuted": "Unterhaltung stummgeschaltet",
   "note.moreMenu.conversationUnmuted": "Unterhaltung nicht mehr stummgeschaltet",
+  "note.moreMenu.copyIdentifier": "{type} kopieren",
   "note.moreMenu.copyLink": "Link kopieren",
   "note.moreMenu.delete": "Beitrag löschen",
   "note.moreMenu.deleteConfirm.confirm": "Löschen",

@@ -23,6 +23,7 @@ import {
   RotateCcw,
   EyeOff,
   Bug,
+  Copy,
 } from 'lucide-react';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { usePresence } from '@/hooks/usePresence';
@@ -61,6 +62,7 @@ import { getEffectiveBlossomServers } from '@/lib/appBlossom';
 import { blobHashFromUrl, blobsInEvent, deleteBlobs } from '@/lib/blossomDelete';
 import { useFeedSettings } from '@/hooks/useFeedSettings';
 import { useEncryptedSettings } from '@/hooks/useEncryptedSettings';
+import { useRelayHints } from '@/hooks/useRelayHints';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { getFeedKindInfo } from '@/lib/extraKinds';
 import { encodeEventAddress } from '@/lib/encodeEvent';
@@ -81,11 +83,6 @@ interface NoteMoreMenuProps {
   event: NostrEvent;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-/** Encode the NIP-19 identifier for an event — naddr for replaceable/addressable, nevent otherwise. */
-function encodeEventNip19(event: NostrEvent): string {
-  return encodeEventAddress(event);
 }
 
 /**
@@ -181,7 +178,6 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
   const author = useAuthor(event.pubkey);
   const displayName = profileName(author.data?.metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
 
-  const nip19Id = encodeEventNip19(event);
   const mentionContent = `nostr:${nip19.npubEncode(event.pubkey)} `;
 
   const handleBookmark = () => {
@@ -372,7 +368,6 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
 
       <EventJsonDialog
         event={event}
-        nip19Id={nip19Id}
         open={eventJsonOpen}
         onOpenChange={backToMenu(setEventJsonOpen)}
       />
@@ -518,12 +513,17 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
   const navigate = useNavigate();
   const { user } = useCurrentUser();
   const shareOrigin = useShareOrigin();
+  const relayHints = useRelayHints(event);
   const isOwnPost = user?.pubkey === event.pubkey;
   const isRestorable = isOwnPost && isReplaceableLikeKind(event.kind);
   const { addToSidebar, removeFromSidebar, orderedItems } = useFeedSettings();
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const nip19Id = encodeEventNip19(event);
+  // Links and the sidebar use the plain identifier. The sidebar finds a pinned
+  // post by this exact string, so relay hints in it would lose existing pins.
+  const nip19Id = encodeEventAddress(event);
+  const hintedId = encodeEventAddress(event, relayHints);
+  const idType = hintedId.startsWith('naddr1') ? 'naddr' : 'nevent';
   const nostrUri = `nostr:${nip19Id}`;
 
   // Nsite events (root sites, named sites, and snapshots) use the nsite://
@@ -545,6 +545,12 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
     const url = `${shareOrigin}/${nip19Id}`;
     navigator.clipboard.writeText(url);
     toast({ title: intl.formatMessage({ id: 'note.moreMenu.linkCopied', defaultMessage: 'Link copied to clipboard' }) });
+    close();
+  };
+
+  const handleCopyIdentifier = () => {
+    navigator.clipboard.writeText(hintedId);
+    toast({ title: intl.formatMessage({ id: 'eventJson.copied', defaultMessage: '{label} copied to clipboard' }, { label: idType }) });
     close();
   };
 
@@ -713,6 +719,11 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
           open={advancedOpen}
           onOpenChange={setAdvancedOpen}
         >
+          <MenuItem
+            icon={<Copy className="size-5" />}
+            label={intl.formatMessage({ id: 'note.moreMenu.copyIdentifier', defaultMessage: 'Copy {type}' }, { type: idType })}
+            onClick={handleCopyIdentifier}
+          />
           <MenuItem
             icon={<FileJson className="size-5" />}
             label={intl.formatMessage({ id: 'note.moreMenu.viewJson', defaultMessage: 'View Event JSON' })}
