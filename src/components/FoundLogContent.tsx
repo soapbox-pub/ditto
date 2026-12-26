@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { nip19 } from 'nostr-tools';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { ClampedText } from '@/components/ClampedText';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ChestIcon } from '@/components/icons/ChestIcon';
@@ -11,7 +12,6 @@ import { isNostrId } from '@/lib/nostrId';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { GatedImg } from '@/components/MediaGate';
-import { cn } from '@/lib/utils';
 
 function getTag(tags: string[][], name: string): string | undefined {
   return tags.find(([n]) => n === name)?.[1];
@@ -90,16 +90,7 @@ export function FoundLogContent({ event, expanded = false }: FoundLogContentProp
       </div>
 
       {/* Log text */}
-      {text && (
-        <p
-          className={cn(
-            'text-[15px] leading-relaxed text-foreground/90 whitespace-pre-wrap break-words',
-            !expanded && 'line-clamp-4',
-          )}
-        >
-          {text}
-        </p>
-      )}
+      {text && <ClampedText text={text} clampClassName="line-clamp-4" expanded={expanded} />}
 
       {/* Image */}
       {images.length > 0 && (

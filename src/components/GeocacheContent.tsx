@@ -2,6 +2,7 @@ import { MapPin, Mountain, Brain, Package, Eye, EyeOff } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ImageGallery } from '@/components/ImageGallery';
+import { ClampedText } from '@/components/ClampedText';
 import { Badge } from '@/components/ui/badge';
 import { ChestIcon } from '@/components/icons/ChestIcon';
 import { cn } from '@/lib/utils';
@@ -128,16 +129,7 @@ export function GeocacheContent({ event, expanded = false }: GeocacheContentProp
       </div>
 
       {/* Description */}
-      {description && (
-        <p
-          className={cn(
-            'text-[15px] leading-relaxed text-foreground/90 whitespace-pre-wrap break-words',
-            !expanded && 'line-clamp-6',
-          )}
-        >
-          {description}
-        </p>
-      )}
+      {description && <ClampedText text={description} clampClassName="line-clamp-6" expanded={expanded} />}
 
       {/* Images */}
       {images.length > 0 && (
