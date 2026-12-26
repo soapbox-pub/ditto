@@ -179,6 +179,7 @@ export function EmojiPicker({ onSelect, customEmojis, height = 280, recordUsage 
 				"activity",
 				"places",
 				"objects",
+				"symbols",
 				"flags",
 			];
 		}
