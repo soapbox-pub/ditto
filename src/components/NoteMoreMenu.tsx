@@ -62,12 +62,12 @@ import { getEffectiveBlossomServers } from '@/lib/appBlossom';
 import { blobHashFromUrl, blobsInEvent, deleteBlobs } from '@/lib/blossomDelete';
 import { useFeedSettings } from '@/hooks/useFeedSettings';
 import { useEncryptedSettings } from '@/hooks/useEncryptedSettings';
+import { useRelayHints } from '@/hooks/useRelayHints';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { getFeedKindInfo } from '@/lib/extraKinds';
-import { encodeEventAddress, getEventNip19Type } from '@/lib/encodeEvent';
+import { encodeEventAddress } from '@/lib/encodeEvent';
 import { isReplaceableLikeKind } from '@/lib/eventKinds';
 import { getNsiteSubdomain, isNsiteKind } from '@/lib/nsiteSubdomain';
-import { getPublishRelays } from '@/lib/appRelays';
 import { toast } from '@/hooks/useToast';
 import { impactLight } from '@/lib/haptics';
 import { primeOcarina } from '@/lib/ocarinaAudio';
@@ -178,7 +178,6 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
   const author = useAuthor(event.pubkey);
   const displayName = profileName(author.data?.metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
 
-  const nip19Id = encodeEventAddress(event);
   const mentionContent = `nostr:${nip19.npubEncode(event.pubkey)} `;
 
   const handleBookmark = () => {
@@ -369,7 +368,6 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
 
       <EventJsonDialog
         event={event}
-        nip19Id={nip19Id}
         open={eventJsonOpen}
         onOpenChange={backToMenu(setEventJsonOpen)}
       />
@@ -514,18 +512,18 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
   const intl = useIntl();
   const navigate = useNavigate();
   const { user } = useCurrentUser();
-  const { config } = useAppContext();
   const shareOrigin = useShareOrigin();
+  const relayHints = useRelayHints(event);
   const isOwnPost = user?.pubkey === event.pubkey;
   const isRestorable = isOwnPost && isReplaceableLikeKind(event.kind);
   const { addToSidebar, removeFromSidebar, orderedItems } = useFeedSettings();
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const relayHints = user
-    ? getPublishRelays(config.relayMetadata, config.useAppRelays, config.useUserRelays, user.pubkey)
-    : [];
-  const nip19Id = encodeEventAddress(event, relayHints);
-  const nip19Type = getEventNip19Type(event);
+  // Links and the sidebar use the plain identifier. The sidebar finds a pinned
+  // post by this exact string, so relay hints in it would lose existing pins.
+  const nip19Id = encodeEventAddress(event);
+  const hintedId = encodeEventAddress(event, relayHints);
+  const idType = hintedId.startsWith('naddr1') ? 'naddr' : 'nevent';
   const nostrUri = `nostr:${nip19Id}`;
 
   // Nsite events (root sites, named sites, and snapshots) use the nsite://
@@ -550,14 +548,9 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
     close();
   };
 
-  const handleCopyNip19 = () => {
-    navigator.clipboard.writeText(nip19Id);
-    toast({
-      title: intl.formatMessage(
-        { id: 'note.moreMenu.nip19Copied', defaultMessage: '{type} copied to clipboard' },
-        { type: nip19Type },
-      ),
-    });
+  const handleCopyIdentifier = () => {
+    navigator.clipboard.writeText(hintedId);
+    toast({ title: intl.formatMessage({ id: 'eventJson.copied', defaultMessage: '{label} copied to clipboard' }, { label: idType }) });
     close();
   };
 
@@ -728,12 +721,8 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
         >
           <MenuItem
             icon={<Copy className="size-5" />}
-            label={intl.formatMessage(
-              nip19Type === 'naddr'
-                ? { id: 'note.moreMenu.copyNaddr', defaultMessage: 'Copy naddr' }
-                : { id: 'note.moreMenu.copyNevent', defaultMessage: 'Copy nevent' },
-            )}
-            onClick={handleCopyNip19}
+            label={intl.formatMessage({ id: 'note.moreMenu.copyIdentifier', defaultMessage: 'Copy {type}' }, { type: idType })}
+            onClick={handleCopyIdentifier}
           />
           <MenuItem
             icon={<FileJson className="size-5" />}

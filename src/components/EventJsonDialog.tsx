@@ -11,18 +11,14 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { encodeEventAddress, getEventNip19Type } from '@/lib/encodeEvent';
+import { encodeEventAddress } from '@/lib/encodeEvent';
 import { toast } from '@/hooks/useToast';
-import { useAppContext } from '@/hooks/useAppContext';
-import { getPublishRelays } from '@/lib/appRelays';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useEventRelayPresence, type EventRelayRow } from '@/hooks/useEventRelayPresence';
+import { useRelayHints } from '@/hooks/useRelayHints';
 import { cn } from '@/lib/utils';
 
 interface EventJsonDialogProps {
   event: NostrEvent;
-  /** Precomputed NIP-19 identifier. Falls back to `encodeEventAddress(event)`. */
-  nip19Id?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -116,24 +112,15 @@ function RelayPresenceRow({ row }: { row: EventRelayRow }) {
  * unknown-kind fallback card so users can always inspect and export an event
  * even when Ditto can't render it.
  */
-export function EventJsonDialog({ event, nip19Id, open, onOpenChange }: EventJsonDialogProps) {
+export function EventJsonDialog({ event, open, onOpenChange }: EventJsonDialogProps) {
   const intl = useIntl();
-  const { config } = useAppContext();
-  const { user } = useCurrentUser();
+  const relayHints = useRelayHints(event);
   const { rows, missing, checking, broadcasting, broadcast } = useEventRelayPresence(event, open);
   const signed = Boolean(event.id && event.sig);
   const found = rows?.filter((row) => row.status === 'found' || row.status === 'sent').length ?? 0;
 
-  const relayHints = user
-    ? getPublishRelays(config.relayMetadata, config.useAppRelays, config.useUserRelays, user.pubkey)
-    : [];
-  const nip19Type = getEventNip19Type(event);
-  const id = nip19Id ?? encodeEventAddress(event, relayHints);
-  const idLabel = intl.formatMessage(
-    nip19Type === 'naddr'
-      ? { id: 'eventJson.naddrId', defaultMessage: 'naddr' }
-      : { id: 'eventJson.neventId', defaultMessage: 'nevent' },
-  );
+  const id = encodeEventAddress(event, relayHints);
+  const idType = id.startsWith('naddr1') ? 'naddr' : 'nevent';
   const jsonText = JSON.stringify(event, null, 2);
 
   const handleBroadcast = async () => {
@@ -213,13 +200,13 @@ export function EventJsonDialog({ event, nip19Id, open, onOpenChange }: EventJso
 
         <div className="px-5 pb-3 shrink-0">
           <p className="text-xs font-medium text-muted-foreground mb-1">
-            {idLabel}
+            {idType}
           </p>
           <div className="relative flex items-center bg-muted rounded-lg px-3 py-2">
             <p className="font-mono text-xs break-all text-foreground/80 flex-1 pr-2 select-all">
               {id}
             </p>
-            <CopyButton text={id} label={idLabel} />
+            <CopyButton text={id} label={idType} />
           </div>
         </div>
 
