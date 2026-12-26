@@ -122,7 +122,7 @@ function buildEmojiIndex(
 /**
  * Lazily initialized emoji index.
  *
- * `@emoji-mart/data` is ~450 kB raw, so it stays out of the entry bundle:
+ * The emoji data is ~450 kB raw, so it stays out of the entry bundle:
  * the data module is dynamically imported the first time an autocomplete
  * query actually starts, and the built index is cached for the session.
  */
@@ -130,7 +130,7 @@ let emojiIndex: ReturnType<typeof buildEmojiIndex> | null = null;
 let emojiIndexPromise: Promise<void> | null = null;
 
 function loadEmojiIndex(): Promise<void> {
-  emojiIndexPromise ??= import('@emoji-mart/data').then((m) => {
+  emojiIndexPromise ??= import('@/lib/emojiData').then((m) => {
     emojiIndex = buildEmojiIndex(m.default);
   });
   return emojiIndexPromise;

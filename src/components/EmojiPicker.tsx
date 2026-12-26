@@ -1,4 +1,3 @@
-import data, { type EmojiMartData } from "@emoji-mart/data";
 import { Picker } from "emoji-mart";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useIntl } from "react-intl";
@@ -9,6 +8,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { useTheme } from "@/hooks/useTheme";
 import { getBackgroundThemeMode } from "@/lib/colorUtils";
 import { isLoadableEmojiUrl, paletteSections } from "@/lib/customEmoji";
+import data from "@/lib/emojiData";
 import {
 	customPickerId,
 	pruneFrequentlyUsed,
@@ -165,7 +165,7 @@ export function EmojiPicker({ onSelect, customEmojis, height = 280, recordUsage 
 		// Must run before the Picker constructor: they reconcile emoji-mart's
 		// module-global tables, which the `categories` ordering below is filtered
 		// from — with no custom emojis too, so a removed palette leaves search.
-		pruneFrequentlyUsed((data as unknown as EmojiMartData).emojis);
+		pruneFrequentlyUsed(data.emojis);
 		syncEmojiMartCategories(customCategories ?? []);
 		if (customCategories) {
 			pickerOptions.custom = customCategories;
