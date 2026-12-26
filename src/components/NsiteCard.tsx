@@ -139,7 +139,7 @@ export function NsiteCard({ event, autoPlayKey }: NsiteCardProps) {
 				onClick={(e) => e.stopPropagation()}
 			>
 				{image && (
-					<div className="relative w-full overflow-hidden bg-muted" style={{ aspectRatio: '1.91' }}>
+					<div className="relative w-full overflow-hidden bg-muted" style={{ aspectRatio: '1.91', maxHeight: '85dvh' }}>
 						<GatedImg
 							src={image}
 							alt=""
@@ -273,7 +273,7 @@ export function NsiteCard({ event, autoPlayKey }: NsiteCardProps) {
 function NsiteCardSkeleton() {
 	return (
 		<div className="mt-2 object-card">
-			<Skeleton className="w-full rounded-none" style={{ aspectRatio: '1.91' }} />
+			<Skeleton className="w-full rounded-none" style={{ aspectRatio: '1.91', maxHeight: '85dvh' }} />
 			<div className="px-3.5 py-2.5 space-y-1.5">
 				<Skeleton className="h-3 w-28" />
 				<Skeleton className="h-4 w-3/4" />
