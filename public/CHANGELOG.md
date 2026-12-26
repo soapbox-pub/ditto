@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.46.16] - 2026-12-26
+
+Ditto no longer crashes on Android when the signer app you log in with is gone. The newest emojis have arrived, including phoenix, orca, trombone and treasure chest, and the Symbols section is back for everyone. Long treasures and found logs get a "Read more" in feeds, hashtags and mentions work in highlight comments, and a profile's custom font stays on that profile.
+
+### Added
+- The newest emojis in the picker and `:shortcode:` autocomplete, on devices that can show them: phoenix, lime, fingerprint, harp, orca, trombone, treasure chest and more
+- "Read more" on long treasures and found logs in feeds and search
+
+### Changed
+- Hashtags, people and links in a highlight's comment are clickable, highlights show up in the feeds of the hashtags you use, and people you mention get notified
+
+### Fixed
+- Ditto no longer crashes at launch on Android when your signer app was uninstalled or disabled, and tells you what's wrong instead
+- The emoji picker's Symbols section is back for people with custom emojis
+- A profile theme's font no longer takes over text in the rest of the app, or swaps one emoji for another
+- Apps you open in Ditto no longer trigger a wallet warning when they read your Armada community list
+
 ## [2.46.15] - 2026-12-22
 
 A security update. Zaps only count when they're real: Bitcoin zaps show up only when the sender actually paid from their own wallet, and zaps Ditto can't check are labelled and left out of totals. Apps you open in Ditto have to ask every time before touching your wallet, mini apps only run if they match what was posted, and risky downloads are saved safely.
