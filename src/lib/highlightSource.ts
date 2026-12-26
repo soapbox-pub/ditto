@@ -1,5 +1,7 @@
 import { NKinds, type NostrEvent } from '@nostrify/nostrify';
+import { decode as nip19Decode } from 'nostr-tools/nip19';
 
+import { extractHashtags } from '@/lib/hashtag';
 import { isNostrId } from '@/lib/nostrId';
 
 /**
@@ -114,13 +116,54 @@ export function highlightExternalSource(tags: string[][]): string | undefined {
   return (refs.find(([, , marker]) => marker === 'source') ?? refs[0])?.[1].trim();
 }
 
+/** Web URLs in a comment. */
+const COMMENT_URL_RE = /https?:\/\/\S+/gi;
+
+/**
+ * Profile references in a comment, `nostr:`-prefixed or bare. The character
+ * before one is matched rather than looked behind for, which iOS 15 can't do.
+ */
+const COMMENT_PROFILE_RE = /(?:nostr:|^|[^\p{L}\p{N}_/:.+=?&%#~\\-])((?:npub1|nprofile1)[023456789acdefghjklmnpqrstuvwxyz]+)/gu;
+
+/**
+ * Tags for what a highlight's comment refers to: `t` for hashtags, and per
+ * NIP-84 `p` and `r` marked `mention`, which sets them apart from the
+ * highlighted text's author and source.
+ */
+function commentTags(comment: string, author: string): string[][] {
+  // NoteContent leaves the punctuation after a URL out of the link; so does this.
+  const urls = new Set(comment.match(COMMENT_URL_RE)?.map((url) => url.replace(/[.,;:!?)\]]+$/, '')));
+  // A `#fragment` or npub inside a URL belongs to the link.
+  const text = comment.replace(COMMENT_URL_RE, ' ');
+
+  const pubkeys = new Set<string>();
+  for (const [, id] of text.matchAll(COMMENT_PROFILE_RE)) {
+    try {
+      const decoded = nip19Decode(id);
+      if (decoded.type === 'npub') pubkeys.add(decoded.data);
+      else if (decoded.type === 'nprofile') pubkeys.add(decoded.data.pubkey);
+    } catch {
+      // Not a valid reference.
+    }
+  }
+  // Already tagged as the author.
+  pubkeys.delete(author);
+
+  return [
+    ...[...new Set(extractHashtags(text))].map((t) => ['t', t]),
+    ...[...pubkeys].map((pubkey) => ['p', pubkey, '', 'mention']),
+    ...[...urls].map((url) => ['r', url, 'mention']),
+  ];
+}
+
 /**
  * Build the tags for a NIP-84 (kind 9802) Highlight event.
  *
  * @param source   The resolved source event.
  * @param context  Optional surrounding prose containing the highlight verbatim.
+ * @param comment  Optional commentary, tagged along with what it refers to.
  */
-export function buildHighlightTags(source: HighlightSource, context?: string): string[][] {
+export function buildHighlightTags(source: HighlightSource, context?: string, comment?: string): string[][] {
   const tags: string[][] = [];
 
   // Source reference: `a` for addressable/replaceable, `e` for regular events.
@@ -140,6 +183,11 @@ export function buildHighlightTags(source: HighlightSource, context?: string): s
 
   // NIP-31 alt tag for clients that don't understand kind 9802.
   tags.push(['alt', 'Highlight']);
+
+  const trimmedComment = comment?.trim();
+  if (trimmedComment) {
+    tags.push(['comment', trimmedComment], ...commentTags(trimmedComment, source.pubkey));
+  }
 
   return tags;
 }

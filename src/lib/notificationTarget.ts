@@ -16,3 +16,13 @@ export function getReferencedETag(event: NostrEvent): string[] | undefined {
 export function getReferencedEventId(event: NostrEvent): string | undefined {
   return getReferencedETag(event)?.[1];
 }
+
+/**
+ * Whether a NIP-84 highlight tags `pubkey` only because its comment mentions
+ * them, rather than for having written what it highlights.
+ */
+export function isHighlightMention(event: NostrEvent, pubkey: string): boolean {
+  if (event.kind !== 9802) return false;
+  const tags = event.tags.filter(([name, value]) => name === 'p' && value === pubkey);
+  return tags.length > 0 && tags.every((tag) => tag.length > 2 && tag.at(-1) === 'mention');
+}

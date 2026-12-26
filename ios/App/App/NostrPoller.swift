@@ -329,7 +329,7 @@ final class NostrPoller {
             }
 
             // Display notifications.
-            await displayNotifications(events: shown, authorNames: authors.names)
+            await displayNotifications(events: shown, authorNames: authors.names, userPubkey: userPubkey)
 
             return shown.count
         }
@@ -554,6 +554,13 @@ final class NostrPoller {
         }
     }
 
+    /// Whether a NIP-84 highlight tags `pubkey` only because its comment mentions
+    /// them, mirroring `isHighlightMention` in the web app.
+    private func isHighlightMention(_ event: NostrEvent, of pubkey: String) -> Bool {
+        let tags = event.tags.filter { $0.first == "p" && $0.count > 1 && $0[1] == pubkey }
+        return !tags.isEmpty && tags.allSatisfy { $0.count > 2 && $0.last == "mention" }
+    }
+
     /// Returns the last `e` tag value from an event's tags.
     private func referencedEventId(from event: NostrEvent) -> String? {
         event.tags.last(where: { $0.first == "e" && $0.count > 1 })?[1]
@@ -651,14 +658,15 @@ final class NostrPoller {
     // MARK: - Notification Display
 
     /// Display native iOS notifications for a batch of verified events.
-    private func displayNotifications(events: [NostrEvent], authorNames: [String: String]) async {
+    private func displayNotifications(events: [NostrEvent], authorNames: [String: String], userPubkey: String) async {
         let center = UNUserNotificationCenter.current()
 
         for event in events {
             let authorName = authorNames[event.pubkey] ?? formatPubkey(event.pubkey)
             let (title, body, categoryId, threadId) = notificationContent(
                 event: event,
-                authorName: authorName
+                authorName: authorName,
+                userPubkey: userPubkey
             )
 
             let content = UNMutableNotificationContent()
@@ -683,7 +691,8 @@ final class NostrPoller {
     /// Build notification title, body, category ID, and thread identifier for an event.
     private func notificationContent(
         event: NostrEvent,
-        authorName: String
+        authorName: String,
+        userPubkey: String
     ) -> (title: String, body: String, categoryId: String, threadId: String) {
         let refId = referencedEventId(from: event) ?? ""
 
@@ -763,6 +772,15 @@ final class NostrPoller {
             )
 
         case 9802:
+            if isHighlightMention(event, of: userPubkey) {
+                let comment = event.tags.first(where: { $0.first == "comment" && $0.count > 1 })?[1] ?? ""
+                return (
+                    "\(authorName) mentioned you",
+                    contentPreview(comment, maxLength: 120),
+                    Self.categoryMentions,
+                    "mentions"
+                )
+            }
             return (
                 "\(authorName) highlighted your post",
                 contentPreview(event.content, maxLength: 120),

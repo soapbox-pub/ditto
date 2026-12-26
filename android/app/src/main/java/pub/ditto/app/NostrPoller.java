@@ -160,6 +160,7 @@ public class NostrPoller {
      * @param authorName      resolved display name of the acting user (may be null)
      * @param authorPicture   resolved profile picture URL (may be null)
      * @param referencedEvent the user's own post being acted on (may be null)
+     * @param highlightMention whether the event is a highlight that only mentions the user
      * @param mentionResolver resolves a mentioned pubkey to {@code @name} from the
      *                        service's memory cache (never the network); may be null
      * @param httpClient      client used to fetch the avatar bitmap
@@ -169,11 +170,14 @@ public class NostrPoller {
             String authorName,
             String authorPicture,
             JSONObject referencedEvent,
+            boolean highlightMention,
             NotificationContent.MentionResolver mentionResolver,
             OkHttpClient httpClient
     ) {
         String title = (authorName != null && !authorName.isEmpty()) ? authorName : "Someone";
-        String body = buildBody(event, referencedEvent, mentionResolver);
+        String body = highlightMention
+                ? buildHighlightMentionBody(event, mentionResolver)
+                : buildBody(event, referencedEvent, mentionResolver);
         String senderKey = getSenderPubkey(event);
         long createdAt = event.optLong("created_at", 0);
         long whenMs = createdAt > 0 ? createdAt * 1000L : System.currentTimeMillis();
@@ -303,6 +307,32 @@ public class NostrPoller {
                 return media != null ? "Mentioned you with " + media : "Mentioned you";
             }
         }
+    }
+
+    /** Body for a highlight whose comment mentions the user: the comment, not the excerpt. */
+    private static String buildHighlightMentionBody(
+            JSONObject event,
+            NotificationContent.MentionResolver resolver
+    ) {
+        return appendQuote("Mentioned you", snippet(NotificationContent.clean(tagValue(event, "comment"), resolver)));
+    }
+
+    /**
+     * Whether a NIP-84 highlight tags {@code pubkey} only because its comment
+     * mentions them, mirroring {@code isHighlightMention} in the web app.
+     */
+    static boolean isHighlightMention(JSONObject event, String pubkey) {
+        if (event.optInt("kind") != 9802) return false;
+        JSONArray tags = event.optJSONArray("tags");
+        if (tags == null) return false;
+        boolean mentioned = false;
+        for (int i = 0; i < tags.length(); i++) {
+            JSONArray tag = tags.optJSONArray(i);
+            if (tag == null || !"p".equals(tag.optString(0)) || !pubkey.equals(tag.optString(1))) continue;
+            if (tag.length() < 3 || !"mention".equals(tag.optString(tag.length() - 1))) return false;
+            mentioned = true;
+        }
+        return mentioned;
     }
 
     /**

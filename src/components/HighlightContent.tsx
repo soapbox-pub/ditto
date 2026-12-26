@@ -8,6 +8,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { EmbeddedNote } from '@/components/EmbeddedNote';
 import { EmbeddedNaddr } from '@/components/EmbeddedNaddr';
 import { GatedLinkEmbed } from '@/components/LinkEmbed';
+import { NoteContent } from '@/components/NoteContent';
 import { highlightExternalSource } from '@/lib/highlightSource';
 import { isNostrId } from '@/lib/nostrId';
 import { parseAddr, type ParsedAddr } from '@/lib/parseAddr';
@@ -21,6 +22,8 @@ interface HighlightContentProps {
   className?: string;
   /** When true, skip the embedded source event preview (used inside embeds to avoid nesting). */
   disableSourceEmbed?: boolean;
+  /** When true, links in the comment stay inline (used while it's being typed, so no half-written URL is previewed). */
+  disableCommentEmbeds?: boolean;
 }
 
 /** Extract the hostname (without leading `www.`) from a URL, or `undefined` on failure. */
@@ -46,7 +49,7 @@ function hostnameOf(url: string): string | undefined {
  *   non-Nostr sources (an `i` tag's URI, else an `r` tag), a rich link preview
  *   when it's a web URL and the plain text otherwise.
  */
-export function HighlightContent({ event, expanded = false, className, disableSourceEmbed = false }: HighlightContentProps) {
+export function HighlightContent({ event, expanded = false, className, disableSourceEmbed = false, disableCommentEmbeds = false }: HighlightContentProps) {
   const { highlight, context, source } = useMemo(() => {
     const rawHighlight = event.content.trim();
 
@@ -104,6 +107,12 @@ export function HighlightContent({ event, expanded = false, className, disableSo
   // Optional NIP-84 `comment`: the highlighter's own commentary, shown above
   // the quoted source like the text of a quote post.
   const comment = event.tags.find(([n]) => n === 'comment')?.[1]?.trim() || undefined;
+  // Without the id: text selected in the comment isn't the highlight's own
+  // content, so highlighting it would quote words the source card never shows.
+  const commentEvent = useMemo(
+    () => comment ? { ...event, id: '', content: comment } : undefined,
+    [event, comment],
+  );
 
   // When the source is a regular Nostr event we can render it as a quote card
   // with the excerpt marked *inside* the original note — one cohesive element,
@@ -113,17 +122,14 @@ export function HighlightContent({ event, expanded = false, className, disableSo
   // keeps the blockquote.
   const renderAsQuote = source?.kind === 'event' && !disableSourceEmbed;
 
-  const commentBlock = comment
+  const commentBlock = commentEvent
     ? (
-      <p
-        dir="auto"
-        className={cn(
-          'whitespace-pre-wrap break-words text-foreground',
-          expanded ? 'text-[17px] leading-relaxed' : 'text-[15px] leading-relaxed',
-        )}
-      >
-        {comment}
-      </p>
+      <NoteContent
+        event={commentEvent}
+        disableEmbeds={disableCommentEmbeds || disableSourceEmbed}
+        disableNoteEmbeds={disableCommentEmbeds || disableSourceEmbed}
+        className={cn('text-foreground', expanded ? 'text-[17px] leading-relaxed' : 'text-[15px] leading-relaxed')}
+      />
     )
     : null;
 

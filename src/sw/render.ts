@@ -12,7 +12,7 @@ import { decode as nip19Decode, neventEncode } from 'nostr-tools/nip19';
 import { BADGE_DEFINITION_KIND, parseBadgeATag } from '@/lib/badgeUtils';
 import { createMuteMatcher, type MuteListItem } from '@/lib/muteHelpers';
 import { isNostrId } from '@/lib/nostrId';
-import { getReferencedETag } from '@/lib/notificationTarget';
+import { getReferencedETag, isHighlightMention } from '@/lib/notificationTarget';
 import type { PushWorkerLocale, PushWorkerState } from '@/lib/push/workerState';
 import { tryNaddrEncode, tryNeventEncode } from '@/lib/safeNip19';
 import { zapReceiptAmountMsat } from '@/lib/zapReceipt';
@@ -116,6 +116,15 @@ export function templateFor(event: NostrEvent): NotificationTemplate | undefined
     if (content === '-') return DISLIKE_TEMPLATE;
   }
   return TEMPLATES.get(event.kind);
+}
+
+/**
+ * What to word a notification from. A highlight whose comment mentions the
+ * user reads as that comment, a mention, not as a highlight of their post.
+ */
+export function notificationSubject(event: NostrEvent, user: string | undefined): NostrEvent {
+  if (!user || !isHighlightMention(event, user)) return event;
+  return { ...event, kind: 1, content: firstTag(event, 'comment') ?? '' };
 }
 
 /** Stand-in when the author's profile can't be resolved in time. */

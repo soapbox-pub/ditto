@@ -142,9 +142,7 @@ export function HighlightSelectionButton() {
   // note rendered as a quote with the excerpt marked, plus the comment above.
   const previewEvent = useMemo<NostrEvent | null>(() => {
     if (!pending || !user) return null;
-    const tags = buildHighlightTags(pending.source, pending.context);
-    const trimmedComment = comment.trim();
-    if (trimmedComment) tags.push(['comment', trimmedComment]);
+    const tags = buildHighlightTags(pending.source, pending.context, comment);
     return {
       id: '',
       sig: '',
@@ -173,7 +171,7 @@ export function HighlightSelectionButton() {
 
           {previewEvent && (
             <div className="max-h-[40dvh] overflow-y-auto">
-              <HighlightContent event={previewEvent} expanded className="mt-0" />
+              <HighlightContent event={previewEvent} expanded disableCommentEmbeds className="mt-0" />
             </div>
           )}
 

@@ -11,7 +11,7 @@ interface CreateHighlightParams {
   context?: string;
   /** The source event being highlighted. */
   source: HighlightSource;
-  /** Optional commentary appended as an extra `comment` tag (NIP-84). */
+  /** Optional commentary, attached as a `comment` tag (NIP-84). */
   comment?: string;
 }
 
@@ -26,17 +26,10 @@ export function useCreateHighlight(): UseMutationResult<NostrEvent, Error, Creat
 
   return useMutation<NostrEvent, Error, CreateHighlightParams>({
     mutationFn: async ({ text, context, source, comment }) => {
-      const tags = buildHighlightTags(source, context);
-
-      const trimmedComment = comment?.trim();
-      if (trimmedComment) {
-        tags.push(['comment', trimmedComment]);
-      }
-
       return publishEvent({
         kind: 9802,
         content: text,
-        tags,
+        tags: buildHighlightTags(source, context, comment),
       });
     },
     onSuccess: (_event, { source }) => {

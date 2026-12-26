@@ -14,7 +14,7 @@ import { parseBadgeATag } from '@/lib/badgeUtils';
 import { fetchFeedPage, type FeedCursor } from '@/lib/feedPager';
 import { LETTER_KIND } from '@/lib/letterTypes';
 import { getEnabledNotificationKinds, NOTIFICATION_EOSE_GRACE_MS } from '@/lib/notificationKinds';
-import { getReferencedEventId } from '@/lib/notificationTarget';
+import { getReferencedEventId, isHighlightMention } from '@/lib/notificationTarget';
 import { routeRequest } from '@/lib/reqRoutes';
 
 const PAGE_SIZE = 20;
@@ -320,12 +320,13 @@ export function useNotifications(): NotificationData {
         // missing context than to silently drop it.
         //
         // Highlights (9802) follow the same rule: only notify when the
-        // highlighted source was authored by the current user.
+        // highlighted source was authored by the current user, or when the
+        // highlight's comment mentions them.
         //
         // Quiz results (7849) reference the quiz through their `e` tag: only
         // notify when the quiz being taken was authored by the current user.
         if (ev.kind === 7 || ev.kind === 6 || ev.kind === 16 || ev.kind === 9802 || ev.kind === 7849) {
-          if (referencedEvent && referencedEvent.pubkey !== user.pubkey) return [];
+          if (referencedEvent && referencedEvent.pubkey !== user.pubkey && !isHighlightMention(ev, user.pubkey)) return [];
         }
 
         // Only a badge's issuer can award it. A kind 8 from anyone else

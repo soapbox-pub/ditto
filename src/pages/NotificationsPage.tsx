@@ -17,6 +17,7 @@ import { NoteCard } from '@/components/NoteCard';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
 import { TabButton } from '@/components/TabButton';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { isHighlightMention } from '@/lib/notificationTarget';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useEvent } from '@/hooks/useEvent';
 import type { NostrEvent } from '@nostrify/nostrify';
@@ -351,6 +352,7 @@ export function NotificationsPage() {
     );
     if (activeTab === 'mentions') {
       filtered = filtered.filter((group) => {
+        if (user && isHighlightMention(group.actors[0].event, user.pubkey)) return true;
         if (group.kind !== 1 && group.kind !== 1111) return false;
         // Only show events whose content literally @-mentions the user
         return user ? contentMentionsPubkey(group.actors[0].event, user.pubkey) : false;
@@ -1097,7 +1099,8 @@ function ZapNotificationGroup({ group }: { group: GroupedNotificationItem }) {
 // Kind 1 Notification (reply or mention, always standalone)
 // ──────────────────────────────────────
 function MentionNotification({ item, isNew }: { item: NotificationItem; isNew: boolean }) {
-  const isReply = isReplyEvent(item.event);
+  // A highlight's `e` tag is what it quotes, not a parent.
+  const isReply = item.event.kind !== 9802 && isReplyEvent(item.event);
 
   return (
     <NotificationWrapper isNew={isNew}>
@@ -1252,6 +1255,10 @@ function HighlightExcerpt({ event }: { event: NostrEvent }) {
 }
 
 function HighlightNotification({ item, isNew }: { item: NotificationItem; isNew: boolean }) {
+  const { user } = useCurrentUser();
+  if (user && isHighlightMention(item.event, user.pubkey)) {
+    return <MentionNotification item={item} isNew={isNew} />;
+  }
   const noun = getNotificationKindNoun(item.referencedEvent?.kind);
   return (
     <NotificationWrapper isNew={isNew}>

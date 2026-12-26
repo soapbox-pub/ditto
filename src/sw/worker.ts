@@ -79,6 +79,7 @@ import {
   notificationAuthor,
   notificationPath,
   NOTIFICATIONS_PATH,
+  notificationSubject,
   renderText,
   templateFor,
 } from './render';
@@ -207,8 +208,7 @@ async function handleNappPush(payload: NappPayload): Promise<void> {
     if (!event) return showUnknownEventNotification(eventId, relays);
   }
 
-  const template = templateFor(event);
-  if (!template) return; // A kind nothing subscribed to; the relay is confused.
+  if (!templateFor(event)) return; // A kind nothing subscribed to; the relay is confused.
 
   // A receipt's signature is the LNURL server's; the sender and amount come
   // from the zap request and invoice inside it, which must agree with it.
@@ -230,7 +230,10 @@ async function handleNappPush(payload: NappPayload): Promise<void> {
   }
 
   const author = notificationAuthor(event);
-  const mentioned = template.body === 'content' ? mentionPubkeys(event.content) : [];
+  const subject = notificationSubject(event, state?.pubkey);
+  const template = templateFor(subject);
+  if (!template) return;
+  const mentioned = template.body === 'content' ? mentionPubkeys(subject.content) : [];
   const [profile, mentionProfiles, intl] = await Promise.all([
     relays.length ? resolveProfile(relays, author) : NO_PROFILE,
     resolveProfiles(relays, mentioned),
@@ -241,7 +244,7 @@ async function handleNappPush(payload: NappPayload): Promise<void> {
   for (const [pubkey, { name }] of mentionProfiles) {
     if (name) mentionNames.set(pubkey, name);
   }
-  const { title, body } = renderText(event, template, profile.name, mentionNames, intl);
+  const { title, body } = renderText(subject, template, profile.name, mentionNames, intl);
 
   const shape = notificationShape(body || title);
   const isBurst = await recordAndCheckBurst(shape);

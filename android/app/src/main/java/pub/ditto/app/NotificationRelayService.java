@@ -1545,7 +1545,8 @@ public class NotificationRelayService extends Service {
 
         resolveReferencedEvents(refIds, () -> {
             // Ownership filter: reactions/reposts/highlights on posts the user
-            // didn't author (they were merely tagged) are not notifications.
+            // didn't author (they were merely tagged) are not notifications,
+            // unless a highlight's comment mentions them.
             // Nor is acting on a post that sits in a muted thread.
             // When the referenced event couldn't be fetched, keep the event —
             // better a notification with less context than a silently missing one.
@@ -1555,7 +1556,8 @@ public class NotificationRelayService extends Service {
                 String refId = referencedIdFor(event);
                 JSONObject ref = refId != null ? eventCache.get(refId) : null;
                 if (kind == 7 || kind == 6 || kind == 16 || kind == 9802) {
-                    if (ref != null && !userPubkey.equals(ref.optString("pubkey"))) continue;
+                    if (ref != null && !userPubkey.equals(ref.optString("pubkey"))
+                            && !NostrPoller.isHighlightMention(event, userPubkey)) continue;
                 }
                 // Acting on any post inside a muted thread, not only its root.
                 if (ref != null && mutes.isInMutedThread(ref)) continue;
@@ -1581,6 +1583,7 @@ public class NotificationRelayService extends Service {
                             profile != null ? profile.name : null,
                             profile != null ? profile.picture : null,
                             ref,
+                            NostrPoller.isHighlightMention(event, userPubkey),
                             this::mentionName,
                             httpClient
                     );
