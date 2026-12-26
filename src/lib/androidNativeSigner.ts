@@ -1,9 +1,22 @@
 import type { NostrEvent, NostrSigner } from '@nostrify/types';
-import { SignerAccountMismatchError } from '@/lib/signerAccount';
+import { toast } from '@/hooks/useToast';
+import { SignerAccountMismatchError, SignerAppMissingError } from '@/lib/signerAccount';
 import { getEventHash, verifyEvent } from 'nostr-tools/pure';
 import { NostrSignerPlugin } from 'capacitor-plugin-nostr-signer';
 
 import type { BtcSigner } from '@/lib/bitcoin-signers';
+
+// Background decrypts fail quietly, so say why once per run of the app.
+let toldAppMissing = false;
+
+function signerAppMissing(): SignerAppMissingError {
+  const error = new SignerAppMissingError();
+  if (!toldAppMissing) {
+    toldAppMissing = true;
+    toast({ description: error.message, variant: 'destructive', duration: 15_000 });
+  }
+  return error;
+}
 
 // Modeled on noStrudel's AndroidNativeSigner, adapted to the @nostrify/types
 // NostrSigner shape used by the rest of the ditto signer pipeline.
@@ -43,10 +56,15 @@ export class AndroidNativeSigner implements BtcSigner {
   }
 
   // Bind the plugin to this signer's package and learn the user's pubkey if
-  // we don't already have it. Safe to call repeatedly — only the first call
-  // touches the plugin.
+  // we don't already have it. Safe to call repeatedly — only the first
+  // successful call touches the plugin.
   private async setup(): Promise<string> {
     if (this.connected && this.pubkey) return this.pubkey;
+
+    // Asking an app that isn't there fails to launch it. MainActivity turns
+    // that into a cancellation; this is what lets us tell the user why.
+    const { installed } = await NostrSignerPlugin.isExternalSignerInstalled(this.packageName);
+    if (!installed) throw signerAppMissing();
 
     await NostrSignerPlugin.setPackageName(this.packageName);
 

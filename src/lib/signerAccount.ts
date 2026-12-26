@@ -9,6 +9,11 @@ const MISMATCH = defineMessage({
   defaultMessage: 'Your signer signed as a different account ({npub}). Switch to {name} in your signer and try again.',
 });
 
+const APP_MISSING = defineMessage({
+  id: 'signer.appMissing',
+  defaultMessage: "Ditto can't find the signer app you log in with. Reinstall or re-enable it, or log in another way.",
+});
+
 let intl: IntlShape = createIntl({ locale: 'en', defaultLocale: 'en' });
 
 /** Called by the i18n provider, so signer errors thrown outside React read in the user's language. */
@@ -37,6 +42,14 @@ export class SignerAccountMismatchError extends Error {
     this.name = 'SignerAccountMismatchError';
     this.signedPubkey = signedPubkey;
     this.expectedPubkey = expectedPubkey;
+  }
+}
+
+/** The Android signer app this login uses was uninstalled or disabled. */
+export class SignerAppMissingError extends Error {
+  constructor() {
+    super(intl.formatMessage(APP_MISSING));
+    this.name = 'SignerAppMissingError';
   }
 }
 

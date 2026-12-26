@@ -5445,6 +5445,7 @@
   "sidebar.statusUpdated": "Status aktualisiert",
   "sidebar.unsupportedIdentifier": "Nicht unterstützter Kennungstyp",
   "signer.accountMismatch": "Dein Signer hat mit einem anderen Konto signiert ({npub}). Wechsle in deinem Signer zu {name} und versuch es noch mal.",
+  "signer.appMissing": "Ditto findet die Signer-App nicht, mit der du dich anmeldest. Installiere oder aktiviere sie wieder, oder melde dich anders an.",
   "signerNudge.approveInApp": "Genehmige die Anfrage in deiner Signer-App.",
   "signerNudge.approveTitle": "{subject} genehmigen",
   "signerNudge.approved.decryption": "Entschlüsselung genehmigt",

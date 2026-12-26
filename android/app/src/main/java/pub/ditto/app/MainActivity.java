@@ -103,6 +103,28 @@ public class MainActivity extends BridgeActivity {
         NotificationRelayService.onAppForegrounded();
     }
 
+    /**
+     * Launching a Nostr signer app must never crash Ditto. The signer plugin
+     * doesn't catch a failed launch (the app was uninstalled or disabled, or
+     * the request is too big for an Intent), and Capacitor rethrows it as a
+     * fatal error. Ditto asks the signer to decrypt settings at startup, so
+     * that crashed every launch. Report it as a cancelled request instead,
+     * which the plugin rejects. Other launches still throw: their callers
+     * have their own fallbacks.
+     */
+    @Override
+    @SuppressWarnings("deprecation")
+    public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
+        try {
+            super.startActivityForResult(intent, requestCode, options);
+        } catch (RuntimeException e) {
+            if (intent == null || !"nostrsigner".equals(intent.getScheme())) throw e;
+            Log.w("MainActivity", "Could not open signer app " + intent.getPackage(), e);
+            // Posted: the result must arrive after the launch call returns.
+            getWindow().getDecorView().post(() -> onActivityResult(requestCode, RESULT_CANCELED, null));
+        }
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

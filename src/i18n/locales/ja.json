@@ -5445,6 +5445,7 @@
   "sidebar.statusUpdated": "ステータスを更新しました",
   "sidebar.unsupportedIdentifier": "サポートされていない識別子タイプです",
   "signer.accountMismatch": "サイナーが別のアカウント（{npub}）で署名しました。サイナーで {name} に切り替えて、もう一度お試しください。",
+  "signer.appMissing": "ログインに使っているサイナーアプリが見つかりません。再インストールするか有効に戻すか、別の方法でログインしてください。",
   "signerNudge.approveInApp": "サイナーアプリでリクエストを承認してください。",
   "signerNudge.approveTitle": "{subject}を承認",
   "signerNudge.approved.decryption": "復号が承認されました",
