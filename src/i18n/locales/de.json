@@ -2632,6 +2632,8 @@
   "landingHero.faq": "FAQ",
   "landingHero.makeItYours": "Mach es zu deinem",
   "landingHero.tagline": "Deine Inhalte. Dein Vibe. Deine Regeln.",
+  "launchQueue.shareLostDescription": "Dein Browser kann nichts an ein bereits offenes Fenster teilen. Schließ Ditto und teile es noch einmal.",
+  "launchQueue.shareLostTitle": "Das Teilen hat nicht geklappt",
   "letterCard.copyJson": "Entschlüsseltes JSON kopieren",
   "letterCard.copyLink": "Link kopieren",
   "letterCard.delete": "Löschen",

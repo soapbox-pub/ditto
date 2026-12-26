@@ -2632,6 +2632,8 @@
   "landingHero.faq": "よくある質問",
   "landingHero.makeItYours": "自分らしくカスタマイズ",
   "landingHero.tagline": "あなたのコンテンツ。あなたの雰囲気。あなたのルール。",
+  "launchQueue.shareLostDescription": "ブラウザの制限で、すでに開いているウィンドウには共有できません。Dittoを閉じて、もう一度共有してね。",
+  "launchQueue.shareLostTitle": "共有が届きませんでした",
   "letterCard.copyJson": "復号したJSONをコピー",
   "letterCard.copyLink": "リンクをコピー",
   "letterCard.delete": "削除",
