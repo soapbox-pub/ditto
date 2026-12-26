@@ -110,8 +110,8 @@ import {
   type DragEndEvent,
 } from '@/lib/sortable';
 import { buildBackgroundCss, buildThemeCssFromCore, coreToTokens, buildThemeCss, resolveTheme, resolveThemeConfig, toThemeVar, type CoreThemeColors, type ThemeFont, type ThemeBackground } from '@/themes';
-import { loadAndApplyFont, loadAndApplyTitleFont } from '@/lib/fontLoader';
-import { resolveCssFamily, loadBundledFont } from '@/lib/fonts';
+import { loadAndApplyFont, loadAndApplyTitleFont, themeFontFamily } from '@/lib/fontLoader';
+import { loadBundledFont } from '@/lib/fonts';
 import { hslStringToHex, hexToHslString } from '@/lib/colorUtils';
 import { ColorPicker } from '@/components/ui/color-picker';
 import { FontSection } from '@/components/FontPicker';
@@ -3622,7 +3622,7 @@ function ProfilePageInner() {
             <PortalContainerProvider value={editThemePortalContainer}>
             <div className="overflow-y-auto max-h-[85vh] p-6 space-y-4">
             <DialogHeader>
-              <DialogTitle style={localProfileTitleFont?.family ? { fontFamily: `"${resolveCssFamily(localProfileTitleFont.family)}", inherit` } : undefined}>
+              <DialogTitle style={localProfileTitleFont?.family ? { fontFamily: `"${themeFontFamily(localProfileTitleFont)}", inherit` } : undefined}>
                 <FormattedMessage id="profile.theme.edit" defaultMessage="Edit Profile Theme" />
               </DialogTitle>
               <DialogDescription>

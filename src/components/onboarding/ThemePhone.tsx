@@ -1,7 +1,7 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
 
 import { ThumbnailImage } from '@/components/ThumbnailImage';
-import { loadFont, sanitizeCssString } from '@/lib/fontLoader';
+import { loadFont, themeFontFamily } from '@/lib/fontLoader';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import { cn } from '@/lib/utils';
 import { coreToTokens, type CoreThemeColors, type ThemeFont } from '@/themes';
@@ -35,10 +35,10 @@ export function ThemePhone({ colors, title, font, background, onBackgroundError,
   const bg = sanitizeUrl(background);
 
   useEffect(() => {
-    if (font?.family) loadFont(font.family, sanitizeUrl(font.url)).catch(() => {});
-  }, [font?.family, font?.url]);
+    if (font?.family) loadFont(font).catch(() => {});
+  }, [font]);
 
-  const fontFamily = font?.family ? `"${sanitizeCssString(font.family)}", sans-serif` : undefined;
+  const fontFamily = font?.family ? `"${themeFontFamily(font)}", sans-serif` : undefined;
   const card = `hsl(${tokens.card} / 0.88)`;
 
   return (

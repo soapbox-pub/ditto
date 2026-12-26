@@ -63,7 +63,7 @@ import {
 import { getAvatarShape } from '@/lib/avatarShape';
 import { isWelcomeProfile } from '@/lib/newcomerFilter';
 import { fetchFreshEvent } from '@/lib/fetchFreshEvent';
-import { loadFont, sanitizeCssString } from '@/lib/fontLoader';
+import { loadFont, sanitizeCssString, themeFontFamily } from '@/lib/fontLoader';
 import { profileName } from '@/lib/getDisplayName';
 import { formatReadingTime } from '@/lib/articleHelpers';
 import type { ImetaEntry } from '@/lib/imeta';
@@ -864,8 +864,8 @@ function useProfileThemeStyle(pubkey: string): { style: CSSProperties; mode: 'da
   const font = enabled ? theme?.font : undefined;
 
   useEffect(() => {
-    if (font?.family) loadFont(font.family, sanitizeUrl(font.url)).catch(() => {});
-  }, [font?.family, font?.url]);
+    if (font?.family) loadFont(font).catch(() => {});
+  }, [font]);
 
   return useMemo(() => {
     if (!enabled || !theme) return undefined;
@@ -885,10 +885,10 @@ function useProfileThemeStyle(pubkey: string): { style: CSSProperties; mode: 'da
         backgroundRepeat: tiled ? 'repeat' : 'no-repeat',
         backgroundPosition: 'center',
       }),
-      ...(font?.family && { fontFamily: `"${sanitizeCssString(font.family)}", sans-serif` }),
+      ...(font?.family && { fontFamily: `"${themeFontFamily(font)}", sans-serif` }),
     };
     return { style, mode: isDarkTheme(theme.colors.background) ? 'dark' : 'light' };
-  }, [enabled, theme, font?.family]);
+  }, [enabled, theme, font]);
 }
 
 /** Someone's recent top-level posts, photos, themes, articles, games and tracks, newest first. */

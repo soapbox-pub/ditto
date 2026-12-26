@@ -31,22 +31,38 @@ export function sanitizeCssString(value: string): string {
 /** Style element ID for injected @font-face rules. */
 const FONT_FACE_STYLE_ID = 'theme-font-faces';
 
-/** Tracks which remote font URLs have already been injected. */
-const injectedUrls = new Set<string>();
+/**
+ * The CSS family name each remote font URL is registered under. A theme's `f`
+ * tag names its own font, and `@font-face` rules are global: one called
+ * "Inter Variable" would replace the app's own font on every page until a
+ * reload. So the event's name is only ever a label, never a CSS family.
+ */
+const remoteFamilies = new Map<string, string>();
 
 /**
- * Inject a @font-face rule for a remote font URL.
- * Idempotent — won't inject the same URL twice.
+ * Every code point but emoji, which always come from the device: a theme's font
+ * must not redraw one emoji as another. Digits, ZWJ (Arabic and Indic shaping)
+ * and the private-use area (icon fonts) stay in.
  */
-function injectFontFace(family: string, url: string): void {
-  if (injectedUrls.has(url)) return;
+const REMOTE_FONT_RANGE = [
+  'U+0-20E2', 'U+20E4-2319', 'U+231C-23E8', 'U+23FB-25FF', 'U+27C0-2B1A', 'U+2B1D-2B4F',
+  'U+2B51-2B54', 'U+2B56-FE0E', 'U+FE10-1EFFF', 'U+1FB00-E001F', 'U+E0080-10FFFF',
+].join(', ');
 
+/**
+ * Register a remote font under a private family name, which it returns.
+ * Idempotent per URL. Returns undefined for a URL that isn't safe to load.
+ */
+function injectFontFace(url: string): string | undefined {
   // The URL is event-sourced (themes come from other users' Nostr events).
   // Sanitize it to a well-formed https: href before interpolating into CSS —
   // otherwise an embedded `"` could break out of the `url("...")` string and
   // inject arbitrary CSS rules.
   const safeUrl = sanitizeUrl(url);
-  if (!safeUrl) return;
+  if (!safeUrl) return undefined;
+
+  const existing = remoteFamilies.get(safeUrl);
+  if (existing) return existing;
 
   let style = document.getElementById(FONT_FACE_STYLE_ID) as HTMLStyleElement | null;
   if (!style) {
@@ -55,16 +71,30 @@ function injectFontFace(family: string, url: string): void {
     document.head.appendChild(style);
   }
 
-  const safeFamily = sanitizeCssString(family);
-  const rule = `
+  const family = `ditto-remote-font-${remoteFamilies.size + 1}`;
+  style.textContent += `
 @font-face {
-  font-family: "${safeFamily}";
+  font-family: "${family}";
   src: url("${safeUrl}");
   font-display: swap;
+  unicode-range: ${REMOTE_FONT_RANGE};
 }`;
+  remoteFamilies.set(safeUrl, family);
+  return family;
+}
 
-  style.textContent += rule;
-  injectedUrls.add(url);
+/**
+ * The CSS family name that draws a theme font, safe to put in a quoted
+ * `font-family` value. A bundled font is matched by name and ignores the URL;
+ * anything else with a URL is registered under a private name. A bare name
+ * refers to a font installed on the device.
+ */
+export function themeFontFamily(font: ThemeFont): string {
+  if (!findBundledFont(font.family) && font.url) {
+    const remote = injectFontFace(font.url);
+    if (remote) return remote;
+  }
+  return sanitizeCssString(resolveCssFamily(font.family));
 }
 
 // ─── Font override CSS ───────────────────────────────────────────────
@@ -96,39 +126,37 @@ export function applyFontOverride(font: ThemeFont | undefined): void {
     document.head.appendChild(style);
   }
 
-  const cssFamily = sanitizeCssString(resolveCssFamily(font.family));
+  const cssFamily = themeFontFamily(font);
   style.textContent = `html { font-family: "${cssFamily}", ${DEFAULT_FONT_STACK} !important; }\n`;
 }
 
 // ─── High-level font loading ──────────────────────────────────────────
 
 /**
- * Load a single font by family name and optional URL.
- * Tries bundled fonts first, falls back to remote URL injection.
+ * Load a theme font: the bundled one by that name, else its remote URL.
  */
-export async function loadFont(family: string, url?: string): Promise<void> {
-  // Try bundled font first
-  const loaded = await loadBundledFont(family);
-  if (loaded) return;
-
-  // Fall back to remote URL if provided
-  if (url) {
-    injectFontFace(family, url);
-  }
+export async function loadFont(font: ThemeFont): Promise<void> {
+  if (await loadBundledFont(font.family)) return;
+  themeFontFamily(font);
 }
+
+/** The latest font asked for, so a slow load can't land after a newer choice. */
+let latestFont: ThemeFont | undefined;
+let latestTitleFont: ThemeFont | undefined;
 
 /**
  * Load a theme font and apply the CSS override.
  * This is the main entry point for applying a theme font.
  */
 export async function loadAndApplyFont(font: ThemeFont | undefined): Promise<void> {
+  latestFont = font;
   if (!font) {
     applyFontOverride(undefined);
     return;
   }
 
-  await loadFont(font.family, font.url);
-  applyFontOverride(font);
+  await loadFont(font);
+  if (latestFont === font) applyFontOverride(font);
 }
 
 // ─── Title Font CSS Override ──────────────────────────────────────────
@@ -156,7 +184,7 @@ export function applyTitleFontOverride(font: ThemeFont | undefined): void {
     document.head.appendChild(style);
   }
 
-  const cssFamily = sanitizeCssString(resolveCssFamily(font.family));
+  const cssFamily = themeFontFamily(font);
   style.textContent = `:root { --title-font-family: "${cssFamily}", ${DEFAULT_FONT_STACK}; }\n`;
 }
 
@@ -164,13 +192,14 @@ export function applyTitleFontOverride(font: ThemeFont | undefined): void {
  * Load a title font and apply the CSS custom property override.
  */
 export async function loadAndApplyTitleFont(font: ThemeFont | undefined): Promise<void> {
+  latestTitleFont = font;
   if (!font) {
     applyTitleFontOverride(undefined);
     return;
   }
 
-  await loadFont(font.family, font.url);
-  applyTitleFontOverride(font);
+  await loadFont(font);
+  if (latestTitleFont === font) applyTitleFontOverride(font);
 }
 
 /**

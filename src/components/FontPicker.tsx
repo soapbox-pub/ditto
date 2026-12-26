@@ -11,8 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ThemeSectionLabel } from '@/components/ThemeSectionLabel';
-import { bundledFonts, findBundledFont, loadBundledFont, resolveCssFamily, type FontCategory } from '@/lib/fonts';
-import { loadFont } from '@/lib/fontLoader';
+import { bundledFonts, findBundledFont, loadBundledFont, type FontCategory } from '@/lib/fonts';
+import { loadFont, themeFontFamily } from '@/lib/fontLoader';
 import type { ThemeFont } from '@/themes';
 
 /** Accepted font file extensions. */
@@ -165,7 +165,7 @@ export function FontPicker({ value, onChange, placeholder, placeholderFont }: {
       const family = familyFromFilename(file.name);
 
       // Load and inject the font so it's immediately visible
-      await loadFont(family, url);
+      await loadFont({ family, url });
 
       applyFont({ family, url });
       setOpen(false);
@@ -200,9 +200,9 @@ export function FontPicker({ value, onChange, placeholder, placeholderFont }: {
             aria-expanded={open}
             className="w-full justify-between font-normal h-9 text-sm rounded-md"
             style={currentFont
-              ? { fontFamily: `"${resolveCssFamily(currentFont.family)}", sans-serif` }
+              ? { fontFamily: `"${themeFontFamily(currentFont)}", sans-serif` }
               : placeholderFont
-                ? { fontFamily: `"${resolveCssFamily(placeholderFont.family)}", sans-serif` }
+                ? { fontFamily: `"${themeFontFamily(placeholderFont)}", sans-serif` }
                 : undefined
             }
           >
@@ -237,7 +237,7 @@ export function FontPicker({ value, onChange, placeholder, placeholderFont }: {
                   <CommandItem
                     value={currentFont.family}
                     onSelect={() => handleSelect(currentFont.family)}
-                    style={{ fontFamily: `"${currentFont.family}", sans-serif` }}
+                    style={{ fontFamily: `"${themeFontFamily(currentFont)}", sans-serif` }}
                   >
                     <Check className="mr-2 size-4 opacity-100" />
                     <span className="flex-1 truncate">{currentFont.family}</span>

@@ -583,6 +583,7 @@ Format: `["f", "<family>", "<url>", "<role>"]`
 - At most one `f` tag per role is allowed (i.e. one body font and one title font).
 - The `"body"` font tag MUST be ordered before the `"title"` font tag. This ensures backward-compatible clients that only read the first `f` tag will pick up the body font.
 - If the URL fails to load, the client SHOULD fall back to a default font gracefully.
+- Clients SHOULD NOT register the font under the event's family name, which could replace one of the client's own fonts, and SHOULD keep drawing emoji with the device's emoji font.
 - Clients that do not recognize a role SHOULD ignore that `f` tag.
 - Legacy events with an `f` tag that has no role marker (only 3 elements) SHOULD be treated as `"body"`.
 - Variable font files (covering multiple weights in a single file) are preferred.
