@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { encodeBlossomToken, oneTokenPerBlob } from '@/lib/blossomAuth';
+
 import { mirrorToServers, writeToFirstServer } from './useUploadFile';
 
 import type { NostrEvent, NostrSigner } from '@nostrify/nostrify';
@@ -184,6 +186,40 @@ describe('writeToFirstServer', () => {
 
     expect(signEvent).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('signs once for an upload that falls back and is then mirrored', async () => {
+    const BLOB = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'; // sha256('abc')
+    const url = `https://b.example/${BLOB}.png`;
+    const tokens: (string | null)[] = [];
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (input, init) => {
+      tokens.push(new Headers(init?.headers).get('authorization'));
+      return String(input).startsWith('https://a.example')
+        ? new Response(null, { status: 502 })
+        : new Response(JSON.stringify({ url, sha256: BLOB, size: 3 }));
+    }));
+    const signEvent = vi.fn(signer.signEvent);
+    const once = oneTokenPerBlob({ ...signer, signEvent });
+
+    await writeToFirstServer(['https://a.example/', 'https://b.example/'], once, (uploader) => uploader.upload(FILE));
+    await mirrorToServers(url, ['https://c.example/', 'https://d.example/'], once);
+
+    expect(tokens).toHaveLength(4);
+    expect(new Set(tokens).size).toBe(1);
+    expect(signEvent).toHaveBeenCalledTimes(1);
+
+    // Another blob takes its own token, one for all the servers asked at once.
+    await mirrorToServers(`https://b.example/${HASH}.png`, ['https://c.example/', 'https://d.example/'], once);
+    expect(signEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('encodes a token the same in base64 and base64url, whatever the file is called', () => {
+    for (const name of ['a', 'ab', 'abc', '写真 ÿÿ~~??>>> 📷']) {
+      const event = { kind: 24242, content: `Upload ${name}`, created_at: 1, tags: [], id: HASH, pubkey: PUBKEY, sig: '0'.repeat(128) };
+      const token = encodeBlossomToken(event);
+      expect(token).toMatch(/^[A-Za-z0-9]+$/);
+      expect(JSON.parse(atob(token))).toEqual(event);
+    }
   });
 
   it('does not mirror back to a duplicate entry for the server that took the blob', async () => {

@@ -6,9 +6,14 @@ import type { NostrSigner } from '@nostrify/nostrify';
 import { useCurrentUser } from "./useCurrentUser";
 import { useAppContext } from "./useAppContext";
 import { getEffectiveBlossomServers } from "@/lib/appBlossom";
+import { oneTokenPerBlob, UPLOAD_TOKEN_TTL_MS, withPortableToken } from "@/lib/blossomAuth";
 import { toViewableImage } from "@/lib/heic";
 import { bestMime } from "@/lib/mediaUrls";
 import { UploadServerError, UploadSignerError } from "@/lib/uploadError";
+
+/** A Blossom request: {@link fetchWithTimeout} with a token every server can read. */
+const blossomFetch: typeof fetch = (input, init) =>
+  fetchWithTimeout(input, { ...init, headers: withPortableToken(init?.headers) });
 
 /** Every Blossom request gets its own deadline, so one hung server never holds a promise open. */
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -59,7 +64,8 @@ export function useUploadFile() {
         ? new File([file], file.name, { type: mime, lastModified: file.lastModified })
         : file;
 
-      const placement = await writeToFirstServer(servers, user.signer, (uploader) => uploader.upload(uploadable));
+      const signer = oneTokenPerBlob(user.signer);
+      const placement = await writeToFirstServer(servers, signer, (uploader) => uploader.upload(uploadable));
       if (!placement.tags) throw placement.error;
       const { tags } = placement;
 
@@ -78,7 +84,7 @@ export function useUploadFile() {
       const url = tags[0][1];
 
       // Mirror to the untried servers in the background (fire-and-forget).
-      mirrorToServers(url, mirrorTargets(placement.untried, url), user.signer).catch(() => {
+      mirrorToServers(url, mirrorTargets(placement.untried, url), signer).catch(() => {
         // Mirroring is best-effort — don't fail the upload if it fails.
       });
 
@@ -116,10 +122,11 @@ export function useRehostFile() {
       const sourceOrigin = originOf(sourceUrl);
       if (servers.some((s) => originOf(s) === sourceOrigin)) return sourceUrl;
 
+      const signer = oneTokenPerBlob(user.signer);
       let placement: Placement = { untried: [], refused: servers };
       // A mirror needs the blob's sha256 in the path; anything else can only be uploaded.
       if (/[0-9a-f]{64}/.test(new URL(sourceUrl).pathname)) {
-        placement = await writeToFirstServer(servers, user.signer, (uploader) => uploader.mirror(sourceUrl));
+        placement = await writeToFirstServer(servers, signer, (uploader) => uploader.mirror(sourceUrl));
       }
 
       if (!placement.tags) {
@@ -134,13 +141,13 @@ export function useRehostFile() {
         const blob = await response.blob();
         const name = new URL(sourceUrl).pathname.split('/').pop() || 'file';
         const file = new File([blob], name, { type: blob.type });
-        placement = await writeToFirstServer(targets, user.signer, (uploader) => uploader.upload(file));
+        placement = await writeToFirstServer(targets, signer, (uploader) => uploader.upload(file));
         if (!placement.tags) throw placement.error;
       }
 
       const url = placement.tags[0][1];
 
-      mirrorToServers(url, mirrorTargets(placement.untried, url), user.signer).catch(() => {});
+      mirrorToServers(url, mirrorTargets(placement.untried, url), signer).catch(() => {});
 
       return url;
     },
@@ -197,8 +204,9 @@ export async function writeToFirstServer(
     const uploader = new BlossomUploader({
       servers: [server],
       signer: uploadSigner,
+      expiresIn: UPLOAD_TOKEN_TTL_MS,
       fetch: async (input, init) => {
-        const response = await fetchWithTimeout(input, init);
+        const response = await blossomFetch(input, init);
         answered = true;
         return response;
       },
@@ -281,7 +289,7 @@ export async function mirrorToServers(
 ): Promise<void> {
   await Promise.allSettled(
     servers.map((server) =>
-      new BlossomUploader({ servers: [server], signer, fetch: fetchWithTimeout }).mirror(sourceUrl),
+      new BlossomUploader({ servers: [server], signer, expiresIn: UPLOAD_TOKEN_TTL_MS, fetch: blossomFetch }).mirror(sourceUrl),
     ),
   );
 }

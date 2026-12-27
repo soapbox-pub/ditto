@@ -1,6 +1,6 @@
 import type { NostrEvent, NostrSigner } from '@nostrify/nostrify';
-import { N64 } from '@nostrify/nostrify/utils';
 
+import { encodeBlossomToken } from '@/lib/blossomAuth';
 import { parseImetaEntries } from '@/lib/imeta';
 
 /** A blob's sha256: the last path segment of a Blossom URL, extension optional. */
@@ -108,7 +108,7 @@ export async function deleteBlobs(
       ...targets.map((origin) => ['server', new URL(origin).hostname]),
     ],
   });
-  const authorization = `Nostr ${N64.encodeEventUrl(auth)}`;
+  const authorization = `Nostr ${encodeBlossomToken(auth)}`;
 
   const results = await Promise.all(hashes.map(async (hash) => {
     const attempts = await Promise.allSettled(targets.map(async (origin) => {
