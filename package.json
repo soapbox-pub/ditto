@@ -209,7 +209,7 @@
       "@nostrify/nostrify": "$@nostrify/nostrify"
     },
     "@tailwindcss/typography": {
-      "postcss-selector-parser": "^7.1.6"
+      "postcss-selector-parser": "^7.1.8"
     },
     "micromark-extension-math": {
       "katex": "^0.18.10"
