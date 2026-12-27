@@ -7,6 +7,7 @@ import { useCurrentUser } from "./useCurrentUser";
 import { useAppContext } from "./useAppContext";
 import { getEffectiveBlossomServers } from "@/lib/appBlossom";
 import { bestMime } from "@/lib/mediaUrls";
+import { UploadServerError, UploadSignerError } from "@/lib/uploadError";
 
 /** Every Blossom request gets its own deadline, so one hung server never holds a promise open. */
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -149,7 +150,7 @@ interface Placement {
   untried: string[];
   /** Servers that answered with a refusal, so nothing of ours is still in flight there. */
   refused: string[];
-  /** Why the last server failed, when none took the blob. */
+  /** Why the first server failed (the most trusted one), when none took the blob. */
   error?: unknown;
 }
 
@@ -161,6 +162,10 @@ interface Placement {
  *
  * A server whose request timed out or dropped is neither `untried` nor
  * `refused`: it may still be processing the write, so it gets nothing more.
+ *
+ * Throws `UploadSignerError` as soon as the signer fails to sign: the next
+ * server needs the same signature, and asking again would only repeat the
+ * prompt (or the wait for a silent signer) once per server.
  * Exported for testing.
  */
 export async function writeToFirstServer(
@@ -169,13 +174,24 @@ export async function writeToFirstServer(
   write: (uploader: BlossomUploader) => Promise<string[][]>,
 ): Promise<Placement> {
   const refused: string[] = [];
-  let error: unknown = new Error('No Blossom servers configured');
+  let error: unknown;
+
+  const uploadSigner: NostrSigner = {
+    getPublicKey: () => signer.getPublicKey(),
+    signEvent: async (event) => {
+      try {
+        return await signer.signEvent(event);
+      } catch (e) {
+        throw new UploadSignerError(e);
+      }
+    },
+  };
 
   for (const [i, server] of servers.entries()) {
     let answered = false;
     const uploader = new BlossomUploader({
       servers: [server],
-      signer,
+      signer: uploadSigner,
       fetch: async (input, init) => {
         const response = await fetchWithTimeout(input, init);
         answered = true;
@@ -188,12 +204,13 @@ export async function writeToFirstServer(
       const origin = originOf(server);
       return { tags, untried: servers.slice(i + 1).filter((s) => originOf(s) !== origin), refused };
     } catch (e) {
-      error = e;
+      if (e instanceof UploadSignerError) throw e;
+      error ??= new UploadServerError(hostOf(server), e);
       if (answered) refused.push(server);
     }
   }
 
-  return { untried: [], refused, error };
+  return { untried: [], refused, error: error ?? new Error('No Blossom servers configured') };
 }
 
 /**
@@ -203,6 +220,14 @@ export async function writeToFirstServer(
 function mirrorTargets(servers: string[], url: string): string[] {
   const origin = originOf(url);
   return servers.filter((s) => originOf(s) !== origin);
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
 }
 
 function originOf(url: string): string | undefined {

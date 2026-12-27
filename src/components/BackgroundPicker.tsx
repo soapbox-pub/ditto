@@ -11,6 +11,7 @@ import { ThemeSectionLabel } from '@/components/ThemeSectionLabel';
 import { cn } from '@/lib/utils';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import { resizeImage } from '@/lib/resizeImage';
+import { describeUploadError } from '@/lib/uploadError';
 import { DEFAULT_SURFACE_OPACITY, MIN_SURFACE_OPACITY, type ThemeBackground } from '@/themes';
 
 /**
@@ -88,7 +89,7 @@ export function BackgroundPicker({ value, onChange }: {
       console.error('Failed to upload background:', error);
       toast({
         title: intl.formatMessage({ id: 'backgroundPicker.uploadFailed.title', defaultMessage: 'Upload failed' }),
-        description: intl.formatMessage({ id: 'backgroundPicker.uploadFailed.description', defaultMessage: 'Could not upload the image.' }),
+        description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'backgroundPicker.uploadFailed.description', defaultMessage: 'Could not upload the image.' }),
         variant: 'destructive',
       });
     }

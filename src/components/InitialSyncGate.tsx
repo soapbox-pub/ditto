@@ -48,6 +48,7 @@ import { useUploadProfileImage } from "@/hooks/useUploadProfileImage";
 import { completeProfileImetaTags } from "@/lib/computeProfileImeta";
 import { isValidAvatarShape } from "@/lib/avatarShape";
 import { isAnimatedImage, METADATA_SCAN_BYTES } from "@/lib/imageMetadata";
+import { describeUploadError } from '@/lib/uploadError';
 import { isGifBytes } from "@/lib/runGifCrop";
 import { getActivePubkey, subscribeActivePubkey } from "@/lib/activeAccount";
 import {
@@ -661,10 +662,11 @@ function ProfileStep({
         const { url, imeta } = await uploadProfileImage(file);
         uploadedImeta.current.unshift(imeta);
         setProfileData((prev) => ({ ...prev, [field]: url }));
-      } catch {
+      } catch (error) {
+        console.error('Failed to upload image:', error);
         toast({
           title: intl.formatMessage({ id: 'settings.profile.uploadFailed', defaultMessage: 'Upload failed' }),
-          description: intl.formatMessage({ id: 'settings.profile.uploadFailedDescription', defaultMessage: 'Please try again.' }),
+          description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'settings.profile.uploadFailedDescription', defaultMessage: 'Please try again.' }),
           variant: "destructive",
         });
       }

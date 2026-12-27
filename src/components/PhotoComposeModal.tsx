@@ -17,6 +17,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/useToast';
 import { useAppContext } from '@/hooks/useAppContext';
 import { resizeImage } from '@/lib/resizeImage';
+import { describeUploadError } from '@/lib/uploadError';
 import { extractHashtags } from '@/lib/hashtag';
 import { cn } from '@/lib/utils';
 import { MenuDivider } from '@/components/ActionMenu';
@@ -162,10 +163,11 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
         blurhash,
         alt: '',
       }]);
-    } catch {
+    } catch (error) {
+      console.error('Failed to upload image:', error);
       toast({
         title: intl.formatMessage({ id: 'photoCompose.uploadFailed', defaultMessage: 'Upload failed' }),
-        description: intl.formatMessage({ id: 'photoCompose.uploadFailedDescription', defaultMessage: 'Could not upload image.' }),
+        description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'photoCompose.uploadFailedDescription', defaultMessage: 'Could not upload image.' }),
         variant: 'destructive',
       });
     }

@@ -1,3 +1,5 @@
+import { ImageDecodeError } from '@/lib/uploadError';
+
 /** Maximum dimension (width or height) for resized images. */
 const MAX_DIMENSION = 1920;
 
@@ -17,9 +19,15 @@ interface ResizedImage {
  *
  * If the image already fits within the dimension limit, the original file
  * is returned unchanged (no re-encoding overhead).
+ *
+ * Throws `ImageDecodeError` when the browser can't read the format. Callers
+ * must not upload the original instead: the user chose compressed uploads, and
+ * a phone's HEIC usually carries the GPS position it was taken at.
  */
 export async function resizeImage(file: File): Promise<ResizedImage> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file).catch((error: unknown) => {
+    throw new ImageDecodeError(error);
+  });
   const { width, height } = bitmap;
 
   // Already within limits — return the original file as-is.

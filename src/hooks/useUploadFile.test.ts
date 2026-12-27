@@ -161,14 +161,29 @@ describe('writeToFirstServer', () => {
     expect(placement.untried).toEqual([]);
   });
 
-  it('reports the last error when every server fails', async () => {
+  it("reports the first server's error when every server fails", async () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => new Response(null, { status: 500 })));
 
     const placement = await upload(['https://a.example/', 'https://b.example/']);
 
     expect(placement.tags).toBeUndefined();
-    expect(placement.error).toBeInstanceOf(Error);
+    expect(placement.error).toMatchObject({ name: 'UploadServerError', server: 'a.example' });
     expect(placement.refused).toEqual(['https://a.example/', 'https://b.example/']);
+  });
+
+  it('asks a signer that refuses only once, and sends nothing', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => ok(input));
+    vi.stubGlobal('fetch', fetchMock);
+    const signEvent = vi.fn(async () => { throw new Error('User rejected'); });
+
+    await expect(writeToFirstServer(
+      ['https://a.example/', 'https://b.example/', 'https://c.example/'],
+      { ...signer, signEvent },
+      (uploader) => uploader.upload(FILE),
+    )).rejects.toMatchObject({ name: 'UploadSignerError', message: 'User rejected' });
+
+    expect(signEvent).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('does not mirror back to a duplicate entry for the server that took the blob', async () => {

@@ -34,6 +34,7 @@ import { IntroImage } from '@/components/IntroImage';
 import { HelpTip } from '@/components/HelpTip';
 import { ImageCropDialog } from '@/components/ImageCropDialog';
 import { isAnimatedImage, METADATA_SCAN_BYTES } from '@/lib/imageMetadata';
+import { describeUploadError } from '@/lib/uploadError';
 import { isGifBytes } from '@/lib/runGifCrop';
 import { SortableList, SortableItem } from '@/components/SortableList';
 import { PaymentTargetsEditor, type PaymentTargetsEditorHandle } from '@/components/PaymentTargetsEditor';
@@ -585,8 +586,9 @@ export function ProfileSettings() {
       const [[, url]] = await uploadFile(file);
       form.setValue(`fields.${index}.value`, url, { shouldDirty: true });
       toast({ title: intl.formatMessage({ id: 'settings.profile.uploaded', defaultMessage: "Uploaded" }), description: intl.formatMessage({ id: 'settings.profile.mediaUploaded', defaultMessage: "Media file uploaded" }) });
-    } catch {
-      toast({ title: intl.formatMessage({ id: 'settings.profile.uploadFailed', defaultMessage: "Upload failed" }), description: intl.formatMessage({ id: 'settings.profile.uploadFailedDescription', defaultMessage: "Please try again." }), variant: 'destructive' });
+    } catch (error) {
+      console.error('Failed to upload file:', error);
+      toast({ title: intl.formatMessage({ id: 'settings.profile.uploadFailed', defaultMessage: "Upload failed" }), description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'settings.profile.uploadFailedDescription', defaultMessage: "Please try again." }), variant: 'destructive' });
     } finally {
       setUploadingFieldIndex(-1);
     }
@@ -668,8 +670,9 @@ export function ProfileSettings() {
         title: intl.formatMessage({ id: 'settings.profile.uploaded', defaultMessage: "Uploaded" }),
         description: field === 'picture' ? intl.formatMessage({ id: 'settings.profile.pictureUpdated', defaultMessage: "Profile picture updated" }) : intl.formatMessage({ id: 'settings.profile.bannerUpdated', defaultMessage: "Banner updated" }),
       });
-    } catch {
-      toast({ title: intl.formatMessage({ id: 'settings.profile.uploadFailed', defaultMessage: "Upload failed" }), description: intl.formatMessage({ id: 'settings.profile.uploadFailedDescription', defaultMessage: "Please try again." }), variant: 'destructive' });
+    } catch (error) {
+      console.error('Failed to upload file:', error);
+      toast({ title: intl.formatMessage({ id: 'settings.profile.uploadFailed', defaultMessage: "Upload failed" }), description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'settings.profile.uploadFailedDescription', defaultMessage: "Please try again." }), variant: 'destructive' });
     }
   };
 
