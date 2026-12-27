@@ -40,22 +40,28 @@ The `publish-zapstore` CI job uploads signed APKs to [Zapstore](https://zapstore
 
 - `zapstore.yaml` — app metadata for Zapstore (name, summary, description, tags, license, icon, screenshots, `release_notes: ./CHANGELOG.md`, supported NIPs)
 - `.gitlab-ci.yml` — the `publish-zapstore` job definition
+- `scripts/zapstore-proof-signer.mjs` — lets `zsp` sign the ownership proof with the APK key (see below)
 
 ### How the job works
 
-Runs in a `golang:1.24` image with `needs: [build-apk]`, so it consumes that job's `artifacts/Ditto.apk`:
+Runs in a `node:22` image with `needs: [build-apk]`, so it consumes that job's `artifacts/Ditto.apk`:
 
-1. `go install github.com/zapstore/zsp@latest`.
+1. Downloads the pinned `zsp` binary (`ZSP_VERSION`) and checks it against `ZSP_SHA256`. Don't switch to `latest`: releases have renamed variables and changed requirements before. To upgrade, change both values and re-read the release's `internal/hotbox/hotbox.go`, since the proof signer implements that protocol.
 2. Derives the bunker pubkey from `$ZAPSTORE_BUNKER_URL` and writes `$ZAPSTORE_CLIENT_KEY` to `~/.config/zsp/bunker-keys/<bunker-pubkey>.key` (see below).
-3. `sed`-injects two keys at the top of `zapstore.yaml`: `version:` (the tag minus its `v`) and `release_source: ./artifacts/Ditto.apk`. **Both are deliberately absent from the committed file** — they're per-release values, so don't add them by hand.
-4. `zsp publish --quiet --skip-metadata --skip-preview zapstore.yaml`.
+3. Extracts the APK signing key and certificate from `$ANDROID_KEYSTORE_BASE64` into a temporary PEM, removed when the script exits.
+4. Runs `zsp publish --quiet --skip-metadata -s ./artifacts/Ditto.apk zapstore.yaml` through `scripts/zapstore-proof-signer.mjs`. The version comes from the APK. `zsp` rejects unknown keys in `zapstore.yaml`, so don't add `version:` there.
 
-Three job-level `variables` drive `zsp`: `SIGN_WITH` (the bunker URL), `RELAY_URLS` (`relay.zapstore.dev`, `relay.ditto.pub`, `relay.dreamith.to`, `relay.primal.net`), and `BLOSSOM_URL` (`https://blossom.ditto.pub`, where the APK blob is uploaded).
+Job-level `variables` drive `zsp`: `SIGN_WITH` (the bunker URL), `RELAYS` (`relay.zapstore.dev`, `relay.ditto.pub`, `relay.dreamith.to`, `relay.primal.net`), and `BLOSSOM_URL` (`https://blossom.ditto.pub`, where the APK blob is uploaded).
 
-The two `--skip-*` flags are easy to misread (`zsp publish --help` is the authority):
+**`--skip-metadata` skips *fetching* metadata from external sources** — it does not skip publishing it. Without it, `zsp` would honor `metadata_sources: [gitlab]` in `zapstore.yaml` and pull name/description/images from the GitLab project at publish time; with it, the committed `zapstore.yaml` is the sole source. The kind 32267 app-metadata event is still published when it changed (`--skip-app-event` would stop that, and this job does not use it), so edits to the description, tags, icon, or supported NIPs *do* propagate on the next tag.
 
-- **`--skip-metadata` skips *fetching* metadata from external sources** — it does not skip publishing it. Without it, `zsp` would honor `metadata_sources: [gitlab]` in `zapstore.yaml` and pull name/description/images from the GitLab project at publish time; with it, the committed `zapstore.yaml` is the sole source. The kind 32267 app-metadata event is still published (that's `--skip-app-event`, which this job does not use), so edits to the description, tags, icon, or supported NIPs *do* propagate on the next tag.
-- **`--skip-preview`** skips the browser preview prompt. Confirmations are separately handled by `--quiet`, which implies `-y`.
+### Ownership proof (NIP-C1)
+
+Zapstore treats a listing as claimed while an active kind 30509 event, signed by our Nostr key, carries a signature from the APK's signing certificate. `zsp` refuses to publish without one. It creates the proof during `zsp publish` when none is active and renews it in the last 30 days of its two-year life, so nothing needs doing by hand. The bunker must be allowed to sign kind 30509.
+
+`PROOF_PUBKEY` in the job is the Nostr key behind the bunker. If the publishing identity changes, update it: `zsp` refuses a proof naming a different key than `SIGN_WITH`.
+
+To see the current state without publishing anything: `zsp check Ditto.apk`.
 
 **GitLab CI/CD variables** (Settings → CI/CD → Variables):
 

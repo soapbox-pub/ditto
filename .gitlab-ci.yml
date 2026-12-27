@@ -325,46 +325,56 @@ release:
 
 publish-zapstore:
   stage: publish
-  image: golang:1.25
+  image: node:22
   needs:
     - build-apk
   rules:
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
   variables:
+    # Pinned with its checksum: new zsp releases have broken this job before.
+    # RELAYS was RELAY_URLS before 0.5, and unknown names are ignored silently.
+    ZSP_VERSION: "2.2.0"
+    ZSP_SHA256: "b5bb71a9a8e13d4ca1e6936ecdcc8a5ac67d3527eb209c8f396df6f8bbac7bb8"
     SIGN_WITH: $ZAPSTORE_BUNKER_URL
-    RELAY_URLS: "wss://relay.zapstore.dev,wss://relay.ditto.pub,wss://relay.dreamith.to,wss://relay.primal.net"
+    RELAYS: "wss://relay.zapstore.dev,wss://relay.ditto.pub,wss://relay.dreamith.to,wss://relay.primal.net"
     BLOSSOM_URL: "https://blossom.ditto.pub"
-  script:
-    # Pinned, because `@latest` broke this job on v2.39.0: zsp 0.5.x is a
-    # different tool in four ways that all land at once.
-    #
-    #   - it declares `go 1.25`, and the golang images set GOTOOLCHAIN=local, so
-    #     `go install` fails outright instead of fetching a newer toolchain
-    #   - the CLI moved to ./cmd/zsp; the module root is now a library
-    #   - RELAY_URLS was renamed RELAYS, and the old name is ignored *silently*
-    #     -- a green job that published to zsp's default relay alone
-    #   - the top-level `version` key was dropped with the legacy config migration
-    #
-    # The blocker is the fifth: 0.5.x requires an active NIP-C1 ownership proof
-    # (kind 30509, d-tag = the APK signing certificate's SHA-256) naming the
-    # publishing key as owner or delegate, and there is no flag to skip it. No
-    # such event exists for Ditto's certificate
-    # c1f737561ca9b145d5528fe37cc51a2449150de1a9baa778f73fae36f96f608e, so 0.5.x
-    # cannot publish this app at all until one is signed by the Zapstore bunker
-    # identity. Unpin only after that proof is published.
-    - go install github.com/zapstore/zsp@v0.4.17
+    # The Nostr key behind the bunker, which publishes the listing.
+    PROOF_PUBKEY: "781a1527055f74c1f70230f10384609b34548f8ab6a0a6caa74025827f9fdae5"
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq default-jre-headless > /dev/null
+
+    - curl -fsSL "https://github.com/zapstore/zsp/releases/download/v${ZSP_VERSION}/zsp-${ZSP_VERSION}-linux-amd64" -o /usr/local/bin/zsp
+    - echo "${ZSP_SHA256}  /usr/local/bin/zsp" | sha256sum -c -
+    - chmod +x /usr/local/bin/zsp
 
     # Restore the persistent NIP-46 client key so the bunker recognizes us across CI runs.
     # zsp stores client keys at ~/.config/zsp/bunker-keys/<bunker-pubkey>.key
     - BUNKER_PUBKEY=$(echo "$ZAPSTORE_BUNKER_URL" | sed 's|bunker://||;s|?.*||')
     - mkdir -p ~/.config/zsp/bunker-keys
     - echo "$ZAPSTORE_CLIENT_KEY" > ~/.config/zsp/bunker-keys/${BUNKER_PUBKEY}.key
+  script:
+    # Zapstore only treats the listing as ours while a NIP-C1 proof (kind 30509)
+    # says our Nostr key owns the APK's signing certificate. The wrapper lets
+    # zsp create that proof, and renew it before it expires, with the APK key.
+    - export PROOF_DIR=$(mktemp -d)
+    - export PROOF_PEM="$PROOF_DIR/signing.pem"
+    - trap 'rm -rf "$PROOF_DIR"' EXIT
+    - echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$PROOF_DIR/upload.jks"
+    - keytool -importkeystore
+        -srckeystore "$PROOF_DIR/upload.jks"
+        -destkeystore "$PROOF_DIR/upload.p12"
+        -deststoretype pkcs12
+        -srcstorepass:env KEYSTORE_PASSWORD
+        -deststorepass:env KEYSTORE_PASSWORD
+        -srcalias upload
+        -destalias upload
+        -noprompt
+    - openssl pkcs12 -in "$PROOF_DIR/upload.p12" -passin env:KEYSTORE_PASSWORD -nodes -clcerts -out "$PROOF_PEM"
 
-    - APK_PATH="artifacts/Ditto.apk"
-    - VERSION="${CI_COMMIT_TAG#v}"
-    - sed -i "2i release_source:\ ./${APK_PATH}" zapstore.yaml
-    - sed -i "2i version:\ ${VERSION}" zapstore.yaml
-    - zsp publish --quiet --skip-metadata --skip-preview zapstore.yaml
+    # The version comes from the APK; everything else from zapstore.yaml.
+    - node scripts/zapstore-proof-signer.mjs
+        zsp publish --quiet --skip-metadata -s ./artifacts/Ditto.apk zapstore.yaml
 
 publish-google-play:
   stage: publish
