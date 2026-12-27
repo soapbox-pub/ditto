@@ -157,7 +157,7 @@ const withDecryptSlot = createSemaphore(3);
  * Content-Length there's no choice but to accumulate chunks and concatenate,
  * which costs a transient second copy — but the cap bounds it.
  */
-async function readCapped(res: Response, maxBytes: number): Promise<ArrayBuffer> {
+export async function readCapped(res: Response, maxBytes: number): Promise<ArrayBuffer> {
   const header = res.headers.get('content-length');
   const declared = header === null ? NaN : Number(header);
   const hasDeclared = Number.isFinite(declared) && declared >= 0;
