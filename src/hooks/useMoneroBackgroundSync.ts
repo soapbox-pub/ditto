@@ -44,6 +44,7 @@ import { hasWalletCache } from '@/lib/monero/cache';
 import { pickReachableNode } from '@/lib/monero/nodes';
 import {
   closeSession,
+  discardWallet,
   getSession,
   persistCache,
   startBackgroundSync,
@@ -86,7 +87,7 @@ export function useMoneroBackgroundSync(): void {
   const { user } = useCurrentUser();
   const { config } = useAppContext();
   const queryClient = useQueryClient();
-  const { record } = useMoneroRecord();
+  const { record, isDeleted } = useMoneroRecord();
 
   const pubkey = user?.pubkey ?? '';
   const hasWallet = !!record;
@@ -125,6 +126,12 @@ export function useMoneroBackgroundSync(): void {
       await shutdownMonero();
     })();
   }, [pubkey, queryClient]);
+
+  // The wallet was deleted, possibly from another tab or device: drop what this
+  // one still holds, so it can't be mistaken for a wallet that exists.
+  useEffect(() => {
+    if (pubkey && isDeleted) void discardWallet(pubkey);
+  }, [pubkey, isDeleted]);
 
   // Read through refs inside the loop rather than depending on them. The record
   // object is replaced on every refetch, and depending on it would tear the

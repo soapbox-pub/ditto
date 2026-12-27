@@ -19,6 +19,7 @@ import { useAppContext } from '@/hooks/useAppContext';
 import { useToast } from '@/hooks/useToast';
 import { DEFAULT_ESPLORA_APIS } from '@/lib/esplora';
 import { MoneroNodeSettings } from '@/components/MoneroNodeSettings';
+import { DeleteMoneroWallet } from '@/components/DeleteMoneroWallet';
 
 export function WalletSettings() {
   const intl = useIntl();
@@ -420,6 +421,7 @@ export function WalletSettings() {
 
         {/* ── Monero nodes ───────────────────────────────────────── */}
         <MoneroNodeSettings />
+        <DeleteMoneroWallet />
       </div>
 
       {/* Add wallet dialog */}

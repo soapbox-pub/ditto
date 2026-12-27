@@ -179,6 +179,16 @@ and rebuilds from the seed rather than failing, because failing would strand
 the account on that device forever — every retry would read the same bad
 cache.
 
+### Deleting the wallet
+
+Settings → Wallet has a "Delete Monero wallet…" link at the very bottom. It
+publishes an **empty** record rather than a NIP-09 deletion, because relays
+honour replacement more reliably. That empty record is authoritative: other
+tabs and devices drop their session and local cache when they see it, the setup
+flow ignores a leftover cache because of it, and a device still holding the old
+record refuses to publish a snapshot over it. A relay may keep the old
+(encrypted) version regardless, so deletion isn't a fix for a leaked Nostr key.
+
 ### Snapshot publishing is throttled
 
 Each published snapshot is a kind-30078 event on public relays: encrypted

@@ -184,3 +184,37 @@ export function useEnsurePaymentTarget() {
     },
   });
 }
+
+/**
+ * Take one address off the user's payment targets, leaving every other tag as
+ * it was. Publishes nothing when that address isn't declared, so a different
+ * one the user put there by hand is never touched.
+ */
+export function useRemovePaymentTarget() {
+  const intl = useIntl();
+  const { nostr } = useNostr();
+  const { user } = useCurrentUser();
+  const queryClient = useQueryClient();
+  const { mutateAsync: publishEvent } = useNostrPublish();
+
+  return useMutation({
+    mutationFn: async ({ type, authority }: PaymentTarget): Promise<void> => {
+      if (!user) throw new Error(intl.formatMessage({ id: 'onchainZap.error.notLoggedIn', defaultMessage: 'You must be logged in.' }));
+
+      const prev = await fetchFreshEvent(nostr, {
+        kinds: [PAYMENT_TARGETS_KIND],
+        authors: [user.pubkey],
+      });
+      if (!prev) throw new Error('Payment targets not found');
+
+      const tags = prev.tags.filter(
+        ([name, tagType, value]) =>
+          !(name === 'payto' && tagType?.trim().toLowerCase() === type && value?.trim() === authority),
+      );
+      if (tags.length === prev.tags.length) return;
+
+      await publishEvent({ kind: PAYMENT_TARGETS_KIND, content: prev.content, tags, prev });
+      await queryClient.invalidateQueries({ queryKey: ['payment-targets', user.pubkey] });
+    },
+  });
+}

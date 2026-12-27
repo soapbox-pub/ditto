@@ -101,6 +101,10 @@ const NO_FILESYSTEM: Record<string, (...args: unknown[]) => Promise<never>> = Ob
 const sessions = new Map<string, SessionEntry>();
 const opening = new Map<string, Promise<MoneroSession>>();
 const closing = new Map<string, Promise<void>>();
+/** Accounts whose wallet is being deleted; nothing may write their cache. */
+const discarding = new Set<string>();
+/** Sessions of deleted wallets, which may still have a sync winding down. */
+const discarded = new WeakSet<MoneroSession>();
 
 /**
  * Run wallet2 in a Web Worker wherever one exists.
@@ -404,6 +408,33 @@ export async function closeSession(pubkey: string, { save = true }: { save?: boo
   }
 }
 
+/**
+ * Throw away a deleted wallet's session and its local cache.
+ *
+ * `closeSession` alone isn't enough: a sync slice, a checkpoint, or a close
+ * already under way would write the cache back after it was cleared, and a
+ * leftover cache makes the setup flow believe the wallet still exists. So the
+ * account is barred from saving, synchronously, before anything is awaited.
+ */
+export async function discardWallet(pubkey: string): Promise<void> {
+  discarding.add(pubkey);
+  try {
+    await opening.get(pubkey)?.catch(() => {
+      // Never opened, so there is nothing to close.
+    });
+    const session = sessions.get(pubkey)?.session;
+    if (session) {
+      discarded.add(session);
+      await stopBackgroundSync(session);
+    }
+    // Also waits for a close that something else already started.
+    await closeSession(pubkey, { save: false });
+    await clearWalletCache(pubkey);
+  } finally {
+    discarding.delete(pubkey);
+  }
+}
+
 /** Whether a session is currently open for this pubkey. */
 export function hasSession(pubkey: string): boolean {
   return sessions.has(pubkey);
@@ -411,9 +442,12 @@ export function hasSession(pubkey: string): boolean {
 
 /** Pull the wallet's blobs and write them to IndexedDB. */
 export async function persistCache(session: MoneroSession): Promise<void> {
+  const isDiscarded = () => discarding.has(session.pubkey) || discarded.has(session);
+  if (isDiscarded()) return;
   try {
     const [keysData, cacheData] = await session.wallet.getData();
     const syncedHeight = await session.wallet.getHeight();
+    if (isDiscarded()) return;
     await saveWalletCache(session.pubkey, {
       keysData: new Uint8Array(keysData.buffer, keysData.byteOffset, keysData.byteLength),
       cacheData: new Uint8Array(cacheData.buffer, cacheData.byteOffset, cacheData.byteLength),

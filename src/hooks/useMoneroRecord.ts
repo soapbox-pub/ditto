@@ -26,6 +26,7 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useNostrStorage } from '@/hooks/useNostrStorage';
 import { fetchFreshEvent } from '@/lib/fetchFreshEvent';
 import { hasWalletCache } from '@/lib/monero/cache';
+import { discardWallet } from '@/lib/monero/wallet';
 import {
   moneroRecordDTag,
   parseMoneroRecord,
@@ -98,6 +99,7 @@ export function useMoneroRecord() {
 
   const dTag = moneroRecordDTag(config.appId);
   const canEncrypt = !!user?.signer.nip44;
+  const updatedElsewhereMessage = intl.formatMessage({ id: 'moneroRecord.error.updatedElsewhere', defaultMessage: 'Your Monero wallet was updated on another device.' });
 
   /**
    * The raw kind-30078 event holding the record.
@@ -199,7 +201,9 @@ export function useMoneroRecord() {
           throw new MoneroWalletExistsError();
         }
       } else if (
-        fresh?.content &&
+        // An empty `fresh` counts too: it means the wallet was deleted, and
+        // publishing a snapshot over that would bring it back.
+        fresh &&
         (!guard.event || (fresh.id !== guard.event.id && fresh.created_at >= guard.event.created_at))
       ) {
         // Another device — or another tab — replaced the record since we read
@@ -207,7 +211,7 @@ export function useMoneroRecord() {
         // Hand the newer event to the query cache so the app re-decrypts and
         // converges instead of retrying into the same conflict.
         queryClient.setQueryData(['monero-record-event', user.pubkey, dTag], fresh);
-        throw new Error(intl.formatMessage({ id: 'moneroRecord.error.updatedElsewhere', defaultMessage: 'Your Monero wallet was updated on another device.' }));
+        throw new Error(updatedElsewhereMessage);
       }
 
       const plaintext = JSON.stringify(record);
@@ -224,7 +228,7 @@ export function useMoneroRecord() {
           ['d', dTag],
           ['client', config.appName, ...(config.client ? [config.client] : [])],
         ],
-        created_at: Math.floor(Date.now() / 1000),
+        created_at: Math.max(Math.floor(Date.now() / 1000), (fresh?.created_at ?? 0) + 1),
       });
 
       await nostr.event(signed, { signal: AbortSignal.timeout(10_000) });
@@ -234,7 +238,7 @@ export function useMoneroRecord() {
 
       return { record, event: signed };
     },
-    [user, nostr, store, dTag, config.appName, config.client, queryClient, intl],
+    [user, nostr, store, dTag, config.appName, config.client, queryClient, intl, updatedElsewhereMessage],
   );
 
   /** Create the initial record for a new or restored wallet. */
@@ -253,8 +257,11 @@ export function useMoneroRecord() {
       }
 
       // A local wallet cache proves this account already had a wallet on this
-      // device, whatever the relays are saying right now.
-      if (await hasWalletCache(user.pubkey)) {
+      // device, whatever the relays are saying right now. Unless they're saying
+      // it was deleted: then the cache is just a leftover of the old wallet.
+      if (eventQuery.data?.content === '') {
+        await discardWallet(user.pubkey);
+      } else if (await hasWalletCache(user.pubkey)) {
         throw new Error(intl.formatMessage({
           id: 'moneroRecord.error.cachedHere',
           defaultMessage: 'This account already has a Monero wallet cached on this device. Reload to let it load from your relays before setting up a new one.',
@@ -300,10 +307,25 @@ export function useMoneroRecord() {
    * Publishes an empty replacement rather than a NIP-09 deletion request:
    * relays honour replacement reliably, deletion much less so, and an empty
    * record reads as "no wallet" everywhere in this hook.
+   *
+   * Refuses when the stored record isn't the one on screen. Another device may
+   * have restored a different wallet since, and the user agreed to delete the
+   * one they were shown.
    */
   const deleteRecord = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error('Not logged in');
+
+      const shown = eventQuery.data;
+      const fresh = await fetchFreshEvent(
+        nostr,
+        { kinds: [30078], authors: [user.pubkey], '#d': [dTag] },
+        { store },
+      );
+      if (fresh && (!shown || (fresh.id !== shown.id && fresh.created_at >= shown.created_at))) {
+        queryClient.setQueryData(['monero-record-event', user.pubkey, dTag], fresh);
+        throw new Error(updatedElsewhereMessage);
+      }
 
       const signed = await user.signer.signEvent({
         kind: 30078,
@@ -312,18 +334,40 @@ export function useMoneroRecord() {
           ['d', dTag],
           ['client', config.appName, ...(config.client ? [config.client] : [])],
         ],
-        created_at: Math.floor(Date.now() / 1000),
+        // Never tied with the record it replaces, or the old one could win.
+        created_at: Math.max(
+          Math.floor(Date.now() / 1000),
+          Math.max(shown?.created_at ?? 0, fresh?.created_at ?? 0) + 1,
+        ),
       });
 
       await nostr.event(signed, { signal: AbortSignal.timeout(10_000) });
-      queryClient.setQueryData(['monero-record-event', user.pubkey, dTag], signed);
+
+      // Local copies go only once the deletion is published. Started before the
+      // query cache changes, so the teardown that triggers can't save the
+      // wallet's cache on its way out.
+      const discarded = discardWallet(user.pubkey);
+      // Drops every decrypted version of the record, each holding the seed.
       queryClient.setQueryData(['monero-record', user.pubkey, signed.id], null);
+      queryClient.setQueryData(['monero-record-event', user.pubkey, dTag], signed);
+      queryClient.removeQueries({
+        queryKey: ['monero-record', user.pubkey],
+        predicate: (query) => query.queryKey[2] !== signed.id,
+      });
+      await discarded;
     },
   });
 
   return {
     /** The decrypted record, or `null` when no wallet exists. */
     record: recordQuery.data ?? null,
+    /**
+     * Whether a stored record exists, even one that couldn't be decrypted or
+     * parsed (where `record` is `null`).
+     */
+    hasStoredRecord: !!eventQuery.data?.content,
+    /** Whether the wallet was deleted, here or on another device. */
+    isDeleted: eventQuery.data?.content === '',
     /** True while the record is being fetched or decrypted. */
     isLoading: eventQuery.isLoading || recordQuery.isLoading,
     isError: eventQuery.isError || recordQuery.isError,

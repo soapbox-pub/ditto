@@ -58,7 +58,7 @@ export function useMoneroWallet() {
   const { user } = useCurrentUser();
   const { config } = useAppContext();
   const queryClient = useQueryClient();
-  const { record, isLoading: isLoadingRecord, canEncrypt, updateState } = useMoneroRecord();
+  const { record, isLoading: isLoadingRecord, canEncrypt, isDeleted, updateState } = useMoneroRecord();
 
   const [session, setSession] = useState<MoneroSession | null>(null);
   const [phase, setPhase] = useState<MoneroConnectionPhase>('disconnected');
@@ -179,6 +179,17 @@ export function useMoneroWallet() {
     // already closed it — `closeSession` is a no-op for an unknown pubkey.
     if (previous) void closeSession(previous);
   }, [pubkey]);
+
+  // Likewise when the wallet is deleted: a session left here would answer for
+  // whatever wallet is set up next. `useMoneroBackgroundSync` closes it.
+  useEffect(() => {
+    if (!isDeleted) return;
+    setSession(null);
+    setPhase('disconnected');
+    setProgress(null);
+    setLiveState(null);
+    setError(null);
+  }, [isDeleted]);
 
   /** Spot price, polled on the same cadence as the Bitcoin wallet's. */
   const { data: xmrPrice } = useQuery({
