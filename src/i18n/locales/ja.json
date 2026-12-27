@@ -1503,7 +1503,6 @@
   "emojiPack.added": "パックを追加しました",
   "emojiPack.addedButton": "追加済み",
   "emojiPack.addedDescription": "「{name}」を絵文字コレクションに追加しました!",
-  "emojiPack.failed": "失敗しました",
   "emojiPack.failedDescription": "絵文字コレクションを更新できませんでした。",
   "emojiPack.removed": "パックを削除しました",
   "emojiPack.removedDescription": "「{name}」を絵文字コレクションから削除しました。",

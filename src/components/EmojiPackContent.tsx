@@ -14,6 +14,7 @@ import { MediaGate, useMediaGate } from '@/components/MediaGate';
 import { FallbackImage } from '@/components/FallbackImage';
 import { cn } from '@/lib/utils';
 import { optimisticPatchEventTags, rollbackEvent, toggleTag } from '@/lib/optimisticEvent';
+import { describePublishError } from '@/lib/publishError';
 
 const EmojiPackDialog = lazy(() => import('@/components/EmojiPackDialog').then(m => ({ default: m.EmojiPackDialog })));
 
@@ -132,9 +133,10 @@ export function EmojiPackContent({ event }: EmojiPackContentProps) {
     } catch (error) {
       console.error('Failed to update emoji list:', error);
       rollbackEvent(queryClient, emojiListKey, snapshot);
+      const { description, values } = describePublishError(error);
       toast({
-        title: intl.formatMessage({ id: 'emojiPack.failed', defaultMessage: 'Failed' }),
-        description: intl.formatMessage({ id: 'emojiPack.failedDescription', defaultMessage: 'Could not update your emoji collection.' }),
+        title: intl.formatMessage({ id: 'emojiPack.failedDescription', defaultMessage: 'Could not update your emoji collection.' }),
+        description: intl.formatMessage(description, values),
         variant: 'destructive',
       });
     } finally {

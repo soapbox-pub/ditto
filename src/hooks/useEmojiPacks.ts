@@ -107,7 +107,9 @@ async function readEmojiListForWrite(
   const seenList = queryClient.getQueryData<NostrEvent | null>(['emoji-list', pubkey]);
   const seenEmojis = queryClient.getQueryData<unknown[]>(['custom-emojis', pubkey]);
   const seenPacks = queryClient.getQueryData<unknown[]>(['my-emoji-packs', pubkey]);
-  if (seenList || (seenEmojis?.length ?? 0) > 0 || (seenPacks?.length ?? 0) > 0 || hasDurableEmojis(pubkey)) {
+  // An optimistic patch with no list to build on caches a placeholder with an
+  // empty id. Only a real event is evidence that a list exists.
+  if (seenList?.id || (seenEmojis?.length ?? 0) > 0 || (seenPacks?.length ?? 0) > 0 || hasDurableEmojis(pubkey)) {
     throw new Error(intl.formatMessage({
       id: 'emojiPacks.error.loadListFailed',
       defaultMessage: "Couldn't load your current emoji list. Try again in a moment.",

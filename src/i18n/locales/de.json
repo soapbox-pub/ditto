@@ -1503,7 +1503,6 @@
   "emojiPack.added": "Paket hinzugefügt",
   "emojiPack.addedButton": "Hinzugefügt",
   "emojiPack.addedDescription": "„{name}“ wurde zu deiner Emoji-Sammlung hinzugefügt!",
-  "emojiPack.failed": "Fehlgeschlagen",
   "emojiPack.failedDescription": "Deine Emoji-Sammlung konnte nicht aktualisiert werden.",
   "emojiPack.removed": "Paket entfernt",
   "emojiPack.removedDescription": "„{name}“ wurde aus deiner Emoji-Sammlung entfernt.",
