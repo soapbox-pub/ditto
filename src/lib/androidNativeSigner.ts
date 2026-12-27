@@ -1,6 +1,6 @@
 import type { NostrEvent, NostrSigner } from '@nostrify/types';
 import { toast } from '@/hooks/useToast';
-import { SignerAccountMismatchError, SignerAppMissingError } from '@/lib/signerAccount';
+import { SignerAccountMismatchError, SignerAppMissingError, SignerRejectedError } from '@/lib/signerAccount';
 import { getEventHash, verifyEvent } from 'nostr-tools/pure';
 import { NostrSignerPlugin } from 'capacitor-plugin-nostr-signer';
 
@@ -95,7 +95,15 @@ export class AndroidNativeSigner implements BtcSigner {
       eventJson,
       id,
       pubkey,
-    );
+    ).catch((error: unknown) => {
+      // REJECTED: refused by a rule saved in the signer. CANCELLED: its prompt was closed.
+      const code = (error as { code?: unknown } | null)?.code;
+      if (code === 'REJECTED' || code === 'CANCELLED') throw new SignerRejectedError(code === 'REJECTED');
+      throw error;
+    });
+
+    // Amber's Reject button closes the prompt as a success that carries no event.
+    if (!result.event) throw new SignerRejectedError(false);
 
     const signed = JSON.parse(result.event) as NostrEvent;
     if (!verifyEvent(signed)) {

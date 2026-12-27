@@ -53,6 +53,18 @@ export class SignerAppMissingError extends Error {
   }
 }
 
+/** The signer refused to sign. */
+export class SignerRejectedError extends Error {
+  /** The signer refused by a saved rule, without asking the user. */
+  readonly remembered: boolean;
+
+  constructor(remembered: boolean) {
+    super('Rejected by signer');
+    this.name = 'SignerRejectedError';
+    this.remembered = remembered;
+  }
+}
+
 /**
  * Throw unless `signed` is a validly signed event by `expectedPubkey`.
  * Rebuilt from the NIP-01 fields so a cached verification mark from

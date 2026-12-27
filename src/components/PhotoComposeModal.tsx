@@ -19,7 +19,7 @@ import { useAppContext } from '@/hooks/useAppContext';
 import { toViewableImage } from '@/lib/heic';
 import { bestMime } from '@/lib/mediaUrls';
 import { resizeImage } from '@/lib/resizeImage';
-import { describeUploadError } from '@/lib/uploadError';
+import { describeUploadError, UPLOAD_ERROR_TOAST_MS } from '@/lib/uploadError';
 import { extractHashtags } from '@/lib/hashtag';
 import { cn } from '@/lib/utils';
 import { AttachmentStageLabel } from '@/components/AttachmentProgress';
@@ -178,6 +178,7 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
       toast({
         title: intl.formatMessage({ id: 'photoCompose.uploadFailed', defaultMessage: 'Upload failed' }),
         description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'photoCompose.uploadFailedDescription', defaultMessage: 'Could not upload image.' }),
+        duration: UPLOAD_ERROR_TOAST_MS,
         variant: 'destructive',
       });
     } finally {

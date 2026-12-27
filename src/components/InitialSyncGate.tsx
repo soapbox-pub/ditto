@@ -49,7 +49,7 @@ import { useUploadProfileImage } from "@/hooks/useUploadProfileImage";
 import { completeProfileImetaTags } from "@/lib/computeProfileImeta";
 import { isValidAvatarShape } from "@/lib/avatarShape";
 import { isAnimatedImage, METADATA_SCAN_BYTES } from "@/lib/imageMetadata";
-import { describeUploadError } from '@/lib/uploadError';
+import { describeUploadError, UPLOAD_ERROR_TOAST_MS } from '@/lib/uploadError';
 import { isGifBytes } from "@/lib/runGifCrop";
 import { getActivePubkey, subscribeActivePubkey } from "@/lib/activeAccount";
 import {
@@ -668,6 +668,7 @@ function ProfileStep({
         toast({
           title: intl.formatMessage({ id: 'settings.profile.uploadFailed', defaultMessage: 'Upload failed' }),
           description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'settings.profile.uploadFailedDescription', defaultMessage: 'Please try again.' }),
+          duration: UPLOAD_ERROR_TOAST_MS,
           variant: "destructive",
         });
       }

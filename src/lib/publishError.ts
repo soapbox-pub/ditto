@@ -1,5 +1,7 @@
 import { defineMessage, type MessageDescriptor } from 'react-intl';
 
+import { SignerRejectedError } from '@/lib/signerAccount';
+
 /**
  * Human-readable explanation of a failed publish, ready to hand to a toast.
  *
@@ -175,6 +177,7 @@ export function describePublishError(error: unknown): PublishErrorInfo {
   }
 
   if (error instanceof Error) {
+    if (error instanceof SignerRejectedError) return messages.signerCancelled;
     // Synthetic errors from `signerWithNudge`, matched on the exact strings it throws.
     if (error.message === 'Signing cancelled by user') return messages.signerCancelled;
     if (error.message === 'Signer timed out') return messages.signerTimeout;

@@ -1,6 +1,6 @@
 import { defineMessages, type IntlShape } from 'react-intl';
 
-import { SignerAccountMismatchError, SignerAppMissingError } from '@/lib/signerAccount';
+import { SignerAccountMismatchError, SignerAppMissingError, SignerRejectedError } from '@/lib/signerAccount';
 
 /** The signer didn't sign the Blossom upload token, so no server can take the file. */
 export class UploadSignerError extends Error {
@@ -37,6 +37,14 @@ const messages = defineMessages({
     id: 'uploadError.signerCancelled',
     defaultMessage: 'The signing request was cancelled, so nothing was uploaded.',
   },
+  signerDeclined: {
+    id: 'uploadError.signerDeclined',
+    defaultMessage: 'You declined the request in your signer, so nothing was uploaded. Accept it to upload files.',
+  },
+  signerBlocks: {
+    id: 'uploadError.signerBlocks',
+    defaultMessage: "Your signer is set to refuse uploads from Ditto, so it didn't ask you. Allow file uploads (kind 24242) for Ditto in your signer's settings, then try again.",
+  },
   signerTimeout: {
     id: 'uploadError.signerTimeout',
     defaultMessage: "Your signer didn't answer. Open it, approve the file upload, then try again.",
@@ -63,6 +71,9 @@ const messages = defineMessages({
   },
 });
 
+/** How long an upload error stays up: it explains what to do, which takes longer than 5s to read. */
+export const UPLOAD_ERROR_TOAST_MS = 15_000;
+
 /** Longest reason from a server or signer shown in a toast. */
 const MAX_REASON_CHARS = 200;
 
@@ -74,6 +85,9 @@ export function describeUploadError(intl: IntlShape, error: unknown): string | u
     const { cause } = error;
     // Already written for the user, in their language.
     if (cause instanceof SignerAccountMismatchError || cause instanceof SignerAppMissingError) return cause.message;
+    if (cause instanceof SignerRejectedError) {
+      return intl.formatMessage(cause.remembered ? messages.signerBlocks : messages.signerDeclined);
+    }
     if (error.message === 'Signing cancelled by user') return intl.formatMessage(messages.signerCancelled);
     if (/timed out/i.test(error.message)) return intl.formatMessage(messages.signerTimeout);
     return intl.formatMessage(messages.signerRefused, { reason: error.message.slice(0, MAX_REASON_CHARS) });

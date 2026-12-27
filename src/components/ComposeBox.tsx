@@ -55,7 +55,7 @@ import { formatTime } from '@/lib/formatTime';
 import { DITTO_RELAY } from '@/lib/appRelays';
 import { rebroadcastEvent } from '@/lib/rebroadcastEvent';
 import { resizeImage } from '@/lib/resizeImage';
-import { describeUploadError } from '@/lib/uploadError';
+import { describeUploadError, UPLOAD_ERROR_TOAST_MS } from '@/lib/uploadError';
 import { AttachmentProgress, type AttachmentStage } from '@/components/AttachmentProgress';
 import { extractHashtags } from '@/lib/hashtag';
 import { stripTrackingParamsInText } from '@/lib/trackingParams';
@@ -852,6 +852,7 @@ export function ComposeBox({
       toast({
         title: intl.formatMessage({ id: 'compose.uploadFailed', defaultMessage: 'Upload failed' }),
         description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'compose.uploadFailedDescription', defaultMessage: 'Could not upload file.' }),
+        duration: UPLOAD_ERROR_TOAST_MS,
         variant: 'destructive',
       });
     } finally {
@@ -974,6 +975,7 @@ export function ComposeBox({
         toast({
           title: intl.formatMessage({ id: 'compose.uploadFailed', defaultMessage: 'Upload failed' }),
           description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'compose.voiceUploadFailedDescription', defaultMessage: 'Could not upload your voice message.' }),
+          duration: UPLOAD_ERROR_TOAST_MS,
           variant: 'destructive',
         });
         return;

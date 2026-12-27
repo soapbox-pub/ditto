@@ -6,7 +6,7 @@ import { useUploadFile } from '@/hooks/useUploadFile';
 import { readFileMeta } from '@/lib/fileMetadata';
 import { toViewableImage } from '@/lib/heic';
 import { imetaTagFromUpload } from '@/lib/profileImeta';
-import { describeUploadError } from '@/lib/uploadError';
+import { describeUploadError, UPLOAD_ERROR_TOAST_MS } from '@/lib/uploadError';
 
 /**
  * Upload a profile picture or banner and describe it for the kind 0's `imeta`
@@ -31,6 +31,7 @@ export function useUploadProfileImage() {
       toast({
         title: intl.formatMessage({ id: 'settings.profile.uploadFailed', defaultMessage: 'Upload failed' }),
         description: describeUploadError(intl, error),
+        duration: UPLOAD_ERROR_TOAST_MS,
         variant: 'destructive',
       });
       return undefined;

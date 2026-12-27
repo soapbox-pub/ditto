@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import { bestMime } from '@/lib/mediaUrls';
 import { resizeImage } from '@/lib/resizeImage';
-import { describeUploadError } from '@/lib/uploadError';
+import { describeUploadError, UPLOAD_ERROR_TOAST_MS } from '@/lib/uploadError';
 import { DEFAULT_SURFACE_OPACITY, MIN_SURFACE_OPACITY, type ThemeBackground } from '@/themes';
 
 /**
@@ -92,6 +92,7 @@ export function BackgroundPicker({ value, onChange }: {
       toast({
         title: intl.formatMessage({ id: 'backgroundPicker.uploadFailed.title', defaultMessage: 'Upload failed' }),
         description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'backgroundPicker.uploadFailed.description', defaultMessage: 'Could not upload the image.' }),
+        duration: UPLOAD_ERROR_TOAST_MS,
         variant: 'destructive',
       });
     }
