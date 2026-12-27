@@ -42,12 +42,15 @@ deploy-nsite:
     # all ("invalid plaintext size"). That limit is why this job used to build
     # with `--mode nsite` to collapse dist/ into one app.js + one app.css.
     NSYTE_VERSION: "v0.28.0"
+    # This binary gets the key that publishes the site. Update with the version.
+    NSYTE_SHA256: "64faa5afcccea323c0dd61bd40d5ec9e6eac2952e75fa3c2e3fb668399047090"
   script:
     - npm ci
     - npm run build
 
     # Download nsyte binary
     - curl -fsSL "https://github.com/sandwichfarm/nsyte/releases/download/${NSYTE_VERSION}/nsyte-linux" -o /usr/local/bin/nsyte
+    - echo "${NSYTE_SHA256}  /usr/local/bin/nsyte" | sha256sum -c -
     - chmod +x /usr/local/bin/nsyte
 
     # Deploy to nsite via nsyte using the nbunksec credential
@@ -122,20 +125,28 @@ build-apk:
   variables:
     ANDROID_SDK_ROOT: /opt/android-sdk
     ANDROID_HOME: /opt/android-sdk
+    # Pinned with checksums because this job holds the signing keystore.
+    NODE_VERSION: "v22.24.0"
+    NODE_SHA256: "041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463"
+    CMDLINE_TOOLS_VERSION: "11076708"
+    CMDLINE_TOOLS_SHA256: "2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258"
   before_script:
     # Install system dependencies
     - apt-get update -qq
     - apt-get install -y -qq curl unzip > /dev/null
 
-    # Install Node.js 22
-    - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-    - apt-get install -y -qq nodejs > /dev/null
+    # Install Node.js
+    - curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.gz" -o /tmp/node.tar.gz
+    - echo "${NODE_SHA256}  /tmp/node.tar.gz" | sha256sum -c -
+    - tar -xzf /tmp/node.tar.gz -C /usr/local --strip-components=1 --no-same-owner
+    - rm /tmp/node.tar.gz
     - node --version
     - npm --version
 
     # Install Android SDK command-line tools
     - mkdir -p $ANDROID_SDK_ROOT/cmdline-tools
-    - curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
+    - curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip" -o cmdline-tools.zip
+    - echo "${CMDLINE_TOOLS_SHA256}  cmdline-tools.zip" | sha256sum -c -
     - unzip -q cmdline-tools.zip -d $ANDROID_SDK_ROOT/cmdline-tools
     - mv $ANDROID_SDK_ROOT/cmdline-tools/cmdline-tools $ANDROID_SDK_ROOT/cmdline-tools/latest
     - export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools:$PATH"
@@ -386,14 +397,12 @@ publish-google-play:
       artifacts: true
   rules:
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+  variables:
+    BUNDLE_GEMFILE: $CI_PROJECT_DIR/android/Gemfile
+    BUNDLE_FROZEN: "true"
   script:
-    # representable (loaded by fastlane's Google Play client) does a top-level
-    # `require "multi_json"` but never declares it as a dependency -- it relied
-    # on multi_json being pulled in transitively via the Google API auth stack.
-    # A recent upstream release dropped that path, so unpinned `gem install
-    # fastlane` now crashes `fastlane supply` with Gem::MissingSpecError.
-    # Install multi_json explicitly to restore it.
-    - gem install fastlane multi_json --no-document
+    # Every gem is pinned with a checksum in android/Gemfile.lock.
+    - bundle install --quiet
 
     # Decode base64-encoded service account JSON to a temp file
     - echo "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" | base64 -d > /tmp/play-service-account.json
@@ -412,7 +421,7 @@ publish-google-play:
 
     # Upload the AAB to Google Play production track with the changelog.
     - >-
-      fastlane supply
+      bundle exec fastlane supply
       --aab artifacts/Ditto.aab
       --package_name pub.ditto.app
       --track production

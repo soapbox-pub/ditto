@@ -1,0 +1,12 @@
+# Gems for the publish-google-play CI job. Gemfile.lock pins every transitive
+# gem with a checksum, because that job holds the Play Store service account.
+#
+# To update: edit the versions, then in android/ run
+#   docker run --rm -v "$PWD:/w" -w /w ruby:3.3 sh -c \
+#     'gem install bundler -v 2.6.9 && bundle _2.6.9_ lock --update --add-checksums'
+source "https://rubygems.org"
+
+gem "fastlane", "2.243.0"
+# representable requires multi_json without declaring it, so fastlane crashes
+# with Gem::MissingSpecError unless it's listed here.
+gem "multi_json", "1.21.2"
