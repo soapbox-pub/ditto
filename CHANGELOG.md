@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.46.17] - 2026-12-27
+
+Uploads got a lot friendlier. HEIC photos from your phone now work in any browser, every file you attach shows what's happening to it, and your post waits until they're all in. If an upload fails, Ditto tells you why, and signer apps like Amber are asked once per file instead of once per server. Links open in the Ditto window you already have open, and you can add your very first emoji pack again.
+
+### Added
+- HEIC photos upload from any browser, for posts, avatars, banners and backgrounds
+- "Copy nevent" and "Copy naddr" in a post's menu, with hints that help other apps find the post
+
+### Changed
+- Each file you attach shows its thumbnail and progress, and Post waits until everything is uploaded
+- Failed uploads say what went wrong and how to fix it, including when your signer app is the one refusing
+- Signer apps ask for approval once per file, instead of once for every server
+- The installed web app opens links in the window you already have open instead of stacking up new ones
+- Site cards show their whole banner instead of a cropped strip
+
+### Fixed
+- Uploading to and deleting from Primal's media server no longer fails at random
+- Adding an emoji pack works when you don't have any yet
+- Declining a request in Amber no longer shows a confusing error
+
 ## [2.46.16] - 2026-12-26
 
 Ditto no longer crashes on Android when the signer app you log in with is gone. The newest emojis have arrived, including phoenix, orca, trombone and treasure chest, and the Symbols section is back for everyone. Long treasures and found logs get a "Read more" in feeds, hashtags and mentions work in highlight comments, and a profile's custom font stays on that profile.
