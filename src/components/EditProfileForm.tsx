@@ -69,7 +69,7 @@ export const EditProfileForm: React.FC<EditProfileFormProps> = ({ onValuesChange
 
   const { user, metadata, event } = useCurrentUserProfile();
   const { mutateAsync: publishEvent, isPending } = useNostrPublish();
-  const { upload: uploadProfileImage, isPending: isUploading } = useUploadProfileImage();
+  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPending: isUploading } = useUploadProfileImage();
   // imeta for every image uploaded this session, offered to the kind 0 on save.
   const uploadedImeta = useRef<string[][]>([]);
   const { toast } = useToast();
@@ -195,7 +195,10 @@ export const EditProfileForm: React.FC<EditProfileFormProps> = ({ onValuesChange
   };
 
   // Open crop dialog when user picks a file
-  const openCropDialog = async (file: File, field: 'picture' | 'banner') => {
+  const openCropDialog = async (picked: File, field: 'picture' | 'banner') => {
+    const file = await prepareProfileImage(picked);
+    if (!file) return;
+
     // GIFs are cropped frame by frame. Other animated images (APNG, animated
     // WebP) would be flattened by the crop canvas; upload them as-is.
     const head = new Uint8Array(await file.slice(0, METADATA_SCAN_BYTES).arrayBuffer());

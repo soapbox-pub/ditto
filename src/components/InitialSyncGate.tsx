@@ -631,7 +631,7 @@ function ProfileStep({
   const queryClient = useQueryClient();
   const { mutateAsync: publishEvent, isPending: isPublishing } =
     useNostrPublish();
-  const { upload: uploadProfileImage, isPending: isUploading } = useUploadProfileImage();
+  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPending: isUploading } = useUploadProfileImage();
   // imeta for every picture/banner uploaded here, offered to the kind 0 on publish.
   const uploadedImeta = useRef<string[][]>([]);
   const pickInputRef = useRef<HTMLInputElement>(null);
@@ -676,10 +676,12 @@ function ProfileStep({
 
   const handleFileChosen = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
+      const picked = e.target.files?.[0];
+      if (!picked) return;
       e.target.value = "";
       const field = pendingField.current;
+      const file = await prepareProfileImage(picked);
+      if (!file) return;
 
       // GIFs are cropped frame by frame. Other animated images (APNG, animated
       // WebP) would be flattened by the crop canvas; upload them as-is.
@@ -695,7 +697,7 @@ function ProfileStep({
         field,
       });
     },
-    [uploadImage],
+    [prepareProfileImage, uploadImage],
   );
 
   const handleCropConfirm = useCallback(

@@ -10,6 +10,7 @@ import { Slider } from '@/components/ui/slider';
 import { ThemeSectionLabel } from '@/components/ThemeSectionLabel';
 import { cn } from '@/lib/utils';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
+import { bestMime } from '@/lib/mediaUrls';
 import { resizeImage } from '@/lib/resizeImage';
 import { describeUploadError } from '@/lib/uploadError';
 import { DEFAULT_SURFACE_OPACITY, MIN_SURFACE_OPACITY, type ThemeBackground } from '@/themes';
@@ -44,7 +45,8 @@ export function BackgroundPicker({ value, onChange }: {
     if (!file) return;
     e.target.value = '';
 
-    if (!file.type.startsWith('image/')) {
+    // Most desktop browsers report no type for a HEIC photo.
+    if (!bestMime(file.type, file.name.split('.').pop()?.toLowerCase() ?? '').startsWith('image/')) {
       toast({
         title: intl.formatMessage({ id: 'backgroundPicker.invalidFile.title', defaultMessage: 'Invalid file' }),
         description: intl.formatMessage({ id: 'backgroundPicker.invalidFile.description', defaultMessage: 'Please select an image file.' }),

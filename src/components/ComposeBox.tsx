@@ -332,7 +332,10 @@ export function ComposeBox({
   const { nostr } = useNostr();
   const { mutateAsync: createEvent, isPending, isPending: isPollPending } = useNostrPublish();
   const { mutateAsync: postComment, isPending: isCommentPending } = usePostComment();
-  const { mutateAsync: uploadFile, isPending: isUploading } = useUploadFile();
+  const { mutateAsync: uploadFile, isPending: isSendingFile } = useUploadFile();
+  /** Images being converted or resized before they upload. */
+  const [preparingImages, setPreparingImages] = useState(0);
+  const isUploading = isSendingFile || preparingImages > 0;
   const { feedSettings } = useFeedSettings();
   const customEmojisEnabled = feedSettings.showCustomEmojis !== false;
   const { emojis: allCustomEmojis } = useCustomEmojis();
@@ -765,7 +768,12 @@ export function ComposeBox({
 
       if (mime.startsWith('image/') && imageQuality === 'compressed') {
         // Resize & optimize images before uploading for better performance.
-        uploadableFile = (await resizeImage(uploadableFile)).file;
+        setPreparingImages((n) => n + 1);
+        try {
+          uploadableFile = (await resizeImage(uploadableFile)).file;
+        } finally {
+          setPreparingImages((n) => n - 1);
+        }
       }
 
       // Videos are compressed first, which also yields their metadata and poster.
@@ -797,7 +805,8 @@ export function ComposeBox({
       // Probe the file (dimensions, duration, preview render, …) while it uploads.
       const [tags, meta] = await Promise.all([
         uploadFile(uploadableFile),
-        videoMeta ?? readFileMeta(uploadableFile, mime),
+        // Its own type: a HEIC has become a JPEG by now.
+        videoMeta ?? readFileMeta(uploadableFile, uploadableFile.type),
       ]);
       const [[, url]] = tags;
 

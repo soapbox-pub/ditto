@@ -6,6 +6,7 @@ import type { NostrSigner } from '@nostrify/nostrify';
 import { useCurrentUser } from "./useCurrentUser";
 import { useAppContext } from "./useAppContext";
 import { getEffectiveBlossomServers } from "@/lib/appBlossom";
+import { toViewableImage } from "@/lib/heic";
 import { bestMime } from "@/lib/mediaUrls";
 import { UploadServerError, UploadSignerError } from "@/lib/uploadError";
 
@@ -32,7 +33,7 @@ export function useUploadFile() {
   const { config } = useAppContext();
 
   return useMutation({
-    mutationFn: async (file: File) => {
+    mutationFn: async (original: File) => {
       if (!user) {
         throw new Error('Must be logged in to upload files');
       }
@@ -41,6 +42,10 @@ export function useUploadFile() {
         config.blossomServerMetadata,
         config.useAppBlossomServers,
       );
+
+      // Most browsers can't draw a HEIC, so it goes up as a JPEG unless the user
+      // asked for originals.
+      const file = config.imageQuality === 'original' ? original : await toViewableImage(original);
 
       const ext = getFileExtension(file.name);
 

@@ -1,3 +1,4 @@
+import { toViewableImage } from '@/lib/heic';
 import { ImageDecodeError } from '@/lib/uploadError';
 
 /** Maximum dimension (width or height) for resized images. */
@@ -18,13 +19,15 @@ interface ResizedImage {
  * pixels, and encode it in the smallest format between JPEG and PNG.
  *
  * If the image already fits within the dimension limit, the original file
- * is returned unchanged (no re-encoding overhead).
+ * is returned unchanged (no re-encoding overhead). A HEIC photo always comes
+ * back re-encoded, since most browsers can't draw one.
  *
- * Throws `ImageDecodeError` when the browser can't read the format. Callers
- * must not upload the original instead: the user chose compressed uploads, and
- * a phone's HEIC usually carries the GPS position it was taken at.
+ * Throws `ImageDecodeError` when the image can't be read. Callers must not
+ * upload the original instead: the user chose compressed uploads, and the file
+ * may carry the GPS position it was taken at.
  */
-export async function resizeImage(file: File): Promise<ResizedImage> {
+export async function resizeImage(original: File): Promise<ResizedImage> {
+  const file = await toViewableImage(original);
   const bitmap = await createImageBitmap(file).catch((error: unknown) => {
     throw new ImageDecodeError(error);
   });

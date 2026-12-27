@@ -498,7 +498,7 @@ export function ProfileSettings() {
   const queryClient = useQueryClient();
   const { mutateAsync: publishEvent, isPending } = useNostrPublish();
   const { mutateAsync: uploadFile, isPending: isUploadingMedia } = useUploadFile();
-  const { upload: uploadProfileImage, isPending: isUploadingImage } = useUploadProfileImage();
+  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPending: isUploadingImage } = useUploadProfileImage();
   const isUploading = isUploadingMedia || isUploadingImage;
   // imeta for every picture/banner uploaded this session, offered to the kind 0 on save.
   const uploadedImeta = useRef<string[][]>([]);
@@ -677,10 +677,12 @@ export function ProfileSettings() {
   };
 
   const handleFileChosen = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = e.target.files?.[0];
+    if (!picked) return;
     e.target.value = '';
     const field = pendingField.current;
+    const file = await prepareProfileImage(picked);
+    if (!file) return;
 
     // GIFs are cropped frame by frame. Other animated images (APNG, animated
     // WebP) would be flattened by the crop canvas; upload them as-is.

@@ -24,7 +24,7 @@ export class UploadServerError extends Error {
   }
 }
 
-/** The browser can't decode an image that had to be resized before uploading (HEIC outside Safari). */
+/** An image that had to be converted or resized before uploading can't be decoded. */
 export class ImageDecodeError extends Error {
   constructor(cause: unknown) {
     super('The browser could not decode the image', { cause });

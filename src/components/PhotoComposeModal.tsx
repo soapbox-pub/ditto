@@ -16,6 +16,8 @@ import { useUploadFile } from '@/hooks/useUploadFile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/useToast';
 import { useAppContext } from '@/hooks/useAppContext';
+import { toViewableImage } from '@/lib/heic';
+import { bestMime } from '@/lib/mediaUrls';
 import { resizeImage } from '@/lib/resizeImage';
 import { describeUploadError } from '@/lib/uploadError';
 import { extractHashtags } from '@/lib/hashtag';
@@ -94,7 +96,10 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
   const intl = useIntl();
   const { user } = useCurrentUser();
   const { mutateAsync: createEvent, isPending: isPublishing } = useNostrPublish();
-  const { mutateAsync: uploadFile, isPending: isUploading } = useUploadFile();
+  const { mutateAsync: uploadFile, isPending } = useUploadFile();
+  /** Photos being converted, resized or uploaded. */
+  const [preparing, setPreparing] = useState(0);
+  const isUploading = isPending || preparing > 0;
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { config } = useAppContext();
@@ -118,8 +123,9 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
     setCwText('');
   }, []);
 
-  const handleFileUpload = useCallback(async (file: File) => {
-    if (!file.type.startsWith('image/')) {
+  const handleFileUpload = useCallback(async (picked: File) => {
+    // Most desktop browsers report no type for a HEIC photo.
+    if (!bestMime(picked.type, picked.name.split('.').pop()?.toLowerCase() ?? '').startsWith('image/')) {
       toast({
         title: intl.formatMessage({ id: 'photoCompose.invalidFile', defaultMessage: 'Invalid file' }),
         description: intl.formatMessage({ id: 'photoCompose.imagesOnly', defaultMessage: 'Only image files are allowed.' }),
@@ -128,16 +134,18 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
       return;
     }
 
+    setPreparing((n) => n + 1);
     try {
       let uploadableFile: File;
       let resizedDim: string | undefined;
 
       if (imageQuality === 'compressed') {
-        const resized = await resizeImage(file);
+        const resized = await resizeImage(picked);
         uploadableFile = resized.file;
         resizedDim = resized.dimensions;
       } else {
-        uploadableFile = file;
+        // A photo post has to be viewable, whatever the quality setting.
+        uploadableFile = await toViewableImage(picked);
       }
 
       const tags = await uploadFile(uploadableFile);
@@ -170,6 +178,8 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
         description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'photoCompose.uploadFailedDescription', defaultMessage: 'Could not upload image.' }),
         variant: 'destructive',
       });
+    } finally {
+      setPreparing((n) => n - 1);
     }
   }, [uploadFile, toast, imageQuality, intl]);
 
