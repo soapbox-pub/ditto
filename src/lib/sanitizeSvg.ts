@@ -84,7 +84,8 @@ const MAX_SVG_LENGTH = 256 * 1024;
 export function sanitizeSvg(dirty: string): string {
   if (dirty.length > MAX_SVG_LENGTH) return '';
   return DOMPurify.sanitize(dirty, {
-    USE_PROFILES: { svg: true, svgFilters: false },
+    // Don't add USE_PROFILES here: DOMPurify lets it override ALLOWED_TAGS and
+    // ALLOWED_ATTR, which silently disables this allowlist.
     ALLOWED_TAGS,
     ALLOWED_ATTR: ALLOWED_ATTRS,
     // Strip <use>, <image>, <foreignObject>, <script>, <style>, etc.

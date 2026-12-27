@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { sanitizeBlobbiSvg } from './sanitizeBlobbiSvg';
 import { sanitizeSvg } from './sanitizeSvg';
+import { strokesToSvg } from './svgDrawing';
 
 describe('sanitizeBlobbiSvg', () => {
   it('preserves data-* attributes used by eye animation', () => {
@@ -287,8 +288,7 @@ describe('sanitizer isolation', () => {
     expect(blobbiSanitized).toContain('transform-origin');
   });
 
-  it('both sanitizers allow defs/gradients (SVG profile includes them)', () => {
-    // Both sanitizers use SVG profile which includes structural elements like defs
+  it('sanitizeSvg blocks defs/gradients (Blobbi allows them)', () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
       <defs>
         <linearGradient id="grad1">
@@ -301,11 +301,38 @@ describe('sanitizer isolation', () => {
     const genericSanitized = sanitizeSvg(svg);
     const blobbiSanitized = sanitizeBlobbiSvg(svg);
 
-    // Both sanitizers allow structural SVG elements
-    expect(genericSanitized).toContain('<defs');
-    expect(genericSanitized).toContain('<linearGradient');
+    // Drawings are only flat shapes, so the generic allowlist has no defs
+    expect(genericSanitized).not.toContain('<defs');
+    expect(genericSanitized).not.toContain('<linearGradient');
+    expect(genericSanitized).toContain('<circle');
+
     expect(blobbiSanitized).toContain('<defs');
     expect(blobbiSanitized).toContain('<linearGradient');
+  });
+
+  it('sanitizeSvg strips everything outside its allowlist', () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="fixed inset-0" id="root">
+      <text x="2" y="50">Session expired</text>
+      <filter><feGaussianBlur stdDeviation="5" /></filter>
+      <path d="M0,0L10,10" stroke="#000000" stroke-width="4" filter="url(https://evil.example/f.svg#x)" />
+    </svg>`;
+
+    const sanitized = sanitizeSvg(svg);
+
+    expect(sanitized).not.toContain('class=');
+    expect(sanitized).not.toContain('id=');
+    expect(sanitized).not.toContain('<text');
+    expect(sanitized).not.toContain('filter');
+    expect(sanitized).not.toContain('evil.example');
+  });
+
+  it('sanitizeSvg keeps what the drawing canvas produces', () => {
+    const svg = strokesToSvg([{ points: [[10, 10], [60, 40], [90, 90]], color: '#ff0000', width: 4 }])!;
+    const sanitized = sanitizeSvg(svg);
+
+    for (const attr of ['viewBox', 'd', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin']) {
+      expect(sanitized).toContain(`${attr}="`);
+    }
   });
 
   it('both sanitizers block script tags', () => {
