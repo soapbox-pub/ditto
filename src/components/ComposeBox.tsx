@@ -56,6 +56,7 @@ import { DITTO_RELAY } from '@/lib/appRelays';
 import { rebroadcastEvent } from '@/lib/rebroadcastEvent';
 import { resizeImage } from '@/lib/resizeImage';
 import { describeUploadError } from '@/lib/uploadError';
+import { AttachmentProgress, type AttachmentStage } from '@/components/AttachmentProgress';
 import { extractHashtags } from '@/lib/hashtag';
 import { stripTrackingParamsInText } from '@/lib/trackingParams';
 import { parseAddr } from '@/lib/parseAddr';
@@ -333,9 +334,9 @@ export function ComposeBox({
   const { mutateAsync: createEvent, isPending, isPending: isPollPending } = useNostrPublish();
   const { mutateAsync: postComment, isPending: isCommentPending } = usePostComment();
   const { mutateAsync: uploadFile, isPending: isSendingFile } = useUploadFile();
-  /** Images being converted or resized before they upload. */
-  const [preparingImages, setPreparingImages] = useState(0);
-  const isUploading = isSendingFile || preparingImages > 0;
+  /** Files picked but not attached yet, in the order they were picked. */
+  const [attaching, setAttaching] = useState<Map<string, { file: File; stage: AttachmentStage }>>(new Map());
+  const isUploading = isSendingFile || attaching.size > 0;
   const { feedSettings } = useFeedSettings();
   const customEmojisEnabled = feedSettings.showCustomEmojis !== false;
   const { emojis: allCustomEmojis } = useCustomEmojis();
@@ -402,9 +403,6 @@ export function ComposeBox({
   const [removedEmbeds, setRemovedEmbeds] = useState<Set<string>>(new Set());
   /** Maps uploaded file URLs to their NIP-94 tags (grouped per upload). */
   const [uploadedFileGroups, setUploadedFileGroups] = useState<Map<string, string[][]>>(new Map());
-  /** Progress (0..1) of each video being compressed before upload. */
-  const [videoJobs, setVideoJobs] = useState<Map<symbol, number>>(new Map());
-  const videoProgress = videoJobs.size > 0 ? Math.min(...videoJobs.values()) : null;
   /** Maps .xdc URLs to their generated webxdc UUIDs. */
   const [webxdcUuids, setWebxdcUuids] = useState<Map<string, string>>(new Map());
   /** Maps .xdc URLs to extracted metadata (name + icon URL). */
@@ -753,6 +751,11 @@ export function ComposeBox({
   const handleInsertShortcodeEmoji = insertAtCursor;
 
   const handleFileUpload = useCallback(async (file: File) => {
+    const job = crypto.randomUUID();
+    const setStage = (stage: AttachmentStage) => setAttaching((prev) => new Map(prev).set(job, { file, stage }));
+    setStage({ step: 'uploading' });
+    // Its progress shows in the expanded box.
+    expand();
     try {
       const dot = file.name.lastIndexOf('.');
       const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
@@ -768,39 +771,28 @@ export function ComposeBox({
 
       if (mime.startsWith('image/') && imageQuality === 'compressed') {
         // Resize & optimize images before uploading for better performance.
-        setPreparingImages((n) => n + 1);
-        try {
-          uploadableFile = (await resizeImage(uploadableFile)).file;
-        } finally {
-          setPreparingImages((n) => n - 1);
-        }
+        setStage({ step: 'preparing' });
+        uploadableFile = (await resizeImage(uploadableFile)).file;
       }
 
       // Videos are compressed first, which also yields their metadata and poster.
       let videoMeta: FileMeta | undefined;
       if (fileCategory(mime) === 'video') {
-        const job = Symbol('video');
-        let lastPercent = -1;
-        setVideoJobs((prev) => new Map(prev).set(job, 0));
-        try {
-          const prepared = await prepareVideo(uploadableFile, {
-            onProgress: (progress) => {
-              const percent = Math.floor(progress * 100);
-              if (percent === lastPercent) return;
-              lastPercent = percent;
-              setVideoJobs((prev) => new Map(prev).set(job, progress));
-            },
-          });
-          uploadableFile = prepared.file;
-          videoMeta = prepared.meta;
-        } finally {
-          setVideoJobs((prev) => {
-            const next = new Map(prev);
-            next.delete(job);
-            return next;
-          });
-        }
+        let lastPercent = 0;
+        setStage({ step: 'compressing', progress: 0 });
+        const prepared = await prepareVideo(uploadableFile, {
+          onProgress: (progress) => {
+            const percent = Math.floor(progress * 100);
+            if (percent === lastPercent) return;
+            lastPercent = percent;
+            setStage({ step: 'compressing', progress });
+          },
+        });
+        uploadableFile = prepared.file;
+        videoMeta = prepared.meta;
       }
+
+      setStage({ step: 'uploading' });
 
       // Probe the file (dimensions, duration, preview render, …) while it uploads.
       const [tags, meta] = await Promise.all([
@@ -855,14 +847,18 @@ export function ComposeBox({
           // Metadata extraction failed — continue without it
         }
       }
-
-      expand();
     } catch (error) {
       console.error('Failed to upload file:', error);
       toast({
         title: intl.formatMessage({ id: 'compose.uploadFailed', defaultMessage: 'Upload failed' }),
         description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'compose.uploadFailedDescription', defaultMessage: 'Could not upload file.' }),
         variant: 'destructive',
+      });
+    } finally {
+      setAttaching((prev) => {
+        const next = new Map(prev);
+        next.delete(job);
+        return next;
       });
     }
   }, [uploadFile, expand, toast, imageQuality, intl]);
@@ -1037,7 +1033,8 @@ export function ComposeBox({
   );
 
   const handleSubmit = async () => {
-    if (!content.trim() || !user || charCount > MAX_CHARS) return;
+    // Posting now would leave out whatever is still uploading.
+    if (!content.trim() || !user || charCount > MAX_CHARS || attaching.size > 0) return;
 
     let published: NostrEvent;
     /** The NIP-22 thread root, which isn't always the event being replied to. */
@@ -1551,6 +1548,14 @@ export function ComposeBox({
             </div>
           ) : (
             /* ── Normal toolbar ──────────────────────────────────── */
+            <>
+            {attaching.size > 0 && (
+              <div className={cn('mt-3 space-y-2', forceExpanded && 'shrink-0')}>
+                {[...attaching].map(([job, { file, stage }]) => (
+                  <AttachmentProgress key={job} file={file} stage={stage} />
+                ))}
+              </div>
+            )}
             <div className={cn("flex items-center justify-between mt-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150", forceExpanded && "shrink-0")}>
               {/* Left: action icons */}
               <div className="flex items-center gap-1">
@@ -1560,24 +1565,14 @@ export function ComposeBox({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      disabled={isUploading || videoProgress !== null || !user}
+                      disabled={isUploading || !user}
                       className="p-2 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all motion-safe:active:scale-90 disabled:opacity-40"
                     >
-                      {isUploading || videoProgress !== null ? <Loader2 className="size-[18px] animate-spin" /> : <Paperclip className="size-[18px]" />}
+                      <Paperclip className="size-[18px]" />
                     </button>
                   </TooltipTrigger>
                   <TooltipContent><FormattedMessage id="compose.attachFile" defaultMessage="Attach file" /></TooltipContent>
                 </Tooltip>
-                {videoProgress !== null && (
-                  <span className="pr-1 text-xs tabular-nums text-muted-foreground" role="status">
-                    <FormattedMessage
-                      id="compose.compressingVideo"
-                      defaultMessage="Compressing video… {progress, number, percent}"
-                      values={{ progress: videoProgress }}
-                    />
-                  </span>
-                )}
-
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1702,7 +1697,7 @@ export function ComposeBox({
                 {mode === 'poll' ? (
                   <Button
                     onClick={handlePollSubmit}
-                    disabled={!isPollValid || isPollPending || !user}
+                    disabled={!isPollValid || attaching.size > 0 || isPollPending || !user}
                     className="rounded-full px-5 font-bold transition-all motion-safe:active:scale-95"
                     size="sm"
                   >
@@ -1713,7 +1708,7 @@ export function ComposeBox({
                 ) : (
                   <Button
                     onClick={handleSubmit}
-                    disabled={!content.trim() || isPending || isCommentPending || !user || charCount > MAX_CHARS}
+                    disabled={!content.trim() || attaching.size > 0 || isPending || isCommentPending || !user || charCount > MAX_CHARS}
                     className="rounded-full px-5 font-bold transition-all motion-safe:active:scale-95"
                     size="sm"
                   >
@@ -1724,6 +1719,7 @@ export function ComposeBox({
                 )}
               </div>
             </div>
+            </>
           )
         )}
 

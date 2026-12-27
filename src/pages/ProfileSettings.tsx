@@ -46,6 +46,7 @@ import { parseAuthorEvent } from '@/hooks/useAuthor';
 import { useNostrPublish } from '@/hooks/useNostrPublish';
 import { useNostrStorage } from '@/hooks/useNostrStorage';
 import { useUploadFile } from '@/hooks/useUploadFile';
+import { UploadStatus } from '@/components/AttachmentProgress';
 import { useUploadProfileImage } from '@/hooks/useUploadProfileImage';
 import { completeProfileImetaTags } from '@/lib/computeProfileImeta';
 import { carriedProfileTags } from '@/lib/profileImeta';
@@ -498,7 +499,7 @@ export function ProfileSettings() {
   const queryClient = useQueryClient();
   const { mutateAsync: publishEvent, isPending } = useNostrPublish();
   const { mutateAsync: uploadFile, isPending: isUploadingMedia } = useUploadFile();
-  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPending: isUploadingImage } = useUploadProfileImage();
+  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPreparing, isPending: isUploadingImage } = useUploadProfileImage();
   const isUploading = isUploadingMedia || isUploadingImage;
   // imeta for every picture/banner uploaded this session, offered to the kind 0 on save.
   const uploadedImeta = useRef<string[][]>([]);
@@ -919,10 +920,7 @@ export function ProfileSettings() {
           />
 
           {isUploading && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" />
-              <FormattedMessage id="settings.profile.uploading" defaultMessage={"Uploading…"} />
-            </div>
+            <UploadStatus preparing={isPreparing} />
           )}
 
           {/* Profile fields */}

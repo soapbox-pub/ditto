@@ -25,6 +25,7 @@ import { NSchema as n } from '@nostrify/nostrify';
 import type { NostrMetadata } from '@nostrify/nostrify';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNostr } from '@nostrify/react';
+import { UploadStatus } from '@/components/AttachmentProgress';
 import { useUploadProfileImage } from '@/hooks/useUploadProfileImage';
 import { completeProfileImetaTags } from '@/lib/computeProfileImeta';
 import { fetchFreshEvent } from '@/lib/fetchFreshEvent';
@@ -69,7 +70,7 @@ export const EditProfileForm: React.FC<EditProfileFormProps> = ({ onValuesChange
 
   const { user, metadata, event } = useCurrentUserProfile();
   const { mutateAsync: publishEvent, isPending } = useNostrPublish();
-  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPending: isUploading } = useUploadProfileImage();
+  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPreparing, isPending: isUploading } = useUploadProfileImage();
   // imeta for every image uploaded this session, offered to the kind 0 on save.
   const uploadedImeta = useRef<string[][]>([]);
   const { toast } = useToast();
@@ -603,7 +604,8 @@ export const EditProfileForm: React.FC<EditProfileFormProps> = ({ onValuesChange
             </Collapsible>
           </div>
 
-          <div className="pt-2 pb-4">
+          <div className="pt-2 pb-4 space-y-3">
+            {isUploading && <UploadStatus preparing={isPreparing} />}
             <Button
               type="submit"
               className="w-full md:w-auto"

@@ -22,6 +22,7 @@ import { resizeImage } from '@/lib/resizeImage';
 import { describeUploadError } from '@/lib/uploadError';
 import { extractHashtags } from '@/lib/hashtag';
 import { cn } from '@/lib/utils';
+import { AttachmentStageLabel } from '@/components/AttachmentProgress';
 import { MenuDivider } from '@/components/ActionMenu';
 
 const MAX_CAPTION_CHARS = 2000;
@@ -100,6 +101,7 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
   /** Photos being converted, resized or uploaded. */
   const [preparing, setPreparing] = useState(0);
   const isUploading = isPending || preparing > 0;
+  const isPreparing = preparing > 0 && !isPending;
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { config } = useAppContext();
@@ -329,7 +331,7 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
                 {isUploading ? (
                   <>
                     <Loader2 className="size-8 text-primary animate-spin" />
-                    <p className="text-sm text-muted-foreground"><FormattedMessage id="photoCompose.uploading" defaultMessage="Uploading..." /></p>
+                    <p role="status" className="text-sm text-muted-foreground"><AttachmentStageLabel stage={{ step: isPreparing ? 'preparing' : 'uploading' }} /></p>
                   </>
                 ) : (
                   <>
@@ -394,7 +396,7 @@ export function PhotoComposeModal({ open, onOpenChange, onSuccess }: PhotoCompos
                     <ImagePlus className="size-4" />
                   )}
                   {isUploading
-                    ? <FormattedMessage id="photoCompose.uploading" defaultMessage="Uploading..." />
+                    ? <AttachmentStageLabel stage={{ step: isPreparing ? 'preparing' : 'uploading' }} />
                     : <FormattedMessage id="photoCompose.addMore" defaultMessage="Add more photos" />}
                 </button>
               </div>

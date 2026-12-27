@@ -50,5 +50,5 @@ export function useUploadProfileImage() {
     return { url: tags[0][1], imeta: imetaTagFromUpload(tags) };
   }, [uploadFile]);
 
-  return { prepare, upload, isPending: isUploading || isPreparing };
+  return { prepare, upload, isPreparing, isPending: isUploading || isPreparing };
 }

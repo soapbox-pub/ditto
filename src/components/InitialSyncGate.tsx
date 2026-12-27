@@ -44,6 +44,7 @@ import { useNostrPublish } from "@/hooks/useNostrPublish";
 import { OnboardingContext } from "@/hooks/useOnboarding";
 import { useTheme } from "@/hooks/useTheme";
 import { toast } from "@/hooks/useToast";
+import { UploadStatus } from "@/components/AttachmentProgress";
 import { useUploadProfileImage } from "@/hooks/useUploadProfileImage";
 import { completeProfileImetaTags } from "@/lib/computeProfileImeta";
 import { isValidAvatarShape } from "@/lib/avatarShape";
@@ -631,7 +632,7 @@ function ProfileStep({
   const queryClient = useQueryClient();
   const { mutateAsync: publishEvent, isPending: isPublishing } =
     useNostrPublish();
-  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPending: isUploading } = useUploadProfileImage();
+  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPreparing, isPending: isUploading } = useUploadProfileImage();
   // imeta for every picture/banner uploaded here, offered to the kind 0 on publish.
   const uploadedImeta = useRef<string[][]>([]);
   const pickInputRef = useRef<HTMLInputElement>(null);
@@ -814,9 +815,7 @@ function ProfileStep({
       </div>
 
       {isUploading && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" /> <FormattedMessage id="onboarding.profile.uploading" defaultMessage="Uploading image…" />
-        </div>
+        <UploadStatus preparing={isPreparing} />
       )}
 
       <Button
