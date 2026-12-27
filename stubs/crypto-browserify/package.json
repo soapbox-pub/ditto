@@ -1,0 +1,7 @@
+{
+  "name": "crypto-browserify",
+  "version": "3.12.1",
+  "description": "Stands in for the real package, which needs the unmaintained and vulnerable elliptic. vite-plugin-node-polyfills looks it up, but Ditto doesn't polyfill crypto.",
+  "main": "index.js",
+  "private": true
+}

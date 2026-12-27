@@ -183,12 +183,13 @@
     "@webbtc/webln-types": "^3.0.0",
     "@webxdc/types": "^2.1.2",
     "autoprefixer": "^10.4.20",
+    "crypto-browserify": "file:./stubs/crypto-browserify",
     "eslint": "^9.9.0",
     "eslint-plugin-react-hooks": "^5.1.0-rc.0",
     "eslint-plugin-react-refresh": "^0.4.9",
     "fake-indexeddb": "^6.2.5",
     "globals": "^15.9.0",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.3.0",
     "playwright": "^1.62.1",
     "postcss": "^8.4.47",
     "rollup-plugin-visualizer": "^7.0.1",
@@ -210,6 +211,9 @@
     },
     "@tailwindcss/typography": {
       "postcss-selector-parser": "^7.1.8"
+    },
+    "node-stdlib-browser": {
+      "crypto-browserify": "$crypto-browserify"
     },
     "micromark-extension-math": {
       "katex": "^0.18.10"
