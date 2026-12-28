@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useAppContext } from "@/hooks/useAppContext";
 import { clearCachedMuteItems } from "@/hooks/useMuteList";
 import { forgetKeyLock } from "@/lib/keyLock";
+import { clearCachedRecord } from "@/lib/monero/recordCache";
 import { getNip07Provider, hasDisconnect } from "@/lib/nip07";
 import { clearAllNsitePermissionsForUser } from "@/lib/nsitePermissions";
 import { clearCachedBlockedRelays } from "@/lib/relayPolicy";
@@ -11,10 +12,11 @@ import { secureStorage } from "@/lib/secureStorage";
 
 /**
  * Remove an account's wallet connections, nsite permissions, cached blocked
- * relays, cached mute list and key lock (with its ncryptsec) from this device
- * when it logs out, and give an extension login's account back to the
- * extension where it can take it (`window.nostr.disconnect`, Din's and
- * Tenna's), so the site no longer holds it there either.
+ * relays, cached mute list, decrypted Monero wallet record and key lock (with
+ * its ncryptsec) from this device when it logs out, and give an extension
+ * login's account back to the extension where it can take it
+ * (`window.nostr.disconnect`, Din's and Tenna's), so the site no longer holds
+ * it there either.
  *
  * NWC connection strings authorize payments, and on web they sit in plaintext
  * localStorage, so they shouldn't outlive the login. This watches the login
@@ -39,6 +41,7 @@ export function LogoutCleanup() {
       clearAllNsitePermissionsForUser(pubkey);
       clearCachedBlockedRelays(pubkey);
       clearCachedMuteItems(config.appId, pubkey);
+      void clearCachedRecord(pubkey);
       forgetKeyLock(pubkey);
     }
     previous.current = current;

@@ -27,6 +27,7 @@ import { useNostrStorage } from '@/hooks/useNostrStorage';
 import { fetchFreshEvent } from '@/lib/fetchFreshEvent';
 import { hasWalletCache } from '@/lib/monero/cache';
 import { discardWallet } from '@/lib/monero/wallet';
+import { loadCachedRecord, recordCacheTicket, saveCachedRecord } from '@/lib/monero/recordCache';
 import {
   moneroRecordDTag,
   parseMoneroRecord,
@@ -139,6 +140,10 @@ export function useMoneroRecord() {
    * that has no wallet yet, and it leaves a decrypted seed sitting in the cache
    * under the previous account's id after a switch. `moneroRecordQueryKeys()`
    * is what the teardown in `useMoneroBackgroundSync` matches against.
+   *
+   * An event's content never changes, so it's decrypted once per device: later
+   * page loads take the record from `recordCache` and the signer isn't asked.
+   * An `nsec` login decrypts by itself, asking nobody, so nothing is kept for it.
    */
   const recordQuery = useQuery({
     queryKey: ['monero-record', user?.pubkey, eventQuery.data?.id],
@@ -146,9 +151,16 @@ export function useMoneroRecord() {
       const event = eventQuery.data;
       if (!event?.content || !user?.signer.nip44) return null;
 
+      const keep = user.method !== 'nsec';
+      const ticket = recordCacheTicket(user.pubkey);
+      const cached = keep ? await loadCachedRecord(user.pubkey, event.id) : null;
+      if (cached) return cached;
+
       try {
         const decrypted = await user.signer.nip44.decrypt(user.pubkey, event.content);
-        return parseMoneroRecord(JSON.parse(decrypted));
+        const parsed = parseMoneroRecord(JSON.parse(decrypted));
+        if (parsed && keep) void saveCachedRecord(user.pubkey, event.id, parsed, ticket);
+        return parsed;
       } catch (error) {
         console.error('Failed to decrypt Monero wallet record:', error);
         return null;
@@ -158,7 +170,9 @@ export function useMoneroRecord() {
     // rather than sitting in `pending` forever — "no wallet yet" is a real,
     // common state the setup flow needs to observe.
     enabled: !!user,
-    staleTime: 0,
+    // A decrypted record is good for as long as its event is. A failure (the
+    // user said no, or the signer was away) is tried again on the next mount.
+    staleTime: (query) => (query.state.data ? Infinity : 0),
     gcTime: Infinity,
   });
 
@@ -182,6 +196,7 @@ export function useMoneroRecord() {
       if (!user) throw new Error('Not logged in');
       if (!user.signer.nip44) throw new Error(intl.formatMessage({ id: 'moneroRecord.error.noNip44', defaultMessage: 'Your signer does not support NIP-44 encryption' }));
 
+      const ticket = recordCacheTicket(user.pubkey);
       const fresh = await fetchFreshEvent(
         nostr,
         { kinds: [30078], authors: [user.pubkey], '#d': [dTag] },
@@ -235,6 +250,7 @@ export function useMoneroRecord() {
 
       queryClient.setQueryData(['monero-record-event', user.pubkey, dTag], signed);
       queryClient.setQueryData(['monero-record', user.pubkey, signed.id], record);
+      if (user.method !== 'nsec') void saveCachedRecord(user.pubkey, signed.id, record, ticket);
 
       return { record, event: signed };
     },

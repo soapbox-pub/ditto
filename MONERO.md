@@ -179,6 +179,19 @@ and rebuilds from the seed rather than failing, because failing would strand
 the account on that device forever — every retry would read the same bad
 cache.
 
+### The decrypted record is cached too
+
+The background sync needs the record on every page load, and for an extension,
+bunker or signer-app login each decryption is a request the signer may put in
+front of the user. An event's content never changes, so the record is decrypted
+once per event and kept on the device (`src/lib/monero/recordCache.ts`), keyed
+by pubkey and checked against the event id. A new event (another device saved a
+snapshot, or restored a wallet) means one more request.
+
+It holds the seed, so it's encrypted with a non-extractable WebCrypto key and
+cleared on logout and when the wallet is deleted. `nsec` logins don't use it:
+they decrypt without asking anyone.
+
 ### Deleting the wallet
 
 Settings → Wallet has a "Delete Monero wallet…" link at the very bottom. It
@@ -237,13 +250,15 @@ It does put a second balance behind the same door.
 
 Extension (NIP-07) and bunker (NIP-46) logins are better, but **not** because
 the seed stays out of the page. It doesn't: once the record is decrypted, the
-seed is in memory in plaintext, and the background sync decrypts it on every
-page load for anyone who has a wallet. What those logins buy is that the
-*Nostr* key never enters the page and the decryption costs a signer
-round-trip an attacker has to provoke rather than read.
+seed is in memory in plaintext, and the background sync loads it on every page
+load for anyone who has a wallet. Nor does it cost an attacker a signer
+round-trip on a device that has decrypted it before: code running as Ditto can
+read the cached record. What those logins buy is that the *Nostr* key never
+enters the page.
 
 What follows from that is a lifecycle obligation, not a comment: the decrypted
-record is dropped from the query cache on an account switch and on logout, and
+record is dropped from the query cache on an account switch and on logout, its
+cached copy on the device is cleared on logout (`LogoutCleanup`), and
 `monero-ts` is torn down with it (`useMoneroBackgroundSync`). Both record
 queries are `gcTime: Infinity`, so nothing else would ever evict them, and a
 seed outliving its login is the one thing this design cannot excuse.

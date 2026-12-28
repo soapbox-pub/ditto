@@ -39,8 +39,9 @@
  * Monero seed. This is the same exposure the derived Bitcoin wallet already
  * has — there the Nostr key *is* the spending key — so Monero adds no new
  * class of risk, but it does put a second balance behind the same door.
- * Extension and bunker logins are strictly better here: the Nostr key never
- * enters the page, and every read of the record costs a signer round-trip.
+ * Extension and bunker logins are better here: the Nostr key never enters the
+ * page. The record itself does, and is cached on the device once decrypted
+ * (see `./recordCache.ts`).
  */
 import { z } from 'zod';
 

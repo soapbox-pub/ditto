@@ -24,6 +24,7 @@
  */
 import { loadMonero, supportsWebWorkers, type MoneroModule } from './client';
 import { clearWalletCache, loadWalletCache, saveWalletCache } from './cache';
+import { clearCachedRecord } from './recordCache';
 import { restoreHeightForNewWallet } from './heights';
 import { trimTxSummaries, type MoneroTxSummary, type MoneroWalletRecord, type MoneroWalletState } from './record';
 
@@ -409,7 +410,7 @@ export async function closeSession(pubkey: string, { save = true }: { save?: boo
 }
 
 /**
- * Throw away a deleted wallet's session and its local cache.
+ * Throw away a deleted wallet's session, its local cache and its cached record.
  *
  * `closeSession` alone isn't enough: a sync slice, a checkpoint, or a close
  * already under way would write the cache back after it was cleared, and a
@@ -418,6 +419,8 @@ export async function closeSession(pubkey: string, { save = true }: { save?: boo
  */
 export async function discardWallet(pubkey: string): Promise<void> {
   discarding.add(pubkey);
+  // First, and whatever happens to the rest: it's the copy with the seed.
+  const forgotten = clearCachedRecord(pubkey);
   try {
     await opening.get(pubkey)?.catch(() => {
       // Never opened, so there is nothing to close.
@@ -430,6 +433,7 @@ export async function discardWallet(pubkey: string): Promise<void> {
     // Also waits for a close that something else already started.
     await closeSession(pubkey, { save: false });
     await clearWalletCache(pubkey);
+    await forgotten;
   } finally {
     discarding.delete(pubkey);
   }
