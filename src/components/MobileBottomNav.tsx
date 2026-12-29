@@ -16,6 +16,9 @@ import { useAppContext } from '@/hooks/useAppContext';
 import { useLayoutSnapshot } from '@/contexts/LayoutContext';
 import { formatItemLabel, getSidebarItem } from '@/lib/sidebarItems';
 import { ArcBackground, ARC_UP_OVERHANG_PX } from '@/components/ArcBackground';
+import { AnkhAvatar } from '@/ankh/components/AnkhPerson';
+import { useAnkhUser, useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { personPath } from '@/ankh/lib/paths';
 import { MobileSearchSheet } from '@/components/MobileSearchSheet';
 import { UnreadDot } from '@/components/UnreadDot';
 
@@ -38,7 +41,11 @@ export function MobileBottomNav() {
   const { user, metadata, imeta } = useCurrentUserProfile();
   const hasUnread = useHasUnreadNotifications();
   const { noArcs } = useLayoutSnapshot();
-  const profileUrl = useProfileUrl(user?.pubkey ?? '', metadata);
+  const nostrProfileUrl = useProfileUrl(user?.pubkey ?? '', metadata);
+  const { me } = useAnkhUser();
+  const front = useFrontProtocol();
+  const onAnkh = !!me && front === 'ankh';
+  const profileUrl = onAnkh ? personPath(me) : nostrProfileUrl;
 
   const { config } = useAppContext();
   const intl = useIntl();
@@ -65,7 +72,7 @@ export function MobileBottomNav() {
 
 
   const displayName = profileName(metadata);
-  const isOnProfile = user && (location.pathname === profileUrl || isOnRootAs('profile'));
+  const isOnProfile = front && (location.pathname === profileUrl || isOnRootAs('profile'));
 
   return (
     <>
@@ -95,6 +102,7 @@ export function MobileBottomNav() {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
                 void queryClient.invalidateQueries({ queryKey: ['feed'] });
                 void queryClient.invalidateQueries({ queryKey: ['ditto-curated-feed'] });
+                void queryClient.invalidateQueries({ queryKey: ['ankh', 'feed'] });
               }
             }}
             className={cn(
@@ -123,7 +131,7 @@ export function MobileBottomNav() {
           </button>
 
           {/* Notifications */}
-          {user && (
+          {front && (
             <Link
               to="/notifications"
               state={NAV_ROOT_STATE}
@@ -146,7 +154,7 @@ export function MobileBottomNav() {
           )}
 
           {/* Profile */}
-          {user ? (
+          {front ? (
             <Link
               to={profileUrl}
               state={NAV_ROOT_STATE}
@@ -160,6 +168,9 @@ export function MobileBottomNav() {
                 isOnProfile ? 'text-primary' : 'text-muted-foreground',
               )}
             >
+              {onAnkh ? (
+                <AnkhAvatar identity={me} className={cn('size-5 ring-offset-1 ring-offset-background transition-shadow', isOnProfile && 'ring-2 ring-primary motion-safe:animate-nav-pop')} />
+              ) : (
               <Avatar
                 shape={getAvatarShape(metadata)}
                 className={cn(
@@ -172,6 +183,7 @@ export function MobileBottomNav() {
                   {displayName?.[0]?.toUpperCase() || <User className="size-3" />}
                 </AvatarFallback>
               </Avatar>
+              )}
               <span className="text-[10px] font-medium"><FormattedMessage id="nav.profile" defaultMessage={"Profile"} /></span>
             </Link>
           ) : (

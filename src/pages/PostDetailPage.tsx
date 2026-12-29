@@ -3,33 +3,11 @@ import { ZapReceiptGate, UnverifiedZapNotice, UnverifiedZapMark } from "@/compon
 import { useNostr } from "@nostrify/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSeoMeta } from "@/hooks/useSeoMeta";
-import {
-  AlertCircle,
-  ArrowLeft,
-  Bird,
-  Check,
-  ChevronRight,
-  Copy,
-  Loader2,
-  MessageCircle,
-  MoreHorizontal,
-  Radio,
-  Package,
-  RefreshCw,
-  Rocket,
-  Share2,
-  Star,
-  Stars,
-  Trash2,
-  Zap,
-} from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, Bird, Check, ChevronRight, Copy, Loader2, MessageCircle, MoreHorizontal, Radio, Package, RefreshCw, Rocket, Share2, Star, Stars, Trash2, Zap } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FormattedMessage, useIntl, type IntlShape } from "react-intl";
-import { useGoBack } from "@/hooks/useGoBack";
-import { holdChromeUntilUserScroll } from "@/hooks/useScrollDirection";
 import { useAfterPushSlide } from "@/hooks/useAfterPushSlide";
-import { useArrivedByScrollRestore } from "@/hooks/useIsScrollRestore";
 /** Lazy-loaded markdown-heavy components — keeps react-markdown + unified pipeline out of the detail page bundle. */
 const ArticleContent = lazy(() => import("@/components/ArticleContent").then(m => ({ default: m.ArticleContent })));
 const ClassifiedListingContent = lazy(() => import("@/components/ClassifiedListingContent").then(m => ({ default: m.ClassifiedListingContent })));
@@ -37,15 +15,8 @@ import { BadgeAwardCard } from "@/components/BadgeAwardCard";
 import { BadgeDetailContent } from "@/components/BadgeDetailContent";
 import { CalendarEventDetailPage } from "@/components/CalendarEventDetailPage";
 
-import {
-  ColorMomentContent,
-  ColorMomentEyeButton,
-} from "@/components/ColorMomentContent";
-import {
-  EmojifiedText,
-  ReactionEmoji,
-  RenderResolvedEmoji,
-} from "@/components/CustomEmoji";
+import { ColorMomentContent, ColorMomentEyeButton } from "@/components/ColorMomentContent";
+import { EmojifiedText, ReactionEmoji, RenderResolvedEmoji } from "@/components/CustomEmoji";
 import { EmojiSourceFooter } from "@/components/EmojiSourceFooter";
 import { resolveReactionEmoji } from "@/lib/customEmoji";
 const BlobbiStateCard = lazy(() => import("@/components/BlobbiStateCard").then(m => ({ default: m.BlobbiStateCard })));
@@ -91,10 +62,7 @@ const IssueCard = lazy(() => import("@/components/IssueCard").then(m => ({ defau
 import { PrUpdateCard } from "@/components/PrUpdateCard";
 import { RepoStateCard } from "@/components/RepoStateCard";
 import { PhotoPostContent } from "@/components/PhotoPostContent";
-import {
-  InteractionsModal,
-  type InteractionTab,
-} from "@/components/InteractionsModal";
+import { InteractionsModal, type InteractionTab } from "@/components/InteractionsModal";
 import { RepostIcon } from "@/components/icons/RepostIcon";
 import { ChestIcon } from "@/components/icons/ChestIcon";
 import { LiveStreamPage } from "@/components/LiveStreamPage";
@@ -119,17 +87,19 @@ import { ReactionButton } from "@/components/ReactionButton";
 import { ReplyComposeModal } from "@/components/ReplyComposeModal";
 import { RepostMenu } from "@/components/RepostMenu";
 import { ThemeContent } from "@/components/ThemeContent";
-import { ThreadedReplyList, FlatThreadedReplyList, CollapsedFloodReplies, type ReplyNode } from "@/components/ThreadedReplyList";
+import { useAnkhThread, useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
+import { tryUriOfEvent } from '@/ankh/lib/subject';
+import { MissingAncestor, PostDetailShell } from "@/components/PostDetailShell";
+import { ThreadedReplyList, FlatThreadedReplyList, CollapsedFloodReplies } from "@/components/ThreadedReplyList";
+import { useThreadFocus } from "@/hooks/useThreadFocus";
+import { formatFullDate } from "@/lib/formatFullDate";
+import { withAnkhReplies, type NostrReplyNode } from "@/lib/replyTree";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PartyHat } from "@/components/BirthdayRain";
 import { isBirthdayToday, parseBirthdayFromContent } from "@/lib/birthday";
 import { getAvatarShape } from "@/lib/avatarShape";
 import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EncryptedMessageContent } from "@/components/EncryptedMessageContent";
@@ -190,14 +160,11 @@ const BOOK_REVIEW_KIND = 31985;
 /** NIP-62 Request to Vanish. */
 const VANISH_KIND = 62;
 
-/** How far down the screen (0–1) a reply's focused post sits at most, with its thread above. */
-const THREAD_FOCUS_RATIO = 0.4;
-
 /** How many NIP-22 comments a non-text root's thread loads. */
 const COMMENTS_LIMIT = 500;
 
 /** Every reply in a thread, collapsed siblings included. */
-function countReplyNodes(nodes: ReplyNode[]): number {
+function countReplyNodes(nodes: NostrReplyNode[]): number {
   return nodes.reduce(
     (sum, node) => sum + 1 + countReplyNodes(node.children) + countReplyNodes(node.hiddenChildren ?? []),
     0,
@@ -243,11 +210,7 @@ import { MediaGate, MediaGateProvider } from "@/components/MediaGate";
 import { BrokenEventFallback } from "@/components/BrokenEventFallback";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { EmojiPackContent } from "@/components/EmojiPackContent";
-import {
-  CommunityPreview,
-  ExternalContentPreview,
-  ProfilePreview,
-} from "@/components/ExternalContentHeader";
+import { CommunityPreview, ExternalContentPreview, ProfilePreview } from "@/components/ExternalContentHeader";
 import { MutedContentGuard } from "@/components/MutedContentGuard";
 import { Nip05Badge } from "@/components/Nip05Badge";
 import { ProfileHoverCard } from "@/components/ProfileHoverCard";
@@ -310,17 +273,6 @@ function parseImeta(tags: string[][]): {
   encryption?: FileEncryption;
 } {
   return parseFirstImeta(tags) ?? {};
-}
-
-/** Formats a timestamp into a full date string like "Feb 16, 2026, 2:53 PM". */
-function formatFullDate(timestamp: number, intl: IntlShape): string {
-  return intl.formatDate(timestamp * 1000, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
 }
 
 /**
@@ -635,7 +587,7 @@ function ProfileBadgesDetailView({ event }: { event: NostrEvent }) {
   const { isMuted } = useMuteFilter();
   const { data: commentsData, isLoading: commentsLoading } = useComments(event, 500);
 
-  const orderedReplies = useMemo(() => {
+  const nostrReplies = useMemo(() => {
     const topLevel = commentsData?.topLevelComments ?? [];
     const filtered = topLevel.filter((r) => !isMuted(r));
     return [...filtered]
@@ -648,6 +600,7 @@ function ProfileBadgesDetailView({ event }: { event: NostrEvent }) {
         };
       });
   }, [commentsData, isMuted]);
+  const orderedReplies = useWithAnkhReplies(event, nostrReplies);
 
   return (
     <div>
@@ -668,34 +621,6 @@ function ProfileBadgesDetailView({ event }: { event: NostrEvent }) {
         )}
       </div>
     </div>
-  );
-}
-
-export function PostDetailShell({
-  children,
-  title,
-}: {
-  children: React.ReactNode;
-  title?: string;
-}) {
-  const intl = useIntl();
-  const goBack = useGoBack();
-
-  return (
-    <main className="">
-      <div className="flex items-center gap-4 px-4 pt-4 pb-5">
-        <button
-          onClick={goBack}
-          className="p-1.5 -ml-1.5 rounded-full hover:bg-secondary/60 transition-colors"
-          aria-label={intl.formatMessage({ id: 'postDetail.goBack', defaultMessage: 'Go back' })}
-        >
-          <ArrowLeft className="size-5" />
-        </button>
-        <h1 className="text-xl font-bold">{title ?? intl.formatMessage({ id: 'postDetail.title.default', defaultMessage: 'Post Details' })}</h1>
-      </div>
-
-      {children}
-    </main>
   );
 }
 
@@ -1615,20 +1540,25 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   const { data: lightningZapReplies, isLoading: zapRepliesLoading } = useZapReplies(event);
   const { zaps: onchainZaps } = useOnchainZaps(event);
 
-  // Hold replies up to 1s for zap comments, so they don't land mid-list.
+  // What was said on Ankh joins the same tree.
+  const ankhUri = useMemo(() => tryUriOfEvent(event), [event]);
+  const { comments: ankhComments, isLoading: ankhLoading } = useAnkhThread(ankhUri);
+  const extrasLoading = zapRepliesLoading || ankhLoading;
+
+  // Hold replies up to 1s for zap comments and Ankh's, so they don't land mid-list.
   const textRepliesLoading = isKind1
     ? kind1RepliesLoading
     : commentsLoading || (isComment && kind1RepliesLoading);
   const [zapWaitOverFor, setZapWaitOverFor] = useState<string>();
   useEffect(() => {
-    if (textRepliesLoading || !zapRepliesLoading) return;
+    if (textRepliesLoading || !extrasLoading) return;
     const timer = setTimeout(() => setZapWaitOverFor(event.id), 1000);
     return () => clearTimeout(timer);
-  }, [textRepliesLoading, zapRepliesLoading, event.id]);
-  const repliesLoading = textRepliesLoading || (zapRepliesLoading && zapWaitOverFor !== event.id);
+  }, [textRepliesLoading, extrasLoading, event.id]);
+  const repliesLoading = textRepliesLoading || (extrasLoading && zapWaitOverFor !== event.id);
 
-  const zapReplyNodes = useMemo((): ReplyNode[] => {
-    const nodes: ReplyNode[] = [];
+  const zapReplyNodes = useMemo((): NostrReplyNode[] => {
+    const nodes: NostrReplyNode[] = [];
     const seen = new Set<string>();
 
     for (const zap of lightningZapReplies ?? []) {
@@ -1685,7 +1615,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   }, [replies, isTrusted, event.pubkey, floodedIds]);
 
   // Build the text-reply roots (NIP-10 for kind 1, NIP-22 comments otherwise).
-  const buildTextReplyRoots = useCallback((): ReplyNode[] => {
+  const buildTextReplyRoots = useCallback((): NostrReplyNode[] => {
     if (!replies || replies.length === 0) return [];
 
     if (isKind1) {
@@ -1705,7 +1635,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
         }
       }
 
-      const buildNode = (ev: NostrEvent): ReplyNode => {
+      const buildNode = (ev: NostrEvent): NostrReplyNode => {
         const allChildren = childrenMap.get(ev.id) ?? [];
         if (allChildren.length <= 1) {
           return {
@@ -1741,7 +1671,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
         siblings.sort((a, b) => a.created_at - b.created_at);
       }
 
-      const buildNode = (ev: NostrEvent): ReplyNode => {
+      const buildNode = (ev: NostrEvent): NostrReplyNode => {
         const allChildren = childrenMap.get(ev.id) ?? [];
         if (allChildren.length <= 1) {
           return {
@@ -1760,7 +1690,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
     }
 
     // Non-kind-1 root: use NIP-22 comment structure
-    const buildNode = (ev: NostrEvent): ReplyNode => {
+    const buildNode = (ev: NostrEvent): NostrReplyNode => {
       const allChildren = commentsData?.getDirectReplies(ev.id) ?? [];
       if (allChildren.length <= 1) {
         return {
@@ -1784,7 +1714,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   // Weave zaps that carry a comment in among the text replies, ordered
   // oldest-first alongside everything else.
   const textReplyRoots = useMemo(buildTextReplyRoots, [buildTextReplyRoots]);
-  const replyTree = useMemo((): ReplyNode[] => {
+  const replyTree = useMemo((): NostrReplyNode[] => {
     if (zapReplyNodes.length === 0) return textReplyRoots;
     return [...textReplyRoots, ...zapReplyNodes].sort(
       (a, b) => a.event.created_at - b.event.created_at,
@@ -1797,7 +1727,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
     const counts: LiveEventCounts = { fetchedAt: interactionsUpdatedAt };
     if (!textRepliesLoading) {
       counts.replies = {
-        count: countReplyNodes(textReplyRoots),
+        count: countReplyNodes(textReplyRoots) + ankhComments.length,
         truncated: (rawReplies?.length ?? 0) >= REPLIES_LIMIT ||
           (commentsData?.allComments.length ?? 0) >= COMMENTS_LIMIT,
       };
@@ -1807,7 +1737,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
       counts.reactions = { count: interactions.reactions.length, truncated: interactions.truncated.reactions };
     }
     return counts.replies || counts.reposts ? counts : undefined;
-  }, [textRepliesLoading, rawReplies, commentsData?.allComments, textReplyRoots, interactions, interactionsUpdatedAt]);
+  }, [textRepliesLoading, rawReplies, commentsData?.allComments, textReplyRoots, ankhComments, interactions, interactionsUpdatedAt]);
   const { data: stats } = useLiveEventStats(event, liveCounts);
 
   // Split off the flood-flagged replies so they render as one collapsed,
@@ -1817,12 +1747,12 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   // otherwise sit nested under every one of them.
   const { visibleRoots, floodedRoots, untrustedRoots } = useMemo(() => {
     if (floodedIds.size === 0 && untrustedIds.size === 0) {
-      return { visibleRoots: replyTree, floodedRoots: [] as ReplyNode[], untrustedRoots: [] as ReplyNode[] };
+      return { visibleRoots: replyTree, floodedRoots: [] as NostrReplyNode[], untrustedRoots: [] as NostrReplyNode[] };
     }
-    const flooded: ReplyNode[] = [];
-    const untrusted: ReplyNode[] = [];
-    const keep = (nodes: ReplyNode[]): ReplyNode[] => {
-      const out: ReplyNode[] = [];
+    const flooded: NostrReplyNode[] = [];
+    const untrusted: NostrReplyNode[] = [];
+    const keep = (nodes: NostrReplyNode[]): NostrReplyNode[] => {
+      const out: NostrReplyNode[] = [];
       for (const node of nodes) {
         if (floodedIds.has(node.event.id)) flooded.push(node);
         else if (untrustedIds.has(node.event.id)) untrusted.push(prune(node));
@@ -1830,7 +1760,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
       }
       return out;
     };
-    const prune = (node: ReplyNode): ReplyNode => {
+    const prune = (node: NostrReplyNode): NostrReplyNode => {
       const children = keep(node.children);
       const hidden = node.hiddenChildren ? keep(node.hiddenChildren) : [];
       // The inline chain shows one child; if spam was it, the next real one takes its place.
@@ -1843,6 +1773,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
     untrusted.sort((a, b) => a.event.created_at - b.event.created_at);
     return { visibleRoots: visible, floodedRoots: flooded, untrustedRoots: untrusted };
   }, [replyTree, floodedIds, untrustedIds]);
+  const allRoots = useMemo(() => withAnkhReplies(ankhUri, visibleRoots, ankhComments), [ankhUri, visibleRoots, ankhComments]);
 
   // Seed the NIP-85 stats cache with client-side reply counts for each comment
   // in the thread. NIP-85 may not have stats for kind 1111 events, so this
@@ -2004,69 +1935,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   ]);
 
   // Keep the focused post pinned while ancestor content loads above it.
-  const focusedPostRef = useRef<HTMLElement>(null);
-  const ancestorRef = useRef<HTMLDivElement>(null);
-  // Not on a return, which puts the page back where it was left
-  // (ScrollToTop), nor in the copy of the previous page under a pushed one
-  // (BackSwipe): the pin scrolls the window, which there is another page's.
-  const isReturn = useArrivedByScrollRestore();
-  useEffect(() => {
-    if (!parentEventId || !focusedPostRef.current || isReturn) return;
-
-    const post = focusedPostRef.current;
-    // The thread above stays in view, up to THREAD_FOCUS_RATIO of the screen,
-    // so a short parent isn't scrolled away. The bars keep showing: the app
-    // moved the page, not the reader.
-    holdChromeUntilUserScroll();
-
-    // Brief highlight pulse so the user can locate the focused post
-    post.style.transition = "background-color 0.3s ease";
-    post.style.backgroundColor = "hsl(var(--primary) / 0.06)";
-    const pulseTimer = setTimeout(() => {
-      post.style.backgroundColor = "";
-      // Clean up inline styles after transition completes
-      setTimeout(() => {
-        post.style.transition = "";
-      }, 300);
-    }, 1500);
-
-    const ancestor = ancestorRef.current;
-    if (!ancestor) return () => clearTimeout(pulseTimer);
-
-    // Anchor the post ourselves: native anchoring misses replaced nodes and
-    // scrollY 0, WKWebView has none, and both at once would double-correct.
-    const root = document.documentElement;
-    const prevOverflowAnchor = root.style.overflowAnchor;
-    root.style.overflowAnchor = "none";
-    // Hold the post at its place, or higher while the thread above is shorter
-    // than that, measuring where it actually is rather than tallying the
-    // ancestors' resizes: an ancestor that renders long and then collapses can
-    // push the scroll past the end of the page, which the browser clamps, and
-    // a tally never recovers from the clamp. `min-h-thread-focus` keeps the
-    // page tall enough for the post to reach its place. Until the reader
-    // scrolls themselves.
-    const place = window.innerHeight * THREAD_FOCUS_RATIO;
-    let pinned = true;
-    const hold = () => {
-      if (!pinned) return;
-      const top = post.getBoundingClientRect().top;
-      const drift = top - Math.min(place, top + window.scrollY);
-      if (Math.abs(drift) >= 1) window.scrollBy(0, drift);
-    };
-    hold();
-    const observer = new ResizeObserver(hold);
-    observer.observe(ancestor);
-    observer.observe(document.body);
-    const INPUT_EVENTS = ["wheel", "touchstart", "keydown"] as const;
-    const forgive = () => { pinned = false; };
-    for (const type of INPUT_EVENTS) window.addEventListener(type, forgive, { capture: true, passive: true });
-    return () => {
-      observer.disconnect();
-      for (const type of INPUT_EVENTS) window.removeEventListener(type, forgive, true);
-      root.style.overflowAnchor = prevOverflowAnchor;
-      clearTimeout(pulseTimer);
-    };
-  }, [parentEventId, isReturn]);
+  const { focusedPostRef, ancestorRef } = useThreadFocus<HTMLElement>(parentEventId);
 
   // Extract client from tags
   const clientTag = event.tags.find(([name]) => name === "client");
@@ -2636,9 +2505,6 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
               </RepostMenu>
 
               <ReactionButton
-                eventId={event.id}
-                eventPubkey={event.pubkey}
-                eventKind={event.kind}
                 reactedEvent={event}
                 reactionCount={stats?.reactions}
               />
@@ -2706,9 +2572,6 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
             </RepostMenu>
 
             <ReactionButton
-              eventId={event.id}
-              eventPubkey={event.pubkey}
-              eventKind={event.kind}
               reactedEvent={event}
               reactionCount={stats?.reactions}
             />
@@ -3160,9 +3023,9 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
               <ReplyCardSkeleton key={i} />
             ))}
           </div>
-        ) : replyTree.length > 0 ? (
+        ) : replyTree.length > 0 || allRoots.length > 0 ? (
           <>
-            <ThreadedReplyList roots={visibleRoots} />
+            <ThreadedReplyList roots={allRoots} />
             <CollapsedFloodReplies roots={untrustedRoots} reason="network" />
             <CollapsedFloodReplies roots={floodedRoots} />
           </>
@@ -3175,51 +3038,6 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
       </div>
     </div>
   );
-}
-
-/**
- * Threaded placeholder for an ancestor that couldn't be fetched, so the chain
- * doesn't silently cut off with no marker. Links to the event's own detail
- * page (which offers the "try another relay" retry) when we can build one.
- */
-function MissingAncestor({ to }: { to?: string }) {
-  const body = (
-    <div className="px-4 pt-3 pb-0">
-      <div className="flex gap-3">
-        <div className="flex flex-col items-center">
-          <div className="inline-flex items-center justify-center size-10 rounded-full bg-muted/60 shrink-0">
-            <AlertCircle className="size-5 text-muted-foreground" />
-          </div>
-          <div className="w-0.5 flex-1 mt-2 bg-foreground/20" />
-        </div>
-        <div className="flex-1 min-w-0 pb-4">
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            <FormattedMessage
-              id="postDetail.missingAncestor"
-              defaultMessage="This post couldn't be loaded. It may be on a relay you're not connected to."
-            />
-            {to && (
-              <>
-                {" "}
-                <span className="text-primary font-medium">
-                  <FormattedMessage id="postDetail.viewPost" defaultMessage="View post" />
-                </span>
-              </>
-            )}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-
-  if (to) {
-    return (
-      <Link to={to} className="block hover:bg-secondary/30 transition-colors">
-        {body}
-      </Link>
-    );
-  }
-  return body;
 }
 
 /**

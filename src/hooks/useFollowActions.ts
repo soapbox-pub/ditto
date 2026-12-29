@@ -2,6 +2,11 @@ import { useCallback, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { useNostr } from '@nostrify/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAnkhUser, useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { useAnkhActions } from '@/ankh/hooks/useAnkhActions';
+import { useMyAnkhFollows } from '@/ankh/hooks/useAnkhFollows';
+import { asFollow } from '@/ankh/lib/bodies';
+import { nostrPersonUri } from '@/ankh/lib/subject';
 import { useCurrentUser } from './useCurrentUser';
 import { useNostrPublish } from './useNostrPublish';
 import { useNostrStorage } from './useNostrStorage';
@@ -17,8 +22,15 @@ import type { NostrEvent } from '@nostrify/nostrify';
 export interface FollowListData {
   /** The raw kind 3 event (null if none found). */
   event: NostrEvent | null;
-  /** All pubkeys from `p` tags. */
+  /** All pubkeys from `p` tags, and those followed by Ankh records. */
   pubkeys: string[];
+}
+
+/** Adds the Nostr people whom the user follows by Ankh records. */
+function withAnkhFollows(data: FollowListData, followed: string[]): FollowListData {
+  const known = new Set(data.pubkeys);
+  const more = followed.filter((pubkey) => !known.has(pubkey));
+  return more.length > 0 ? { ...data, pubkeys: [...data.pubkeys, ...more] } : data;
 }
 
 /**
@@ -34,6 +46,10 @@ export function useFollowList() {
   const { nostr } = useNostr();
   const { user } = useCurrentUser();
   const { store } = useNostrStorage();
+  const { me } = useAnkhUser();
+  const { pubkeys: onAnkh, isLoaded: ankhLoaded } = useMyAnkhFollows();
+  // The cache keeps what the kind 3 says, which is what a new one is made from.
+  const select = useCallback((data: FollowListData) => withAnkhFollows(data, onAnkh), [onAnkh]);
 
   // Seed from the locally cached kind 3 so the follow list (and therefore the
   // home/follows feed, which gates on it) is available on first render without
@@ -53,8 +69,9 @@ export function useFollowList() {
       const event = await fetchContactList(nostr, store, user.pubkey, { signal, timeout: 5000 });
       return { event, pubkeys: contactListPubkeys(event) };
     },
-    enabled: !!user,
+    enabled: !!user || (!!me && ankhLoaded),
     staleTime: 5 * 60 * 1000,
+    select,
   });
 }
 
@@ -186,18 +203,51 @@ export function useFollowActions(): UseFollowActionsReturn {
     [readContactList, user, publishEvent, queryClient, store],
   );
 
-  const follow = useCallback(
-    (pubkey: string) => mutateFollowList(pubkey, 'follow'),
-    [mutateFollowList],
-  );
+  // Whichever account is in front does the following. Unfollowing takes someone
+  // off both lists, as they'd still be followed otherwise.
+  const front = useFrontProtocol();
+  const { records: ankhRecords } = useMyAnkhFollows();
+  const ankh = useAnkhActions();
 
-  const unfollow = useCallback(
-    (pubkey: string) => mutateFollowList(pubkey, 'unfollow'),
-    [mutateFollowList],
-  );
+  const follow = useCallback(async (pubkey: string) => {
+    if (front !== 'ankh') return mutateFollowList(pubkey, 'follow');
+    setIsPending(true);
+    try {
+      await ankh.follow(nostrPersonUri(pubkey));
+    } finally {
+      setIsPending(false);
+    }
+  }, [front, ankh, mutateFollowList]);
+
+  const unfollow = useCallback(async (pubkey: string) => {
+    const uri = nostrPersonUri(pubkey);
+    const onAnkh = ankhRecords.filter((e) => asFollow(e)?.subject === uri);
+    if (onAnkh.length > 0) {
+      setIsPending(true);
+      try {
+        for (const e of onAnkh) await ankh.unfollow(e);
+      } finally {
+        setIsPending(false);
+      }
+    }
+    const known = user && queryClient.getQueryData<FollowListData>(['follow-list', user.pubkey]);
+    if (user && (onAnkh.length === 0 || known?.pubkeys.includes(pubkey))) await mutateFollowList(pubkey, 'unfollow');
+  }, [ankhRecords, ankh, user, queryClient, mutateFollowList]);
 
   const followMany = useCallback(
     async (pubkeys: string[]): Promise<number> => {
+      if (front === 'ankh') {
+        const followed = new Set(ankhRecords.map((e) => asFollow(e)?.subject));
+        const more = [...new Set(pubkeys.map(nostrPersonUri))].filter((uri) => !followed.has(uri));
+        setIsPending(true);
+        try {
+          // Each is a record of its own, and relays limit how many come at once.
+          for (const uri of more) await ankh.follow(uri);
+        } finally {
+          setIsPending(false);
+        }
+        return more.length;
+      }
       if (!user) throw new Error('Not logged in');
       setIsPending(true);
 
@@ -249,7 +299,7 @@ export function useFollowActions(): UseFollowActionsReturn {
         setIsPending(false);
       }
     },
-    [readContactList, user, publishEvent, queryClient, store],
+    [readContactList, user, publishEvent, queryClient, store, front, ankhRecords, ankh],
   );
 
   return { isPending, follow, unfollow, followMany };

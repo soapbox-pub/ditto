@@ -42,6 +42,15 @@ import { buildKindOptions } from '@/lib/feedFilterUtils';
 import { KindPicker, AuthorChip, AuthorFilterDropdown } from '@/components/SavedFeedFiltersEditor';
 import { useSearchProfiles } from '@/hooks/useSearchProfiles';
 import { useAuthor } from '@/hooks/useAuthor';
+import { MAIN_PROTOCOL } from '@/ankh/accounts';
+import { AnkhFeedRow } from '@/ankh/components/AnkhFeedRow';
+import { AnkhPersonRow } from '@/ankh/components/AnkhPerson';
+import { useAnkhUser } from '@/ankh/hooks/useAnkh';
+import { useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
+import { useMyAnkhFollows } from '@/ankh/hooks/useAnkhFollows';
+import { useAnkhPeopleSearch } from '@/ankh/hooks/useAnkhPeopleSearch';
+import { feedFilter } from '@/ankh/lib/feedFilters';
+import { useMixedFeed } from '@/hooks/useMixedFeed';
 import { useStreamPosts } from '@/hooks/useStreamPosts';
 import { useSavedFeeds } from '@/hooks/useSavedFeeds';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
@@ -77,6 +86,9 @@ type TabType = 'posts' | 'accounts';
 type FeedRow =
   | { type: 'item'; item: FeedItem }
   | { type: 'flood'; key: string; items: FeedItem[] };
+
+const rowTime = (row: FeedRow) => (row.type === 'item' ? row.item : row.items[0]).sortTimestamp * 1000;
+const rowKey = (row: FeedRow) => (row.type === 'item' ? feedItemKey(row.item) : row.key);
 
 const VALID_TABS: TabType[] = ['posts', 'accounts'];
 
@@ -536,14 +548,44 @@ export function SearchPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [flushStreamBuffer]);
 
+  // What Ankh finds with the same search. Languages, Nostr's kinds and
+  // accounts, and what's bridged from elsewhere mean nothing to it.
+  const { me } = useAnkhUser();
+  const { identities: ankhFollows } = useMyAnkhFollows();
+  const ankhText = debouncedSearchQuery.trim();
+  const ankhWhere = useMemo(() => {
+    const canSearch = activeTab === 'posts' && !!ankhText && !queryBlocked && !onlyDitto
+      && platform === 'nostr' && kindFilter === 'all' && language === 'global'
+      && (mediaType === 'all' || mediaType === 'images' || mediaType === 'videos')
+      && (authorScope === 'anyone' || (authorScope === 'follows' && !!me));
+    if (!canSearch) return undefined;
+    return feedFilter({
+      text: ankhText,
+      authors: authorScope === 'follows' ? ankhFollows : undefined,
+      follower: me,
+      media: mediaType === 'images' ? 'image' : mediaType === 'videos' ? 'video' : undefined,
+      withComments: includeReplies,
+    });
+  }, [activeTab, ankhText, queryBlocked, onlyDitto, platform, kindFilter, language, mediaType, authorScope, me, ankhFollows, includeReplies]);
+  const ankhFeed = useAnkhFeed(ankhWhere, { curated: true });
+  const { data: ankhPeople = [] } = useAnkhPeopleSearch(activeTab === 'accounts' ? debouncedSearchQuery : '');
+  const mixed = useMixedFeed(
+    { items: feedRows, timeOf: rowTime, keyOf: rowKey, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: posts.length },
+    ankhFeed,
+    sort === 'new' ? 'time' : 'turns',
+  );
+  const { hasNextPage: mixedHasMore, isFetchingNextPage: isFetchingMixed, fetchNextPage: fetchMixed, pageCount: mixedPages } = mixed;
+
   // Infinite scroll for posts tab
   const { ref: postsScrollRef, inView: postsInView } = useInView({ threshold: 0, rootMargin: '400px' });
 
   useEffect(() => {
-    if (postsInView && hasNextPage && !isFetchingNextPage && activeTab === 'posts') {
-      fetchNextPage();
+    if (postsInView && mixedHasMore && !isFetchingMixed && activeTab === 'posts') {
+      fetchMixed();
     }
-  }, [postsInView, hasNextPage, isFetchingNextPage, fetchNextPage, activeTab]);
+  }, [postsInView, mixedHasMore, isFetchingMixed, fetchMixed, mixedPages, activeTab]);
+
+  const ankhRows = ankhPeople.map((identity) => <AnkhPersonRow key={identity} identity={identity} />);
 
   return (
     <main className="flex-1 min-w-0">
@@ -895,15 +937,17 @@ export function SearchPage() {
               }}
             />
             {/* Post results — stream */}
-            {postsLoading && posts.length === 0 ? (
+            {mixed.items.length === 0 && ((postsLoading && posts.length === 0) || ankhFeed.isLoading) ? (
               <div className="divide-y divide-border">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <PostSkeleton key={i} />
                 ))}
               </div>
-            ) : feedItems.length > 0 ? (
+            ) : mixed.items.length > 0 ? (
               <div>
-                {feedRows.map((row, index) => {
+                {mixed.items.map((entry, index) => {
+                  if (entry.protocol === 'ankh') return <AnkhFeedRow key={entry.key} item={entry.item} initialInView={index < 10} />;
+                  const row = entry.item;
                   if (row.type === 'flood') {
                     return <CollapsedFloodPosts key={row.key} items={row.items} />;
                   }
@@ -924,9 +968,9 @@ export function SearchPage() {
                   );
                 })}
                 {/* Infinite scroll sentinel */}
-                {hasNextPage && (
+                {mixed.hasNextPage && (
                   <div ref={postsScrollRef} className="py-4">
-                    {isFetchingNextPage && (
+                    {mixed.isFetchingNextPage && (
                       <div className="flex justify-center">
                         <Loader2 className="size-5 animate-spin text-muted-foreground" />
                       </div>
@@ -959,17 +1003,19 @@ export function SearchPage() {
           <>
             <div>
               {debouncedSearchQuery.trim() ? (
-                profilesLoading ? (
+                profilesLoading && (MAIN_PROTOCOL === 'nostr' || ankhPeople.length === 0) ? (
                   <div className="divide-y divide-border">
                     {Array.from({ length: 5 }).map((_, i) => (
                       <AccountSkeleton key={i} />
                     ))}
                   </div>
-                ) : profiles && profiles.length > 0 ? (
+                ) : ankhPeople.length > 0 || (profiles && profiles.length > 0) ? (
                   <div className="divide-y divide-border">
-                    {profiles.map((profile) => (
+                    {MAIN_PROTOCOL === 'ankh' && ankhRows}
+                    {profiles?.map((profile) => (
                       <AccountItem key={profile.pubkey} profile={profile} isFollowed={followedPubkeys.has(profile.pubkey)} />
                     ))}
+                    {MAIN_PROTOCOL !== 'ankh' && ankhRows}
                   </div>
                 ) : (
                   <EmptyState message={<FormattedMessage id="search.noAccounts" defaultMessage="No accounts found matching your search." />} />

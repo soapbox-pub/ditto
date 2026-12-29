@@ -31,7 +31,8 @@ import { NoteMoreMenu } from '@/components/NoteMoreMenu';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
 import { ZapDialog } from '@/components/ZapDialog';
 import { InteractionsModal, type InteractionTab } from '@/components/InteractionsModal';
-import { NoteCard } from '@/components/NoteCard';
+import { useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
+import { FlatThreadedReplyList } from '@/components/ThreadedReplyList';
 import { useAudioPlayer } from '@/contexts/audioPlayerContextDef';
 import { DecryptedImage } from '@/components/DecryptedImage';
 import { TrackLoadNotice } from '@/components/AudioTrackStatus';
@@ -75,10 +76,11 @@ function EpisodeDetail({ event }: { event: NostrEvent }) {
 
   // Comments (NIP-22)
   const { data: commentsData, isLoading: commentsLoading } = useComments(event, 500);
-  const comments = useMemo(() => {
+  const nostrComments = useMemo(() => {
     const top = commentsData?.topLevelComments ?? [];
-    return top.filter((r) => !isMuted(r));
+    return top.filter((r) => !isMuted(r)).map((reply) => ({ reply }));
   }, [commentsData?.topLevelComments, isMuted]);
+  const comments = useWithAnkhReplies(event, nostrComments, { newestFirst: true });
 
   const hashtags = event.tags.filter(([n]) => n === 't').map(([, v]) => v);
 
@@ -184,9 +186,6 @@ function EpisodeDetail({ event }: { event: NostrEvent }) {
             </button>
 
             <ReactionButton
-              eventId={event.id}
-              eventPubkey={event.pubkey}
-              eventKind={event.kind}
               reactedEvent={event}
               reactionCount={stats.data?.reactions}
             />
@@ -291,11 +290,7 @@ function EpisodeDetail({ event }: { event: NostrEvent }) {
 
       {/* Comments list */}
       {comments.length > 0 && (
-        <div>
-          {comments.map((comment) => (
-            <NoteCard key={comment.id} event={comment} />
-          ))}
-        </div>
+        <FlatThreadedReplyList replies={comments} />
       )}
 
       {comments.length === 0 && !commentsLoading && (

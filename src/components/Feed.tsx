@@ -5,6 +5,11 @@ import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
 import { useIntl } from 'react-intl';
 import { usePageRefresh } from '@/hooks/usePageRefresh';
+import { AnkhFeedRow } from '@/ankh/components/AnkhFeedRow';
+import { useAnkhUser } from '@/ankh/hooks/useAnkh';
+import { useAnkhArrivals, useAnkhFeed, useAnkhTopicFeed } from '@/ankh/hooks/useAnkhFeed';
+import { useMyAnkhFollows } from '@/ankh/hooks/useAnkhFollows';
+import { feedFilter } from '@/ankh/lib/feedFilters';
 import { ComposeBox } from '@/components/ComposeBox';
 import { LandingHero } from '@/components/LandingHero';
 import { LazyFeedItem } from '@/components/LazyFeedItem';
@@ -21,12 +26,14 @@ import { useCuratorNetwork, useDiscoverAuthors } from '@/hooks/useDiscoverAuthor
 import { useFeedStream } from '@/hooks/useFeedStream';
 import { useFollowList } from '@/hooks/useFollowActions';
 import { useMutedAuthorFilter } from '@/hooks/useMutedAuthorFilter';
+import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { useIsOnline } from '@/hooks/useIsOnline';
 import { useFeedSettings } from '@/hooks/useFeedSettings';
 import { useDiscoverSort } from '@/hooks/useDiscoverSort';
 import { DITTO_RELAYS } from '@/lib/appRelays';
 import { getStorageKey } from '@/lib/storageKey';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useMixedFeed } from '@/hooks/useMixedFeed';
 import { usePrefetchFeedCards } from '@/hooks/usePrefetchFeedCards';
 import { useFeedTab } from '@/hooks/useFeedTab';
 import { useInterests } from '@/hooks/useInterests';
@@ -96,11 +103,20 @@ function captureFeedScroll(container: HTMLElement): FeedScrollPosition | undefin
     if (!key) continue;
     const rect = row.getBoundingClientRect();
     if (rect.height > 0) heights.push([key, rect.height]);
-    if (!anchor && rect.bottom > 0) anchor = { key, top: rect.top };
+    // Ankh's rows aren't in the snapshot, so a launch can't find its place by one.
+    if (!anchor && rect.bottom > 0 && !key.startsWith('ankh:')) anchor = { key, top: rect.top };
   }
   if (!anchor) return undefined;
   return { ...anchor, y: window.scrollY, savedAt: Date.now(), heights };
 }
+
+const nostrTime = (item: FeedItem) => item.sortTimestamp * 1000;
+const nostrKey = (item: FeedItem) => feedItemKey(item) ?? item.event.id;
+
+const eventTime = (event: NostrEvent) => event.created_at * 1000;
+const eventKey = (event: NostrEvent) => event.id;
+/** A Nostr feed that's all there. */
+const ONE_PAGE = { hasNextPage: false, isFetchingNextPage: false, fetchNextPage: () => {}, pageCount: 1 };
 
 type FeedTab = CoreFeedTab | string; // string = saved feed id
 
@@ -148,6 +164,10 @@ export interface FeedLeadingTab {
 export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, feedId = 'home', globalFirst, hotGlobal, leadingTab }: FeedProps = {}) {
   const intl = useIntl();
   const { user } = useCurrentUser();
+  const { me } = useAnkhUser();
+  const { identities: ankhFollows, isLoaded: ankhFollowsLoaded } = useMyAnkhFollows();
+  // Either protocol's account makes this someone's own feed.
+  const loggedIn = !!user || !!me;
   const { config } = useAppContext();
   const { isMuted } = useMuteFilter();
   const { lovedPubkeys } = useLoveList();
@@ -192,7 +212,7 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   // The home feed falls back to Follows when the Ditto tab is hidden.
   const defaultTab = globalFirst ? 'global' : !kinds && !showDittoFeed ? 'follows' : undefined;
   const [rawActiveTab, handleSetActiveTab] = useFeedTab<FeedTab>(feedId, undefined, defaultTab);
-  const followsNobody = !!user && followData?.pubkeys.length === 0;
+  const followsNobody = (!user && !me || followData?.pubkeys.length === 0) && (!me || (ankhFollowsLoaded && ankhFollows.length === 0));
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const { startSignup } = useOnboarding();
 
@@ -206,15 +226,15 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   const activeTab: FeedTab = (() => {
     // 'loved' is only valid on the home feed while the Love List is non-empty.
     if (rawActiveTab === 'loved' && (kinds || !hasLovedPeople)) {
-      return user ? 'follows' : 'global';
+      return loggedIn ? 'follows' : 'global';
     }
     if (!kinds) return rawActiveTab; // Home feed: no clamping
     if (leadingTab && rawActiveTab === leadingTab.id && user) return leadingTab.id;
     if (rawActiveTab === 'global') return 'global';
-    if (rawActiveTab === 'follows' && user) return 'follows';
+    if (rawActiveTab === 'follows' && loggedIn) return 'follows';
     // `globalFirst` pages default to Global even when logged in.
     if (globalFirst) return 'global';
-    return user && !followsNobody ? 'follows' : 'global';
+    return loggedIn && !followsNobody ? 'follows' : 'global';
   })();
 
   // Is the active tab a saved feed?
@@ -231,11 +251,11 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
 
   // When logged out (and not on a kind-specific page), show the "hot" sorted
   // feed instead of the noisy global feed so new visitors see quality content.
-  const useTopFeedForLoggedOut = !user && !kinds;
+  const useTopFeedForLoggedOut = !loggedIn && !kinds;
 
   // When the Ditto tab is active (logged in), show the same hot-sorted curated feed.
   // Disabled on kind-specific pages — the Ditto tab is not shown there.
-  const useDittoTab = user && activeTab === 'ditto' && !kinds;
+  const useDittoTab = loggedIn && activeTab === 'ditto' && !kinds;
 
   // Standard feed query (used when logged in, or on kind-specific pages, or core tabs)
   const isCoreFeedTab = activeTab === 'follows' || activeTab === 'loved' || activeTab === 'global' || activeTab === 'communities' || activeTab === 'ditto';
@@ -301,9 +321,25 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   // Unify the two query shapes behind a single interface
   const activeQuery = useDittoQuery ? topQuery : feedQuery;
   const queryKey = useMemo(
-    () => useDittoQuery ? ['ditto-curated-feed'] : ['feed', activeTab],
+    () => [useDittoQuery ? ['ditto-curated-feed'] : ['feed', activeTab], ['ankh', 'feed']],
     [useDittoQuery, activeTab],
   );
+
+  // Ankh's side of the feed: by the same people on Follows, and by anyone
+  // where the feed is for finding someone new. The other tabs are lists of
+  // Nostr accounts.
+  const ankhTab = useDittoQuery || feedTabForQuery === 'global' ? 'everyone' as const : activeTab === 'follows' ? 'follows' as const : undefined;
+  const ankhWhere = useMemo(() => {
+    if (!isCoreFeedTab || !ankhTab || tagFilters) return undefined;
+    if (ankhTab === 'follows' && (!me || !ankhFollowsLoaded)) return undefined;
+    return feedFilter({
+      nostrKinds: kinds,
+      authors: ankhTab === 'follows' && me ? [me, ...ankhFollows] : undefined,
+      follower: me,
+      withComments: ankhTab === 'follows' && feedSettings.followsFeedShowReplies,
+    });
+  }, [isCoreFeedTab, ankhTab, tagFilters, kinds, me, ankhFollows, ankhFollowsLoaded, feedSettings.followsFeedShowReplies]);
+  const ankhFeed = useAnkhFeed(ankhWhere, { curated: ankhTab === 'everyone' });
 
   const handleRefresh = usePageRefresh(queryKey);
 
@@ -347,6 +383,8 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
     since: launchScroll && launchSnapshot ? launchSnapshot.newest + 1 : undefined,
   });
 
+  const ankhArrivals = useAnkhArrivals(ankhWhere, !inUnderlay && !useDittoQuery && !isRelaySortedGlobal);
+
   // A feed restored at the user's old position isn't refreshed under them.
   // Refresh it once they make it back to the top (or tap the pill).
   const restoredStaleRef = useRef(!!launchScroll);
@@ -368,6 +406,7 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   const handleShowNewPosts = () => {
     restoredStaleRef.current = false;
     resetNewPosts();
+    ankhArrivals.reset();
     void refreshWithArrivals();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -389,22 +428,6 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
       fetchNextPage();
     }
   }, [hasNextPage, isFetchingNextPage, rawData?.pages?.length, fetchNextPage]);
-
-  // Intersection observer for infinite scroll
-  const { ref: scrollRef, inView } = useInView({
-    threshold: 0,
-    rootMargin: '400px',
-  });
-
-  // The page count is a dependency because a page served without a network
-  // round-trip (e.g. from the pager's buffer) starts and finishes in one
-  // notify batch, so React never sees isFetchingNextPage flip. Without it the
-  // effect wouldn't re-run while the sentinel stays in view.
-  useEffect(() => {
-    if (inView && hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [inView, hasNextPage, isFetchingNextPage, rawData?.pages?.length, fetchNextPage]);
 
   // Flatten, deduplicate, and filter muted content.
   const derivedItems = useMemo(() => {
@@ -463,10 +486,35 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   );
   usePrefetchFeedCards(feedItems);
 
+  const mixed = useMixedFeed(
+    { items: feedItems, timeOf: nostrTime, keyOf: nostrKey, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: rawData?.pages?.length ?? 0 },
+    ankhFeed,
+    useDittoQuery || isRelaySortedGlobal ? 'turns' : 'time',
+    { keepNostr: !!launchScroll },
+  );
+  const { hasNextPage: mixedHasMore, isFetchingNextPage: isFetchingMixed, fetchNextPage: fetchMixed, pageCount: mixedPages } = mixed;
+  const rows = mixed.items;
+
+  // Intersection observer for infinite scroll
+  const { ref: scrollRef, inView } = useInView({
+    threshold: 0,
+    rootMargin: '400px',
+  });
+
+  // The page count is a dependency because a page served without a network
+  // round-trip (e.g. from the pager's buffer) starts and finishes in one
+  // notify batch, so React never sees isFetchingNextPage flip. Without it the
+  // effect wouldn't re-run while the sentinel stays in view.
+  useEffect(() => {
+    if (inView && mixedHasMore && !isFetchingMixed) {
+      fetchMixed();
+    }
+  }, [inView, mixedHasMore, isFetchingMixed, mixedPages, fetchMixed]);
+
   const [arrivals, setArrivals] = useState<ReadonlySet<string>>(NO_ARRIVALS);
   const arrivalsTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    const keys = feedItems.map((item) => feedItemKey(item) ?? '');
+    const keys = rows.map((row) => row.key);
     feedKeysRef.current = keys;
     const before = rowsBeforeRefreshRef.current;
     if (!before || before.size === 0) return;
@@ -482,7 +530,7 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
     // Not the effect's cleanup: the feed changing again mustn't keep them marked.
     clearTimeout(arrivalsTimerRef.current);
     arrivalsTimerRef.current = setTimeout(() => setArrivals(NO_ARRIVALS), ARRIVAL_HIGHLIGHT_MS);
-  }, [feedItems]);
+  }, [rows]);
   useEffect(() => () => clearTimeout(arrivalsTimerRef.current), []);
 
   // Put the user back where they were when the app last closed. The rows come
@@ -549,8 +597,12 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   // Show skeletons while loading, but not if the curator list query errored
   // or there are no curators (that would leave logged-out users staring at
   // infinite skeletons).
-  const showSkeleton = (isPending || (isLoading && !rawData)) &&
+  const nostrPending = (isPending || (isLoading && !rawData)) &&
+    // Nobody's follows or loved people to wait for.
+    (!!user || !!useDittoQuery || feedTabForQuery === 'global' || !!followData?.pubkeys.length) &&
     !(useDittoQuery && (isCuratorError || curatedAuthors?.length === 0));
+  const ankhPending = ankhFeed.isLoading || (ankhTab === 'follows' && !!me && !ankhFollowsLoaded);
+  const showSkeleton = nostrPending || ankhPending;
   // The feed fades in over its placeholders, when there were any to replace.
   const [sawSkeleton, setSawSkeleton] = useState(false);
   if (showSkeleton && !sawSkeleton) setSawSkeleton(true);
@@ -565,7 +617,7 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   //   - Otherwise (follows-but-empty, global miss, or query error) → "couldn't
   //     find posts" with a Try again button, plus an offline hint when the
   //     device reports it's offline.
-  const followsEmpty = activeTab === 'follows' && followData?.pubkeys.length === 0;
+  const followsEmpty = activeTab === 'follows' && followsNobody;
   const emptyProps = (() => {
     // Caller-provided message (kind-specific pages) wins; keep it verbatim but
     // still offer a retry so a transient miss is recoverable.
@@ -623,7 +675,7 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   return (
     <main ref={mainRef} className="flex-1 min-w-0 min-h-dvh">
       {/* CTA (logged out, main feed only) */}
-      {!user && !kinds && (
+      {!loggedIn && !kinds && (
         <LandingHero
           onLoginClick={() => setLoginDialogOpen(true)}
           onSignupClick={startSignup}
@@ -635,9 +687,9 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
       {header}
 
       {/* Tabs (logged in) */}
-      {user && (
+      {loggedIn && (
         <SubHeaderBar>
-          {leadingTab && (
+          {leadingTab && user && (
             <TabButton label={leadingTab.label} active={activeTab === leadingTab.id} onClick={() => handleSetActiveTab(leadingTab.id)} />
           )}
           {globalFirst && discoverTab}
@@ -681,7 +733,7 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
       )}
 
       {/* Feed content — saved feed tab gets its own stream */}
-      {user && <div style={{ height: ARC_OVERHANG_PX }} />}
+      {loggedIn && <div style={{ height: ARC_OVERHANG_PX }} />}
       {leadingTab && activeTab === leadingTab.id ? (
         leadingTab.content
       ) : activeHashtag ? (
@@ -694,26 +746,28 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
         <PullToRefresh onRefresh={refreshWithArrivals}>
           {/* New posts pill — live auto-refresh. Never re-sorts the feed:
               tapping it refreshes and scrolls to top. */}
-          <NewPostsPill count={newPostCount} authors={newPostAuthors} onClick={handleShowNewPosts} />
-          {feedItems.length > 0 ? (
+          <NewPostsPill count={newPostCount + ankhArrivals.count} authors={ankhArrivals.count > 0 ? undefined : newPostAuthors} onClick={handleShowNewPosts} />
+          {rows.length > 0 ? (
             <div className={cn(sawSkeleton && 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300')}>
-              {feedItems.map((item: FeedItem, index: number) => (
+              {rows.map((row, index) => row.protocol === 'ankh' ? (
+                <AnkhFeedRow key={row.key} item={row.item} initialInView={index < 10} arrived={arrivals.has(row.key)} />
+              ) : (
                 <FeedRow
-                  key={feedItemKey(item)}
-                  cacheKey={feedItemKey(item)}
+                  key={row.key}
+                  cacheKey={row.key}
                   initialInView={index < 10}
-                  arrived={arrivals.has(feedItemKey(item) ?? '')}
-                  event={item.event}
-                  repostedBy={item.repostedBy}
-                  repostEvent={item.repostEvent}
-                  reactedBy={item.reactedBy}
-                  zappedBy={item.zappedBy}
-                  profileZapRecipient={item.profileZapRecipient}
+                  arrived={arrivals.has(row.key)}
+                  event={row.item.event}
+                  repostedBy={row.item.repostedBy}
+                  repostEvent={row.item.repostEvent}
+                  reactedBy={row.item.reactedBy}
+                  zappedBy={row.item.zappedBy}
+                  profileZapRecipient={row.item.profileZapRecipient}
                 />
               ))}
-              {hasNextPage && (
+              {mixed.hasNextPage && (
                 <div ref={scrollRef} className="py-4">
-                  {isFetchingNextPage && (
+                  {mixed.isFetchingNextPage && (
                     <div className="flex justify-center">
                       <Loader2 className="size-5 animate-spin text-muted-foreground" />
                     </div>
@@ -739,7 +793,6 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
           isOpen={loginDialogOpen}
           onClose={() => setLoginDialogOpen(false)}
           onLogin={() => setLoginDialogOpen(false)}
-          onSignupClick={startSignup}
         />
       )}
     </main>
@@ -890,7 +943,8 @@ function HashtagFeedContent({ tag }: { tag: string }) {
 
   // publishedEventSync reads this layout; keep the two in sync.
   const queryKey = useMemo(() => ['hashtag-feed', tag, kindsKey, showReplies], [tag, kindsKey, showReplies]);
-  const handleRefresh = usePageRefresh(queryKey);
+  const handleRefresh = usePageRefresh([queryKey, ['ankh', 'feed']]);
+  const ankhFeed = useAnkhTopicFeed(tag);
 
   const { data: events, isLoading } = useQuery<NostrEvent[]>({
     queryKey,
@@ -913,8 +967,10 @@ function HashtagFeedContent({ tag }: { tag: string }) {
   // Retain the last non-empty list across key changes / refetches; resets when
   // the viewed hashtag changes (this component is reused across hashtag tabs).
   const filteredEvents = useStickyFeedItems(derivedEvents, tag);
+  const mixed = useMixedFeed({ items: filteredEvents, timeOf: eventTime, keyOf: eventKey, ...ONE_PAGE }, ankhFeed, 'time');
+  const { scrollRef } = useInfiniteScroll(mixed);
 
-  if (isLoading && filteredEvents.length === 0) {
+  if ((isLoading || ankhFeed.isLoading) && mixed.items.length === 0) {
     return (
       <div className="divide-y divide-border">
         {Array.from({ length: 5 }).map((_, i) => (
@@ -924,7 +980,7 @@ function HashtagFeedContent({ tag }: { tag: string }) {
     );
   }
 
-  if (filteredEvents.length === 0) {
+  if (mixed.items.length === 0) {
     return (
       <PullToRefresh onRefresh={handleRefresh}>
         <FeedEmptyState message={intl.formatMessage({ id: 'feed.hashtag.empty', defaultMessage: 'No posts found with #{tag}.' }, { tag })} />
@@ -935,9 +991,10 @@ function HashtagFeedContent({ tag }: { tag: string }) {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div>
-        {filteredEvents.map((event, index) => (
-          <FeedRow key={event.id} cacheKey={event.id} initialInView={index < 10} event={event} />
-        ))}
+        {mixed.items.map((row, index) => row.protocol === 'ankh'
+          ? <AnkhFeedRow key={row.key} item={row.item} initialInView={index < 10} />
+          : <FeedRow key={row.key} cacheKey={row.key} initialInView={index < 10} event={row.item} />)}
+        {mixed.hasNextPage && <div ref={scrollRef} className="py-4" />}
       </div>
     </PullToRefresh>
   );

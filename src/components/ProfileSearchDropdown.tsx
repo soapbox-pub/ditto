@@ -24,6 +24,9 @@ import { useEvent, useAddrEvent, type AddrCoords } from '@/hooks/useEvent';
 import { useWikipediaSearch, type WikipediaSearchResult } from '@/hooks/useWikipediaSearch';
 import { useArchiveSearch, type ArchiveSearchResult } from '@/hooks/useArchiveSearch';
 import { type SearchEventResult } from '@/hooks/useSearchEvents';
+import { MAIN_PROTOCOL } from '@/ankh/accounts';
+import { AnkhSearchItems } from '@/ankh/components/AnkhSearchItems';
+import { useAnkhSuggestions } from '@/ankh/hooks/useAnkhSuggestions';
 import { useSearchResults } from '@/hooks/useSearchResults';
 import { BlockedSearchNotice } from '@/components/BlockedSearchNotice';
 import { containsBlockedTerm } from '@/lib/blockedTerms';
@@ -109,17 +112,21 @@ export function ProfileSearchDropdown({
   });
   const resultCount = results.length;
 
+  // Where the box picks a Nostr account, an Ankh one is no answer.
+  const ankhResults = useAnkhSuggestions(query, !onSelect && !queryBlocked);
+  const ankhCount = ankhResults.length;
+
   // Show country at top only for exact matches; otherwise at bottom (after profiles)
   const countryAtTop = !!countryMatch && (countryMatch.exact || profileCount === 0);
 
   // Show dropdown when we have results, or when text search is enabled and there's a query
   useEffect(() => {
     if (query.trim().length > 0) {
-      if (queryBlocked || enableTextSearch || resultCount > 0 || countryMatch || navItems.length > 0 || wikipediaResult || archiveResult) {
+      if (queryBlocked || enableTextSearch || resultCount > 0 || ankhCount > 0 || countryMatch || navItems.length > 0 || wikipediaResult || archiveResult) {
         setOpen(true);
       }
     }
-  }, [resultCount, query, queryBlocked, enableTextSearch, countryMatch, navItems, wikipediaResult, archiveResult]);
+  }, [resultCount, ankhCount, query, queryBlocked, enableTextSearch, countryMatch, navItems, wikipediaResult, archiveResult]);
 
   // Reset selected index when results change
   useEffect(() => {
@@ -164,18 +171,19 @@ export function ProfileSearchDropdown({
   const hasWikipedia = !!wikipediaResult;
   const hasArchive = !!archiveResult;
   const navItemCount = navItems.length;
-  const totalItems = navItemCount + resultCount + (hasCountry ? 1 : 0) + (hasUrlComment ? 1 : 0) + (hasIdentifier ? 1 : 0) + (hasWikipedia ? 1 : 0) + (hasArchive ? 1 : 0);
+  const totalItems = navItemCount + resultCount + (hasCountry ? 1 : 0) + (hasUrlComment ? 1 : 0) + (hasIdentifier ? 1 : 0) + (hasWikipedia ? 1 : 0) + (hasArchive ? 1 : 0) + ankhCount;
 
   // Map selectedIndex to what it refers to.
-  // Order: [...navItems, identifier?, commentUrl?, country?(top), ...results, country?(bottom), wikipedia?, archive?]
+  // Order: [...navItems, identifier?, commentUrl?, country?(top), ...results and ...ankhResults (the main protocol's first), country?(bottom), wikipedia?, archive?]
   let nextIdx = 0;
   const navItemStartIndex = nextIdx;
   nextIdx += navItemCount;
   const identifierIndex = hasIdentifier ? nextIdx++ : -1;
   const urlCommentIndex = hasUrlComment ? nextIdx++ : -1;
   const countryTopIndex = (hasCountry && countryAtTop) ? nextIdx++ : -1;
-  const resultStartIndex = nextIdx;
-  nextIdx += resultCount;
+  const ankhStartIndex = nextIdx + (MAIN_PROTOCOL === 'ankh' ? 0 : resultCount);
+  const resultStartIndex = nextIdx + (MAIN_PROTOCOL === 'ankh' ? ankhCount : 0);
+  nextIdx += resultCount + ankhCount;
   const countryBottomIndex = (hasCountry && !countryAtTop) ? nextIdx++ : -1;
   const countryIndex = countryAtTop ? countryTopIndex : countryBottomIndex;
   const wikipediaIndex = hasWikipedia ? nextIdx++ : -1;
@@ -252,6 +260,8 @@ export function ProfileSearchDropdown({
           // which calls handleSelectIdentifier — trigger via DOM click
           const items = listRef.current?.querySelectorAll('[data-search-item]');
           (items?.[selectedIndex] as HTMLElement)?.click();
+        } else if (selectedIndex >= ankhStartIndex && selectedIndex < ankhStartIndex + ankhCount) {
+          handleSelectIdentifier(ankhResults[selectedIndex - ankhStartIndex].path);
         } else if (hasUrlComment && selectedIndex === urlCommentIndex) {
           handleCommentOnUrl();
         } else if (hasCountry && selectedIndex === countryIndex) {
@@ -298,6 +308,8 @@ export function ProfileSearchDropdown({
       items[selectedIndex]?.scrollIntoView({ block: 'nearest' });
     }
   }, [selectedIndex]);
+
+  const ankhItems = <AnkhSearchItems suggestions={ankhResults} selected={selectedIndex - ankhStartIndex} onNavigate={handleSelectIdentifier} />;
 
   return (
     <div ref={containerRef} className={cn('relative', className)}>
@@ -352,7 +364,7 @@ export function ProfileSearchDropdown({
         </div>
       )}
 
-      {!enableTextSearch && open && !queryBlocked && (navItemCount > 0 || hasIdentifier || hasCountry || hasWikipedia || hasArchive || resultCount > 0) && (
+      {!enableTextSearch && open && !queryBlocked && (navItemCount > 0 || hasIdentifier || hasCountry || hasWikipedia || hasArchive || resultCount > 0 || ankhCount > 0) && (
         <div
           ref={listRef}
           role="listbox"
@@ -381,6 +393,7 @@ export function ProfileSearchDropdown({
                 onClick={handleSelectCountry}
               />
             )}
+            {MAIN_PROTOCOL === 'ankh' && ankhItems}
             {results.map((result, index) => (
               result.type === 'profile' ? (
                 <ProfileItem
@@ -400,6 +413,7 @@ export function ProfileSearchDropdown({
                 />
               )
             ))}
+            {MAIN_PROTOCOL !== 'ankh' && ankhItems}
             {hasCountry && !countryAtTop && (
               <CountryItem
                 country={countryMatch!.country}
@@ -493,6 +507,7 @@ export function ProfileSearchDropdown({
               />
             )}
 
+            {MAIN_PROTOCOL === 'ankh' && ankhItems}
             {/* Nostr results — profiles, then articles, lists, packs, nsites, apps */}
             {results.map((result, index) => (
               result.type === 'profile' ? (
@@ -513,6 +528,7 @@ export function ProfileSearchDropdown({
                 />
               )
             ))}
+            {MAIN_PROTOCOL !== 'ankh' && ankhItems}
 
             {/* Country result (bottom — prefix match with profiles present) */}
             {hasCountry && !countryAtTop && (
@@ -545,7 +561,7 @@ export function ProfileSearchDropdown({
       )}
 
       {/* Empty state — only when text search is not enabled */}
-      {!enableTextSearch && open && !queryBlocked && query.trim().length > 0 && !isFetching && !hasIdentifier && !hasCountry && !hasWikipedia && !hasArchive && resultCount === 0 && navItemCount === 0 && (
+      {!enableTextSearch && open && !queryBlocked && query.trim().length > 0 && !isFetching && !hasIdentifier && !hasCountry && !hasWikipedia && !hasArchive && ankhCount === 0 && resultCount === 0 && navItemCount === 0 && (
         <div className="absolute top-full left-0 right-0 mt-1.5 z-50 rounded-xl border border-border bg-popover shadow-lg overflow-hidden animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-150">
           <div className="py-6 text-center text-sm text-muted-foreground">
             <FormattedMessage id="profileSearch.noResults" defaultMessage="No results found" />

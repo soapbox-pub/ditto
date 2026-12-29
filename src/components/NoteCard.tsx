@@ -255,6 +255,8 @@ interface NoteCardProps {
    * action bar wired to the recipient's kind-0 identity event.
    */
   profileZapRecipient?: string;
+  /** Replaces the header above the card, for something that isn't an event, such as an Ankh repost. */
+  header?: React.ReactNode;
   /** If true, hide action buttons (used for embeds). */
   compact?: boolean;
   /** If true, render in threaded ancestor style: connector line below avatar, no bottom border. */
@@ -324,6 +326,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
   reactedBy,
   zappedBy,
   profileZapRecipient,
+  header,
   compact,
   threaded,
   threadedLineClassName,
@@ -1092,9 +1095,6 @@ const NoteCardImpl = memo(function NoteCardImpl({
         </RepostMenu>
 
         <ReactionButton
-          eventId={t.id}
-          eventPubkey={t.pubkey}
-          eventKind={t.kind}
           reactedEvent={t}
           reactionCount={s?.reactions}
         />
@@ -1146,7 +1146,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
   // and above the normal layout when this event was surfaced via a repost,
   // reaction, or zap. The activity-card branches (and the vanish layout below)
   // return early so it needs to be computed up here.
-  const wrapperHeader = reactedBy ? (
+  const wrapperHeader = header ? header : reactedBy ? (
     <EventActionHeader
       pubkey={reactedBy.pubkey}
       icon={SmilePlus}

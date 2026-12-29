@@ -1,9 +1,6 @@
 import { lazy, Suspense, useState, useCallback, useMemo } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useQueryClient } from '@tanstack/react-query';
-import { useNostr } from '@nostrify/react';
-import type { NostrEvent } from '@nostrify/nostrify';
 
 import { CustomEmojiImg } from '@/components/CustomEmoji';
 import type { EmojiSelection } from '@/components/EmojiPicker';
@@ -12,10 +9,6 @@ import type { EmojiSelection } from '@/components/EmojiPicker';
 // downloads when someone actually expands the full picker.
 const EmojiPicker = lazy(() => import('@/components/EmojiPicker').then(m => ({ default: m.EmojiPicker })));
 import { isCustomEmoji } from '@/lib/customEmoji';
-import { useNostrPublish } from '@/hooks/useNostrPublish';
-import { rebroadcastEvent } from '@/lib/rebroadcastEvent';
-import { toastPublishError } from '@/lib/publishErrorToast';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useEmojiUsage } from '@/hooks/useEmojiUsage';
 import { useCustomEmojis } from '@/hooks/useCustomEmojis';
 import { useFeedSettings } from '@/hooks/useFeedSettings';
@@ -23,57 +16,28 @@ import { useQuickReactions } from '@/hooks/useQuickReactions';
 import { cn } from '@/lib/utils';
 import { impactMedium } from '@/lib/haptics';
 import type { QuickReaction } from '@/contexts/AppContext';
-import type { ResolvedEmoji } from '@/lib/customEmoji';
 
 interface QuickReactMenuProps {
-  /** The event ID being reacted to. */
-  eventId: string;
-  /** The pubkey of the event author. */
-  eventPubkey: string;
-  /** The kind number of the event being reacted to. */
-  eventKind: number;
-  /**
-   * The full event being reacted to. When provided, it is rebroadcast to relays
-   * alongside the reaction (best-effort).
-   */
-  reactedEvent?: NostrEvent;
   /** Called after an emoji is selected so the parent can close the popover. */
   onClose?: () => void;
-  /**
-   * Called the moment a reaction is selected (both the default publish path
-   * and the `onReact` delegate path) — for send-side feedback like the
-   * reaction burst animation. Receives the selected emoji (custom emojis
-   * arrive in `:shortcode:` form).
-   */
-  onReacted?: (emoji: string) => void;
   /** Called when the full picker is opened/closed so the parent can lock the popover open. */
   onExpandChange?: (expanded: boolean) => void;
   /**
-   * Optional custom handler called when an emoji is selected.
-   * When provided, this replaces the default kind 7 publish behavior.
-   * The optional second argument is an emoji tag `['emoji', shortcode, url]` for custom emojis.
+   * Called when an emoji is selected, to publish the reaction. The second
+   * argument is an emoji tag `['emoji', shortcode, url]` for custom emojis.
    */
-  onReact?: (emoji: string, emojiTag?: string[]) => void;
+  onReact: (emoji: string, emojiTag?: [string, string, string]) => void;
   /** Optional extra class names. */
   className?: string;
 }
 
 export function QuickReactMenu({
-  eventId,
-  eventPubkey,
-  eventKind,
-  reactedEvent,
   onClose,
-  onReacted,
   onExpandChange,
   onReact,
   className,
 }: QuickReactMenuProps) {
   const intl = useIntl();
-  const { user } = useCurrentUser();
-  const { nostr } = useNostr();
-  const { mutateAsync: publishEvent } = useNostrPublish();
-  const queryClient = useQueryClient();
   const { trackEmojiUsage } = useEmojiUsage();
   const quickEmojis = useQuickReactions();
   const { feedSettings } = useFeedSettings();
@@ -84,61 +48,13 @@ export function QuickReactMenu({
   const [showFullPicker, setShowFullPicker] = useState(false);
   const [selectedEmoji, setSelectedEmoji] = useState<string | null>(null);
 
-  /** Publish a reaction with a native Unicode emoji string. */
   const publishReaction = useCallback((emoji: string, emojiTag?: [string, string, string]) => {
-    if (!user) return;
     impactMedium();
-
     // Close the entire popover
     onClose?.();
-
-    // Send-side feedback (reaction burst) in the parent button
-    onReacted?.((emoji === '+' || emoji === '') ? '👍' : emoji);
-
-    // Set selected emoji for optimistic update
     setSelectedEmoji(emoji);
-
-    // If a custom handler is provided, delegate to it
-    if (onReact) {
-      onReact(emoji, emojiTag);
-      return;
-    }
-
-    // Optimistic update
-    const displayEmoji = (emoji === '+' || emoji === '') ? '👍' : emoji;
-    const resolvedEmoji: ResolvedEmoji = emojiTag
-      ? { content: displayEmoji, url: emojiTag[2], name: emojiTag[1] }
-      : { content: displayEmoji };
-    queryClient.setQueryData<ResolvedEmoji>(['user-reaction', eventId], resolvedEmoji);
-
-    // Build tags
-    const tags: string[][] = [
-      ['e', eventId],
-      ['p', eventPubkey],
-      ['k', String(eventKind)],
-    ];
-    if (emojiTag) tags.push(emojiTag);
-
-    // Publish kind 7 reaction. Chained on the promise rather than passed to
-    // `mutate`, whose callbacks are skipped once this menu unmounts, and the
-    // popover closes above.
-    publishEvent({
-      kind: 7,
-      content: emoji,
-      created_at: Math.floor(Date.now() / 1000),
-      tags,
-    }).then(() => {
-      // Rebroadcast the original event alongside the reaction (best-effort).
-      if (reactedEvent) rebroadcastEvent(nostr, reactedEvent);
-      setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: ['event-interactions', eventId] });
-      }, 3000);
-    }).catch((error: unknown) => {
-      setSelectedEmoji(null);
-      queryClient.removeQueries({ queryKey: ['user-reaction', eventId] });
-      toastPublishError(intl, error);
-    });
-  }, [user, eventId, eventPubkey, eventKind, reactedEvent, nostr, onReact, publishEvent, queryClient, onClose, onReacted, intl]);
+    onReact(emoji, emojiTag);
+  }, [onReact, onClose]);
 
   /**
    * Handle selection from the quick buttons (native or custom emoji). Picks
@@ -167,8 +83,6 @@ export function QuickReactMenu({
       );
     }
   }, [publishReaction]);
-
-  if (!user) return null;
 
   if (showFullPicker) {
     return (

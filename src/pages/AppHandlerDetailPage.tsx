@@ -12,12 +12,13 @@ import { EventActionHeader } from '@/components/NoteCard';
 import { NoteCard } from '@/components/NoteCard';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
 import { TabButton } from '@/components/TabButton';
+import { useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
 import { FlatThreadedReplyList } from '@/components/ThreadedReplyList';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useComments } from '@/hooks/useComments';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useTabFeed } from '@/hooks/useProfileFeed';
-import { PostDetailShell } from '@/pages/PostDetailPage';
+import { PostDetailShell } from '@/components/PostDetailShell';
 import { getClientMetricsTags } from '@/lib/appHandlerMetrics';
 import { feedItemKey, shouldHideFeedEvent } from '@/lib/feedUtils';
 import { isReplyEvent } from '@/lib/nostrEvents';
@@ -210,7 +211,7 @@ function AppHandlerCommentsTab({ event }: { event: NostrEvent }) {
   const { isMuted } = useMuteFilter();
   const { data: commentsData, isLoading } = useComments(event, 500);
 
-  const orderedReplies = useMemo(() => {
+  const nostrReplies = useMemo(() => {
     const topLevel = commentsData?.topLevelComments ?? [];
     const filtered = topLevel.filter((r) => !isMuted(r));
     return [...filtered]
@@ -223,6 +224,7 @@ function AppHandlerCommentsTab({ event }: { event: NostrEvent }) {
         };
       });
   }, [commentsData, isMuted]);
+  const orderedReplies = useWithAnkhReplies(event, nostrReplies, { newestFirst: true });
 
   return (
     <div>

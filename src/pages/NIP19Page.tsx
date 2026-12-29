@@ -1,9 +1,12 @@
 import { useParams } from 'react-router-dom';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
+import { isDidSegment } from '@/ankh/lib/paths';
+import { AnkhPage } from '@/ankh/pages/AnkhPage';
 import NotFound from './NotFound';
 import { ProfilePage } from './ProfilePage';
-import { PostDetailPage, AddrPostDetailPage, PostDetailShell, PostDetailSkeleton } from './PostDetailPage';
+import { PostDetailShell } from '@/components/PostDetailShell';
+import { PostDetailPage, AddrPostDetailPage, PostDetailSkeleton } from './PostDetailPage';
 import type { AddressPointer } from '@/lib/nip19';
 import { decodeNip19 } from '@/lib/safeNip19';
 
@@ -69,12 +72,18 @@ function HexIdentifierPage({ hex }: { hex: string }) {
  * - NIP-19 (`npub1...`, `note1...`, `nevent1...`, `naddr1...`, `nprofile1...`)
  * - NIP-05 (`user@domain.com`) → profile
  * - Raw 64-char hex → event ID or pubkey (resolved via relay query)
+ * - DID (`did:key:...`) → a person on Ankh
  */
 export function NIP19Page() {
   const { nip19: identifier } = useParams<{ nip19: string }>();
 
   if (!identifier) {
     return <NotFound />;
+  }
+
+  // A DID → someone on Ankh. Before NIP-05, since a DID may have a dot.
+  if (isDidSegment(identifier)) {
+    return <AnkhPage />;
   }
 
   // NIP-05 identifier (user@domain.com) → profile

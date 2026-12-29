@@ -16,9 +16,11 @@ import { ProfileSearchDropdown } from '@/components/ProfileSearchDropdown';
 import { SidebarNavList } from '@/components/SidebarNavItem';
 import { SidebarMoreMenu } from '@/components/SidebarMoreMenu';
 
+import { AnkhAccountMenu, AnkhAccountName, AnkhAccountRows } from '@/ankh/components/AnkhAccountMenu';
+import { useAnkhUser, useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { personPath } from '@/ankh/lib/paths';
 import { LoginFlow } from '@/components/auth/LoginFlow';
 import { FollowQRDialog } from '@/components/FollowQRDialog';
-import { useOnboarding } from '@/hooks/useOnboarding';
 import { useCurrentUserProfile } from '@/hooks/useCurrentUser';
 import { useLoggedInAccounts, type Account } from '@/hooks/useLoggedInAccounts';
 import { requestLogout } from '@/lib/logoutRequest';
@@ -54,9 +56,11 @@ export function LeftSidebar() {
   const visibleHiddenItems = hiddenItems;
 
   const hasUnread = useHasUnreadNotifications();
-  const userProfileUrl = useProfileUrl(user?.pubkey ?? '', metadata);
+  const nostrProfileUrl = useProfileUrl(user?.pubkey ?? '', metadata);
+  const { me } = useAnkhUser();
+  const front = useFrontProtocol();
+  const userProfileUrl = me && front === 'ankh' ? personPath(me) : nostrProfileUrl;
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
-  const { startSignup } = useOnboarding();
   const [accountPopoverOpen, setAccountPopoverOpen] = useState(false);
   const [followQROpen, setFollowQROpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -129,7 +133,7 @@ export function LeftSidebar() {
       </nav>
 
       {/* Logged-out join pill — same position as account button, pushed up from bottom */}
-      {!user && location.pathname !== '/' && (
+      {!front && location.pathname !== '/' && (
         <div className="pt-2 pb-1">
           <button
             onClick={() => setLoginDialogOpen(true)}
@@ -140,8 +144,22 @@ export function LeftSidebar() {
         </div>
       )}
 
-      {/* User profile at bottom */}
-      {user && currentUser && (
+      {/* User profile at bottom: Ankh's, or Nostr's, whichever is in front */}
+      {me && front === 'ankh' && (
+        <div className="pt-2">
+          <Popover open={accountPopoverOpen} onOpenChange={setAccountPopoverOpen}>
+            <PopoverTrigger asChild>
+              <button className="flex items-center gap-3 p-3 rounded-full hover:bg-secondary/60 transition-colors cursor-pointer w-full text-left bg-surface">
+                <AnkhAccountName identity={me} />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent side="top" align="start" sideOffset={8} className="w-[260px] p-0 rounded-2xl shadow-xl border border-border overflow-hidden">
+              <AnkhAccountMenu onDone={() => setAccountPopoverOpen(false)} onAddAccount={() => setLoginDialogOpen(true)} />
+            </PopoverContent>
+          </Popover>
+        </div>
+      )}
+      {front === 'nostr' && user && currentUser && (
         <div className="pt-2">
           <Popover open={accountPopoverOpen} onOpenChange={setAccountPopoverOpen}>
             <PopoverTrigger asChild>
@@ -299,6 +317,13 @@ export function LeftSidebar() {
                 </div>
               )}
 
+              {me && (
+                <>
+                  <MenuDivider className="mx-4" />
+                  <div className="py-1"><AnkhAccountRows all onDone={() => setAccountPopoverOpen(false)} /></div>
+                </>
+              )}
+
               <MenuDivider className="mx-4" />
 
               {/* Actions */}
@@ -321,7 +346,7 @@ export function LeftSidebar() {
         </div>
       )}
 
-      <LoginFlow isOpen={loginDialogOpen} onClose={() => setLoginDialogOpen(false)} onLogin={() => setLoginDialogOpen(false)} onSignupClick={startSignup} />
+      <LoginFlow isOpen={loginDialogOpen} onClose={() => setLoginDialogOpen(false)} onLogin={() => setLoginDialogOpen(false)} />
       <FollowQRDialog open={followQROpen} onOpenChange={setFollowQROpen} />
     </aside>
   );

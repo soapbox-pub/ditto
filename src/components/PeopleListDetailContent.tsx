@@ -52,6 +52,8 @@ import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { EditMembersDialog } from '@/components/EditMembersDialog';
 import { EditPeopleListDialog } from '@/components/EditPeopleListDialog';
 import { ComposeBox } from '@/components/ComposeBox';
+import { useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
+import type { FlatReply } from '@/lib/replyTree';
 import { FlatThreadedReplyList } from '@/components/ThreadedReplyList';
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
 import { PostActionBar } from '@/components/PostActionBar';
@@ -269,7 +271,7 @@ function PeopleListCommentsTab({
   commentsLoading,
 }: {
   event: NostrEvent;
-  orderedReplies: Array<{ reply: NostrEvent; firstSubReply?: NostrEvent }>;
+  orderedReplies: FlatReply[];
   commentsLoading: boolean;
 }) {
   return (
@@ -380,7 +382,7 @@ export function PeopleListDetailContent({ event }: { event: NostrEvent }) {
   // Comments (NIP-22 kind 1111, indexed by #A for replaceable / addressable roots)
   const { isMuted } = useMuteFilter();
   const { data: commentsData, isLoading: commentsLoading } = useComments(event, 500);
-  const orderedReplies = useMemo(() => {
+  const nostrReplies = useMemo(() => {
     const topLevel = commentsData?.topLevelComments ?? [];
     const filtered = topLevel.filter((r) => !isMuted(r));
     return [...filtered]
@@ -393,6 +395,7 @@ export function PeopleListDetailContent({ event }: { event: NostrEvent }) {
         };
       });
   }, [commentsData, isMuted]);
+  const orderedReplies = useWithAnkhReplies(event, nostrReplies, { newestFirst: true });
 
   // Follow state
   const followedPubkeys = useMemo(

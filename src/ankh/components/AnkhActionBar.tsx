@@ -1,0 +1,70 @@
+// What a reader can do with an Ankh record: Ditto's row of buttons under a post.
+
+import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { MessageCircle, MoreHorizontal } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { useIntl } from 'react-intl';
+
+import { AnimatedCount } from '@/components/AnimatedCount';
+import { RepostIcon } from '@/components/icons/RepostIcon';
+import { ReplyComposeModal } from '@/components/ReplyComposeModal';
+import { impactLight } from '@/lib/haptics';
+import { cn } from '@/lib/utils';
+
+import { useAnkhUser } from '../hooks/useAnkh';
+import { useAnkhStats } from '../hooks/useAnkhRecords';
+import { AnkhMoreMenu } from './AnkhMoreMenu';
+import { AnkhReactionButton } from './AnkhReactionButton';
+import { AnkhRepostMenu } from './AnkhRepostMenu';
+import { askForAnkh } from './askForAnkh';
+
+const BUTTON = 'flex items-center gap-1.5 p-2 rounded-full action-press text-muted-foreground can-hover:text-primary can-hover:bg-primary/10';
+
+export function AnkhActionBar({ record, className, children }: { record: AnkhRecord; className?: string; children?: ReactNode }) {
+  const intl = useIntl();
+  const { me } = useAnkhUser();
+  const stats = useAnkhStats(uriOf(record));
+  const [replying, setReplying] = useState(false);
+  const [quoting, setQuoting] = useState(false);
+  const [menu, setMenu] = useState(false);
+
+  return (
+    <>
+      <div className={cn('flex items-center gap-5', className)} onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          title={intl.formatMessage({ id: 'postActionBar.reply', defaultMessage: 'Reply' })}
+          className={BUTTON}
+          onClick={() => {
+            impactLight();
+            if (me) setReplying(true);
+            else askForAnkh();
+          }}
+        >
+          <MessageCircle className="size-5" />
+          <AnimatedCount value={stats.comments} className="text-sm" />
+        </button>
+        <AnkhRepostMenu of={record} onQuote={() => setQuoting(true)}>
+          {(isReposted: boolean) => (
+            <button
+              type="button"
+              className={cn('flex items-center gap-1.5 p-2 rounded-full action-press', isReposted ? 'text-accent can-hover:text-accent/80 can-hover:bg-accent/10' : 'text-muted-foreground can-hover:text-accent can-hover:bg-accent/10')}
+              title={isReposted ? intl.formatMessage({ id: 'postActionBar.undoRepost', defaultMessage: 'Undo repost' }) : intl.formatMessage({ id: 'postActionBar.repost', defaultMessage: 'Repost' })}
+            >
+              <RepostIcon className="size-5" />
+              <AnimatedCount value={stats.reposts} className="text-sm" />
+            </button>
+          )}
+        </AnkhRepostMenu>
+        <AnkhReactionButton to={record} reactionCount={stats.reactions} />
+        {children}
+        <button type="button" title={intl.formatMessage({ id: 'postActionBar.more', defaultMessage: 'More' })} className={BUTTON} onClick={() => setMenu(true)}>
+          <MoreHorizontal className="size-5" />
+        </button>
+      </div>
+      <AnkhMoreMenu record={record} open={menu} onOpenChange={setMenu} />
+      <ReplyComposeModal event={record} open={replying} onOpenChange={setReplying} />
+      <ReplyComposeModal quotedEvent={record} open={quoting} onOpenChange={setQuoting} />
+    </>
+  );
+}

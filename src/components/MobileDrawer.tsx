@@ -13,9 +13,11 @@ import { PortalContainerProvider } from '@/hooks/usePortalContainer';
 import { LoginArea } from '@/components/auth/LoginArea';
 import { LinkFooter } from '@/components/LinkFooter';
 import { EmojifiedText } from '@/components/CustomEmoji';
+import { AnkhAccountMenu, AnkhAccountName, AnkhAccountRows } from '@/ankh/components/AnkhAccountMenu';
+import { useAnkhUser, useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { personPath } from '@/ankh/lib/paths';
 import { LoginFlow } from '@/components/auth/LoginFlow';
 import { FollowQRDialog } from '@/components/FollowQRDialog';
-import { useOnboarding } from '@/hooks/useOnboarding';
 import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { useCurrentUserProfile } from '@/hooks/useCurrentUser';
 import { requestLogout } from '@/lib/logoutRequest';
@@ -65,7 +67,11 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
   const navigate = useNavigate();
   const { user, metadata, imeta, event: currentUserEvent } = useCurrentUserProfile();
   const currentUserAvatarShape = getAvatarShape(metadata);
-  const userProfileUrl = useProfileUrl(user?.pubkey ?? '', metadata);
+  const nostrProfileUrl = useProfileUrl(user?.pubkey ?? '', metadata);
+  const { me } = useAnkhUser();
+  const front = useFrontProtocol();
+  const onAnkh = front === 'ankh';
+  const userProfileUrl = me && onAnkh ? personPath(me) : nostrProfileUrl;
   const { otherUsers, setLogin } = useLoggedInAccounts();
   const { orderedItems, hiddenItems, addToSidebar, addDividerToSidebar, removeFromSidebar, updateSidebarOrder } = useFeedSettings();
   const { config } = useAppContext();
@@ -76,7 +82,6 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
   const [accountExpanded, setAccountExpanded] = useState(false);
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const [followQROpen, setFollowQROpen] = useState(false);
-  const { startSignup } = useOnboarding();
   const { theme, customTheme, themes } = useTheme();
 
   // NIP-38 status
@@ -167,7 +172,7 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
             <FormattedMessage id="mobileDrawer.title" defaultMessage="Navigation menu" />
           </SheetTitle>
 
-          {user ? (
+          {front ? (
             <div className="flex flex-col h-full relative">
               {/* User row with caret */}
               <button
@@ -175,6 +180,8 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                 className="flex items-center gap-3 px-3 hover:bg-secondary/60 transition-colors w-full text-left"
                 style={{ minHeight: `calc(3rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))`, paddingTop: `var(--safe-area-inset-top, env(safe-area-inset-top, 0px))` }}
               >
+                {me && onAnkh ? <AnkhAccountName identity={me} avatarClassName="size-7" /> : (
+                <>
                 <Avatar shape={currentUserAvatarShape} className="size-7 shrink-0">
                   <AvatarImage src={metadata?.picture} imeta={imeta?.picture} alt={displayName} />
                   <AvatarFallback className="bg-primary/20 text-primary text-xs">
@@ -188,9 +195,11 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                       : displayName}
                   </span>
                   {metadata?.nip05 && (
-                    <VerifiedNip05Text nip05={metadata.nip05} pubkey={user.pubkey} className="text-xs text-muted-foreground truncate" />
+                    <VerifiedNip05Text nip05={metadata.nip05} pubkey={user?.pubkey ?? ''} className="text-xs text-muted-foreground truncate" />
                   )}
                 </div>
+                </>
+                )}
                 {accountExpanded
                   ? <ChevronUp className="size-4 text-muted-foreground shrink-0 mr-1" />
                   : <ChevronDown className="size-4 text-muted-foreground shrink-0 mr-1" />
@@ -198,7 +207,8 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
               </button>
 
               {/* Expanded account actions */}
-              {accountExpanded && (
+              {accountExpanded && onAnkh && <AnkhAccountMenu showSelf={false} onDone={handleClose} onAddAccount={() => setLoginDialogOpen(true)} />}
+              {accountExpanded && !onAnkh && (
                 <div>
                   {/* Status editor */}
                   <div className="py-1">
@@ -308,6 +318,7 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                       </div>
                     </button>
                   ))}
+                  <AnkhAccountRows all onDone={handleClose} />
                   <button
                     onClick={() => { handleClose(); setFollowQROpen(true); }}
                     className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-4 px-2.5 py-2.5 text-sm font-normal text-muted-foreground hover:bg-secondary/60 transition-colors"
@@ -376,7 +387,7 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                 className="flex items-center gap-3 px-4 border-b border-border"
                 style={{ minHeight: `calc(3rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))`, paddingTop: `var(--safe-area-inset-top, env(safe-area-inset-top, 0px))` }}
               >
-                <LoginArea className="w-full flex" />
+                <LoginArea orAnkh className="w-full flex" />
               </div>
 
               {/* Nav items — scrollable */}
@@ -422,7 +433,6 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
         isOpen={loginDialogOpen}
         onClose={() => setLoginDialogOpen(false)}
         onLogin={() => setLoginDialogOpen(false)}
-        onSignupClick={startSignup}
       />
       <FollowQRDialog open={followQROpen} onOpenChange={setFollowQROpen} />
     </>

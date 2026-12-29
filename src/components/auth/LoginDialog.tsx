@@ -21,6 +21,8 @@ import {
   type NostrConnectParams,
   type NostrConnectStatus,
 } from '@/hooks/useLoginActions';
+import { isAnkhCredential, useAnkhLogin } from '@/ankh/hooks/useAnkhLogin';
+import { describeAnkhError } from '@/ankh/lib/errors';
 import { getNsecCredential } from '@/lib/credentialManager';
 import { lockedNcryptsec, recordNcryptsec, setKeyLock } from '@/lib/keyLock';
 import { decryptNcryptsec, looksLikeNcryptsec, NcryptsecError } from '@/lib/ncryptsec';
@@ -38,6 +40,10 @@ interface LoginDialogProps {
   onClose: () => void;
   onLogin: () => void;
   onSignupClick?: () => void;
+  /** Offers to log in to Ankh instead. */
+  onAnkhClick?: () => void;
+  /** Someone pasted an Ankh key, and is logged in to Ankh with it. Without this, only a Nostr account will do. */
+  onAnkhLogin?: () => void;
 }
 
 const validateNsec = (nsec: string) => {
@@ -59,7 +65,7 @@ const connectStatusLabel = (status: NostrConnectStatus | null, intl: IntlShape):
   }
 };
 
-const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, onSignupClick }) => {
+const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, onSignupClick, onAnkhClick, onAnkhLogin }) => {
   const { config } = useAppContext();
   const shareOrigin = useShareOrigin();
   const intl = useIntl();
@@ -91,6 +97,7 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, onS
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const login = useLoginActions();
+  const { enterWith: enterAnkhWith } = useAnkhLogin();
 
   // Keep stable refs to props/actions so the listening effect below doesn't
   // re-run on every parent render (parents typically pass inline arrow
@@ -274,12 +281,36 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, onS
     executeLogin(nsec, ncryptsec);
   };
 
-  // Submit the entered value — an nsec, an ncryptsec plus its password, or a
-  // bunker:// URI.
+  // An ankh-secret: or ankh-key: logs in to Ankh, though this is Nostr's dialog:
+  // whoever pastes one shouldn't have to know which dialog it goes in.
+  const executeAnkhLogin = async (credential: string) => {
+    if (!onAnkhLogin) {
+      setLoginError(intl.formatMessage({ id: 'login.error.needsNostr', defaultMessage: "That's an Ankh account, and this needs a Nostr one. Use an nsec, ncryptsec or bunker://." }));
+      return;
+    }
+    setIsLoggingIn(true);
+    setLoginError('');
+    try {
+      await enterAnkhWith(credential);
+      onAnkhLogin();
+      onClose();
+    } catch (error) {
+      setLoginError(describeAnkhError(intl, error));
+      setIsLoggingIn(false);
+    }
+  };
+
+  // Submit the entered value — an nsec, an ncryptsec plus its password, a
+  // bunker:// URI, or an Ankh secret or key.
   const handleLogin = () => {
     const value = loginInput.trim();
     if (!value) {
       setLoginError(intl.formatMessage({ id: 'login.error.empty', defaultMessage: 'Enter your secret key or bunker URI.' }));
+      return;
+    }
+
+    if (isAnkhCredential(value)) {
+      void executeAnkhLogin(value);
       return;
     }
 
@@ -309,7 +340,9 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, onS
     }
 
     if (!validateNsec(value)) {
-      setLoginError(intl.formatMessage({ id: 'login.error.invalidFormatEncrypted', defaultMessage: 'Enter a valid nsec1… or ncryptsec1… key, or a bunker://… URI.' }));
+      setLoginError(onAnkhLogin
+        ? intl.formatMessage({ id: 'login.error.invalidFormatWithAnkh', defaultMessage: 'Enter a valid nsec1… or ncryptsec1… key, a bunker://… URI, or an ankh-secret:… or ankh-key:….' })
+        : intl.formatMessage({ id: 'login.error.invalidFormatEncrypted', defaultMessage: 'Enter a valid nsec1… or ncryptsec1… key, or a bunker://… URI.' }));
       return;
     }
 
@@ -338,6 +371,9 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, onS
         // Put it in the field so the password prompt below it appears.
         setLoginInput(content.trim());
         setLoginError('');
+      } else if (content && isAnkhCredential(content)) {
+        setLoginInput(content.trim());
+        void executeAnkhLogin(content);
       } else {
         setLoginError(intl.formatMessage({ id: 'login.error.invalidFile', defaultMessage: 'File does not contain a valid secret key.' }));
       }
@@ -564,6 +600,14 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, onS
 
               <SignerSuggestion />
             </form>
+          )}
+
+          {onAnkhClick && !connectError && !showProgressView && !showQr && (
+            <div className='flex justify-center'>
+              <Button type='button' variant='link' size='sm' className='text-muted-foreground' disabled={isLoggingIn} onClick={onAnkhClick}>
+                <FormattedMessage id="login.ankh" defaultMessage="Log in with Ankh" />
+              </Button>
+            </div>
           )}
         </div>
       </DialogContent>

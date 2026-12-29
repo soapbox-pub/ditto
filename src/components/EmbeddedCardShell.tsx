@@ -43,12 +43,73 @@ export function EmbeddedCardShell({
   children,
 }: EmbeddedCardShellProps) {
   const intl = useIntl();
-  const { onClick: openCard, onAuxClick: auxOpenCard } = useOpenPost(`/${navigateTo}`);
   const author = useAuthor(pubkey);
   const metadata = author.data?.metadata;
   const avatarShape = getAvatarShape(metadata);
   const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
   const profileUrl = useProfileUrl(pubkey, metadata);
+
+  return (
+    <EmbeddedCardFrame
+      to={`/${navigateTo}`}
+      createdAt={createdAt}
+      className={className}
+      author={author.isLoading ? (
+        <>
+          <Skeleton className="size-5 rounded-full shrink-0" />
+          <Skeleton className="h-3.5 w-24" />
+        </>
+      ) : (
+        <>
+          <MaybeProfileHoverCard pubkey={pubkey} disabled={disableHoverCards}>
+            <Link
+              to={profileUrl}
+              className="shrink-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Avatar shape={avatarShape} className="size-5">
+                <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
+                <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
+                  {displayName[0]?.toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+            </Link>
+          </MaybeProfileHoverCard>
+
+          <MaybeProfileHoverCard pubkey={pubkey} disabled={disableHoverCards}>
+            <Link
+              to={profileUrl}
+              className="text-sm font-semibold truncate hover:underline min-w-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {author.data?.event ? (
+                <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
+              ) : displayName}
+            </Link>
+          </MaybeProfileHoverCard>
+        </>
+      )}
+    >
+      {children}
+    </EmbeddedCardFrame>
+  );
+}
+
+interface EmbeddedCardFrameProps {
+  /** Path that the card opens. */
+  to: string;
+  /** The author's picture (20px) and name. */
+  author: ReactNode;
+  /** Unix seconds. */
+  createdAt: number;
+  className?: string;
+  children: ReactNode;
+}
+
+/** The card itself, whichever protocol what's in it comes from. */
+export function EmbeddedCardFrame({ to, author, createdAt, className, children }: EmbeddedCardFrameProps) {
+  const intl = useIntl();
+  const { onClick: openCard, onAuxClick: auxOpenCard } = useOpenPost(to);
 
   return (
     <div
@@ -78,41 +139,7 @@ export function EmbeddedCardShell({
       <div className="px-3 py-2 space-y-1">
         {/* Author row */}
         <div className="flex items-center gap-2 min-w-0">
-          {author.isLoading ? (
-            <>
-              <Skeleton className="size-5 rounded-full shrink-0" />
-              <Skeleton className="h-3.5 w-24" />
-            </>
-          ) : (
-            <>
-              <MaybeProfileHoverCard pubkey={pubkey} disabled={disableHoverCards}>
-                <Link
-                  to={profileUrl}
-                  className="shrink-0"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Avatar shape={avatarShape} className="size-5">
-                    <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-                    <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                      {displayName[0]?.toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                </Link>
-              </MaybeProfileHoverCard>
-
-              <MaybeProfileHoverCard pubkey={pubkey} disabled={disableHoverCards}>
-                <Link
-                  to={profileUrl}
-                  className="text-sm font-semibold truncate hover:underline min-w-0"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {author.data?.event ? (
-                    <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
-                  ) : displayName}
-                </Link>
-              </MaybeProfileHoverCard>
-            </>
-          )}
+          {author}
 
           <span className="text-xs text-muted-foreground shrink-0">
             · {timeAgo(createdAt, intl)}

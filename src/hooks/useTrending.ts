@@ -1,4 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { useAnkhTally, type Stats as AnkhStats } from '@/ankh/hooks/useAnkhRecords';
+import { tryUriOfEvent } from '@/ankh/lib/subject';
 import { useNostr } from '@nostrify/react';
 import { useQuery, useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import type { NostrEvent } from '@nostrify/nostrify';
@@ -329,7 +331,7 @@ export function useEventStats(eventId: string | undefined, event?: NostrEvent) {
   // The user's own reactions, reposts, and replies the provider hasn't counted yet.
   const pendingVersion = useSyncExternalStore(subscribePendingStats, getPendingStatsVersion);
 
-  const data = useMemo<EventStats>(() => {
+  const nostrStats = useMemo<EventStats>(() => {
     const computedAt = source.data?.computedAt;
     const pending = (field: StatField) =>
       getPendingDelta(eventId, field, computedAt) + getPendingDelta(addr, field, computedAt);
@@ -351,7 +353,17 @@ export function useEventStats(eventId: string | undefined, event?: NostrEvent) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.data, eventId, addr, pendingVersion]);
 
-  return { data, isLoading: source.isLoading };
+  // What people did with it on Ankh counts too.
+  const ankhUri = useMemo(() => (event ? tryUriOfEvent(event) : undefined), [event]);
+  const ankh = useAnkhTally(ankhUri);
+  const data = useMemo(() => withAnkh(nostrStats, ankh), [nostrStats, ankh]);
+
+  return { data, isLoading: source.isLoading, ankh };
+}
+
+function withAnkh(stats: EventStats, ankh: AnkhStats): EventStats {
+  if (!ankh.comments && !ankh.reposts && !ankh.reactions) return stats;
+  return { ...stats, replies: stats.replies + ankh.comments, reposts: stats.reposts + ankh.reposts, reactions: stats.reactions + ankh.reactions };
 }
 
 /** A count a view took from the events it fetched itself. */
@@ -380,30 +392,30 @@ export interface LiveEventCounts {
  * provider's; their replies are put straight into the thread.
  */
 export function useLiveEventStats(event: NostrEvent, live: LiveEventCounts | undefined) {
-  const { data: stats, isLoading } = useEventStats(event.id, event);
+  const { data: stats, isLoading, ankh } = useEventStats(event.id, event);
   const addr = getAddrString(event);
   const pendingVersion = useSyncExternalStore(subscribePendingStats, getPendingStatsVersion);
 
   const data = useMemo<EventStats>(() => {
     if (!live) return stats;
     const fetchedAt = Math.floor(live.fetchedAt / 1000);
-    const pick = (provider: number, counted: LiveCount | undefined, field?: StatField) => {
+    const pick = (provider: number, counted: LiveCount | undefined, onAnkh: number, field?: StatField) => {
       if (!counted) return provider;
       const pending = field
         ? getPendingDelta(event.id, field, fetchedAt) + getPendingDelta(addr, field, fetchedAt)
         : 0;
-      const count = Math.max(0, counted.count + pending);
+      const count = Math.max(0, counted.count + pending) + onAnkh;
       return counted.truncated ? Math.max(count, provider) : count;
     };
     return {
       ...stats,
-      replies: pick(stats.replies, live.replies),
-      reposts: pick(stats.reposts, live.reposts, 'repostCount'),
-      reactions: pick(stats.reactions, live.reactions, 'reactionCount'),
+      replies: pick(stats.replies, live.replies, 0),
+      reposts: pick(stats.reposts, live.reposts, ankh.reposts, 'repostCount'),
+      reactions: pick(stats.reactions, live.reactions, ankh.reactions, 'reactionCount'),
     };
     // pendingVersion: recompute when the pending stats change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stats, live, event.id, addr, pendingVersion]);
+  }, [stats, live, ankh, event.id, addr, pendingVersion]);
 
   return { data, isLoading };
 }

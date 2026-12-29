@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ComposeBox } from '@/components/ComposeBox';
 import { NoteCard } from '@/components/NoteCard';
+import { useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
+import type { FlatReply } from '@/lib/replyTree';
 import { FlatThreadedReplyList } from '@/components/ThreadedReplyList';
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
@@ -117,7 +119,7 @@ export function BadgeDetailContent({ event }: { event: NostrEvent }) {
   const { isMuted } = useMuteFilter();
   const { data: commentsData, isLoading: commentsLoading } = useComments(event, 500);
 
-  const orderedReplies = useMemo(() => {
+  const nostrReplies = useMemo(() => {
     const topLevel = commentsData?.topLevelComments ?? [];
     const filtered = topLevel.filter((r) => !isMuted(r));
     return [...filtered]
@@ -130,6 +132,7 @@ export function BadgeDetailContent({ event }: { event: NostrEvent }) {
         };
       });
   }, [commentsData, isMuted]);
+  const orderedReplies = useWithAnkhReplies(event, nostrReplies, { newestFirst: true });
 
   if (!badge) return null;
 
@@ -464,7 +467,7 @@ function HoldersFeedTab({ awardedPubkeys, awardsLoading }: {
 
 function CommentsTab({ event, orderedReplies, commentsLoading }: {
   event: NostrEvent;
-  orderedReplies: Array<{ reply: NostrEvent; firstSubReply?: NostrEvent }>;
+  orderedReplies: FlatReply[];
   commentsLoading: boolean;
 }) {
   return (

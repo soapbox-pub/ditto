@@ -1,0 +1,80 @@
+// Files that records name. The engine fetches each and checks that it's the
+// one its author named before anything here shows it.
+
+import { b64u } from '@ankh/ref/codec';
+import { useQuery } from '@tanstack/react-query';
+import { ImageOff } from 'lucide-react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { thumbHashToDataURL } from 'thumbhash';
+
+import { useInView } from '@/hooks/useInView';
+import { cn } from '@/lib/utils';
+
+import { engine } from '../engine';
+import type { FileRef } from '../engine/types';
+import type { PictureBody } from '../lib/bodies';
+
+/** The types of picture that a browser only ever draws: an SVG could hold more than that. */
+const DRAWN = /^image\/(?:webp|png|jpeg|gif|avif|bmp)$/;
+
+/** A file's checked bytes, as a URL to show them from. */
+export function useAnkhFile(file: FileRef | undefined, enabled = true) {
+  const { data, isError, isFetching } = useQuery({
+    queryKey: ['ankh', 'file', file?.cid ?? '', file?.secret ?? ''],
+    queryFn: () => engine.file({ url: file!.url, cid: file!.cid, size: file!.size, type: file!.type, ...(file!.secret ? { secret: file!.secret } : {}) }),
+    enabled: enabled && !!file,
+    staleTime: Infinity,
+    retry: 1,
+  });
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!data) return;
+    const made = URL.createObjectURL(data);
+    setUrl(made);
+    return () => {
+      URL.revokeObjectURL(made);
+      setUrl(undefined);
+    };
+  }, [data]);
+  return { url, blob: data, isError, isFetching };
+}
+
+/** The blur that stands for a picture until it's there. */
+export function useThumbhash(hash: string | undefined): string | undefined {
+  return useMemo(() => {
+    if (!hash) return undefined;
+    try {
+      return thumbHashToDataURL(b64u.decode(hash));
+    } catch {
+      return undefined;
+    }
+  }, [hash]);
+}
+
+interface AnkhPictureProps {
+  picture: PictureBody;
+  className?: string;
+  /** Keeps the picture's own proportions, up to this height. Otherwise it fills its box. */
+  maxHeight?: string;
+}
+
+export function AnkhPicture({ picture, className, maxHeight }: AnkhPictureProps) {
+  const { ref, inView } = useInView({ rootMargin: '600px' });
+  const drawable = DRAWN.test(picture.type);
+  const { url, isError } = useAnkhFile(picture, inView && drawable);
+  const blur = useThumbhash(picture.thumbhash);
+  const style: CSSProperties = {
+    ...(blur ? { backgroundImage: `url("${blur}")`, backgroundSize: 'cover' } : {}),
+    ...(maxHeight ? { aspectRatio: `${picture.width} / ${picture.height}`, maxHeight } : {}),
+  };
+  return (
+    <div ref={ref} className={cn('relative overflow-hidden bg-muted', className)} style={style}>
+      {url && <img src={url} alt={picture.alt ?? ''} decoding="async" className="absolute inset-0 size-full object-cover motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200" />}
+      {(isError || !drawable) && (
+        <span className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+          <ImageOff className="size-5" aria-hidden />
+        </span>
+      )}
+    </div>
+  );
+}

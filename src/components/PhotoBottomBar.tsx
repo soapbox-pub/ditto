@@ -73,9 +73,6 @@ export function PhotoBottomBar({ event }: PhotoBottomBarProps) {
           {/* Actions */}
           <div className="flex items-center ml-auto shrink-0">
             <ReactionButton
-              eventId={event.id}
-              eventPubkey={event.pubkey}
-              eventKind={event.kind}
               reactedEvent={event}
               reactionCount={stats?.reactions}
               filledHeart

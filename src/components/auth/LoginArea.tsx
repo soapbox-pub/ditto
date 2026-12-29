@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Button } from '@/components/ui/button.tsx';
 import { LoginFlow } from './LoginFlow';
+import { NostrLoginFlow } from './NostrLoginFlow';
 import { useLoggedInAccounts } from '@/hooks/useLoggedInAccounts';
 import { AccountSwitcher } from './AccountSwitcher';
 import { useOnboarding } from '@/hooks/useOnboarding';
@@ -12,12 +13,15 @@ import { cn } from '@/lib/utils';
 
 export interface LoginAreaProps {
   className?: string;
+  /** An account on Ankh will do too. By default it's only Nostr, as what asks for this needs a Nostr account. */
+  orAnkh?: boolean;
 }
 
-export function LoginArea({ className }: LoginAreaProps) {
+export function LoginArea({ className, orAnkh = false }: LoginAreaProps) {
   const { currentUser } = useLoggedInAccounts();
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
-  const { startSignup } = useOnboarding();
+  const { startSignup, startNostrSignup } = useOnboarding();
+  const signUp = orAnkh ? startSignup : startNostrSignup;
 
   const handleLogin = () => {
     setLoginDialogOpen(false);
@@ -35,7 +39,7 @@ export function LoginArea({ className }: LoginAreaProps) {
           >
             <span className='truncate'><FormattedMessage id="loginArea.logIn" defaultMessage="Log in" /></span>
           </Button><Button
-            onClick={startSignup}
+            onClick={signUp}
             variant="outline"
             className="flex items-center gap-2 px-4 py-2 rounded-full font-medium transition-all"
           >
@@ -44,12 +48,16 @@ export function LoginArea({ className }: LoginAreaProps) {
         </div>
       )}
 
-      <LoginFlow
-        isOpen={loginDialogOpen}
-        onClose={() => setLoginDialogOpen(false)}
-        onLogin={handleLogin}
-        onSignupClick={startSignup}
-      />
+      {orAnkh ? (
+        <LoginFlow isOpen={loginDialogOpen} onClose={() => setLoginDialogOpen(false)} onLogin={handleLogin} />
+      ) : (
+        <NostrLoginFlow
+          isOpen={loginDialogOpen}
+          onClose={() => setLoginDialogOpen(false)}
+          onLogin={handleLogin}
+          onSignupClick={startNostrSignup}
+        />
+      )}
     </div>
   );
 }

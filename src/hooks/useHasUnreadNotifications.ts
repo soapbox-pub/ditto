@@ -3,6 +3,8 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { useNostr } from '@nostrify/react';
 import { type InfiniteData, type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useAnkhNotifications } from '@/ankh/hooks/useAnkhNotifications';
+
 import { useCurrentUser } from './useCurrentUser';
 import { useEncryptedSettings } from './useEncryptedSettings';
 import { useFollowList } from './useFollowActions';
@@ -45,7 +47,8 @@ function loadedTextNotifications(queryClient: QueryClient, pubkey: string): Nost
 }
 
 /**
- * Lightweight hook that checks whether the user has any unread notifications.
+ * Lightweight hook that checks whether the user has any unread notifications,
+ * on Ankh or Nostr. What follows is about Nostr's.
  * Fetches a small batch of events newer than the read cursor (using `since` to
  * filter at the relay level) — cheaper than the full notification list, but a
  * batch rather than a single event so likely-spam floods can be detected.
@@ -70,6 +73,7 @@ function loadedTextNotifications(queryClient: QueryClient, pubkey: string): Nost
  * Use `useNotifications` on the actual notifications page where the full list is needed.
  */
 export function useHasUnreadNotifications(): boolean {
+  const { hasUnread: onAnkh } = useAnkhNotifications();
   const { nostr } = useNostr();
   const queryClient = useQueryClient();
   const { store } = useNostrStorage();
@@ -182,5 +186,5 @@ export function useHasUnreadNotifications(): boolean {
     placeholderData: (prev) => prev,
   });
 
-  return hasUnread;
+  return hasUnread || onAnkh;
 }

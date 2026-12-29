@@ -4,6 +4,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
 import * as nip19 from '@/lib/nip19';
 
+import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { useAnkhActions } from '@/ankh/hooks/useAnkhActions';
+import { useAnkhMutes } from '@/ankh/hooks/useAnkhMutes';
+import { nostrEventUri, nostrPersonUri } from '@/ankh/lib/subject';
 import { useCurrentUser } from './useCurrentUser';
 import { useNostrPublish } from './useNostrPublish';
 import { useNostrStorage } from './useNostrStorage';
@@ -125,6 +129,16 @@ function muteItemToTag(item: MuteListItem): string[] {
   return [name, item.value];
 }
 
+/** What Ankh calls something muted, if it can be muted there. */
+function ankhUriOf({ type, value }: MuteListItem): string | undefined {
+  if (type === 'pubkey') {
+    const pubkey = normalizePubkey(value);
+    return pubkey && nostrPersonUri(pubkey);
+  }
+  const id = type === 'thread' ? normalizeEventId(value) : undefined;
+  return id && nostrEventUri(id);
+}
+
 /** Deduplicated mute items from both halves of a list. */
 function itemsFromContents(contents: Nip51ListContents): MuteListItem[] {
   const seen = new Set<string>();
@@ -157,6 +171,10 @@ export function useMuteList() {
   const queryClient = useQueryClient();
   const { mutateAsync: publishEvent } = useNostrPublish();
   const { store } = useNostrStorage();
+  // Nostr people and threads can be muted by Ankh records as well.
+  const front = useFrontProtocol();
+  const { nostr: ankhItems, mutesOf } = useAnkhMutes();
+  const ankh = useAnkhActions();
   const cacheKey = getMuteCacheKey(config.appId);
 
   // Placeholder from localStorage so mutes apply immediately on page load.
@@ -220,6 +238,12 @@ export function useMuteList() {
     placeholderData: cachedItems,
   });
 
+  /** Both protocols' mutes, for the filters. */
+  const allItems = useMemo(() => {
+    const own = muteItems.data ?? EMPTY_MUTE_ITEMS;
+    return ankhItems.length > 0 ? [...own, ...ankhItems] : own;
+  }, [muteItems.data, ankhItems]);
+
   /**
    * Read-modify-write the mute list in its current mode (public or private,
    * see `nip51List`). Returns the resulting items, which are applied to the
@@ -271,6 +295,9 @@ export function useMuteList() {
   // Add item to mute list
   const addMute = useMutation({
     mutationFn: async (item: MuteListItem) => {
+      // Ankh mutes what has a URI, so a word or hashtag stays with Nostr.
+      const ankhUri = front === 'ankh' ? ankhUriOf(item) : undefined;
+      if (ankhUri) return ankh.mute(ankhUri);
       if (!user) throw new Error('User not logged in');
 
       // Normalize the value based on type. Throw on unrecognisable input
@@ -302,6 +329,12 @@ export function useMuteList() {
   // Remove item from mute list
   const removeMute = useMutation({
     mutationFn: async (item: MuteListItem) => {
+      const ankhUri = ankhUriOf(item);
+      const onAnkh = ankhUri ? mutesOf(ankhUri) : [];
+      if (onAnkh.length > 0) {
+        await ankh.unmute(onAnkh);
+        if (!(muteItems.data ?? []).some((i) => i.type === item.type && i.value === item.value)) return;
+      }
       if (!user) throw new Error('User not logged in');
       const target = muteItemToTag(item);
 
@@ -321,6 +354,11 @@ export function useMuteList() {
   // Returns the count of pubkeys newly muted (excluding ones already muted).
   const muteManyPubkeys = useMutation<number, Error, string[]>({
     mutationFn: async (pubkeys: string[]): Promise<number> => {
+      if (front === 'ankh') {
+        const more = [...new Set(pubkeys.map(normalizePubkey))].filter((pk): pk is string => !!pk && !isMuted('pubkey', pk));
+        for (const pk of more) await ankh.mute(nostrPersonUri(pk));
+        return more.length;
+      }
       if (!user) throw new Error('User not logged in');
 
       // Normalize + dedupe input — drop entries we can't recognise.
@@ -372,37 +410,37 @@ export function useMuteList() {
 
   // Check if a specific item is muted
   const isMuted = (type: MuteListItem['type'], value: string): boolean => {
-    const items = muteItems.data || [];
+    const items = allItems;
     return items.some((item) => item.type === type && item.value === value);
   };
 
   // Get all muted pubkeys
   const mutedPubkeys = (): string[] => {
-    const items = muteItems.data || [];
+    const items = allItems;
     return items.filter((item) => item.type === 'pubkey').map((item) => item.value);
   };
 
   // Get all muted hashtags
   const mutedHashtags = (): string[] => {
-    const items = muteItems.data || [];
+    const items = allItems;
     return items.filter((item) => item.type === 'hashtag').map((item) => item.value);
   };
 
   // Get all muted words
   const mutedWords = (): string[] => {
-    const items = muteItems.data || [];
+    const items = allItems;
     return items.filter((item) => item.type === 'word').map((item) => item.value);
   };
 
   // Get all muted threads
   const mutedThreads = (): string[] => {
-    const items = muteItems.data || [];
+    const items = allItems;
     return items.filter((item) => item.type === 'thread').map((item) => item.value);
   };
 
   return {
     muteList: query.data,
-    muteItems: muteItems.data ?? EMPTY_MUTE_ITEMS,
+    muteItems: allItems,
     isLoading: query.isLoading || muteItems.isLoading,
     isError: query.isError || muteItems.isError,
     error: query.error || muteItems.error,

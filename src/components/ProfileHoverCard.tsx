@@ -185,6 +185,11 @@ const CLOSE_DELAY_MS = 150;
  * after a grace period, and never move focus.
  */
 export function ProfileHoverCard({ pubkey, children, asChild }: ProfileHoverCardProps) {
+  return <HoverCardTrigger card={<ProfileHoverCardBody pubkey={pubkey} />} asChild={asChild}>{children}</HoverCardTrigger>;
+}
+
+/** The same for any protocol's people: `card` mounts when it opens. */
+export function HoverCardTrigger({ card, children, asChild }: Omit<ProfileHoverCardProps, 'pubkey'> & { card: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -235,7 +240,7 @@ export function ProfileHoverCard({ pubkey, children, asChild }: ProfileHoverCard
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        <ProfileHoverCardBody pubkey={pubkey} />
+        {card}
       </AnchoredPopover>
     </>
   );

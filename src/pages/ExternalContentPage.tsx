@@ -12,6 +12,8 @@ import { getAvatarShape } from '@/lib/avatarShape';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
+import type { FlatReply } from '@/lib/replyTree';
 import { FlatThreadedReplyList } from '@/components/ThreadedReplyList';
 import { ComposeBox } from '@/components/ComposeBox';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
@@ -269,7 +271,7 @@ export function ExternalContentView({ uri, focusedEventId }: ExternalContentView
   const { data: commentsData, isLoading: commentsLoading } = useComments(commentRoot, 500);
 
   // Build a reply tree: direct replies each paired with their first sub-reply.
-  const orderedReplies = useMemo(() => {
+  const nostrReplies = useMemo(() => {
     const topLevel = commentsData?.topLevelComments ?? [];
     const filteredTopLevel = topLevel.filter((r) => !isMuted(r));
 
@@ -288,6 +290,7 @@ export function ExternalContentView({ uri, focusedEventId }: ExternalContentView
       };
     });
   }, [commentsData, isMuted, content?.type]);
+  const orderedReplies = useWithAnkhReplies(commentRoot, nostrReplies, { newestFirst: content?.type === 'iso3166' });
 
   // FAB opens the comment compose dialog
   const [composeOpen, setComposeOpen] = useState(false);
@@ -385,7 +388,7 @@ export function ExternalContentView({ uri, focusedEventId }: ExternalContentView
 /** Props shared by the comments section (both standalone and inside a tab). */
 interface ExternalCommentsSectionProps {
   commentRoot: URL | `#${string}` | undefined;
-  orderedReplies: Array<{ reply: NostrEvent; firstSubReply?: NostrEvent }>;
+  orderedReplies: FlatReply[];
   commentsLoading: boolean;
   /** Highlight the comment matching this id within the thread, if present. */
   focusedEventId?: string;
@@ -454,7 +457,7 @@ function CommentsEmptyState() {
 interface BookContentTabsProps {
   isbn: string;
   commentRoot: URL | `#${string}` | undefined;
-  orderedReplies: Array<{ reply: NostrEvent; firstSubReply?: NostrEvent }>;
+  orderedReplies: FlatReply[];
   commentsLoading: boolean;
   focusedEventId?: string;
 }

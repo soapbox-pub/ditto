@@ -6,6 +6,7 @@ import { DiscoverSortButton } from '@/components/DiscoverSortMenu';
 import { KindInfoButton } from '@/components/KindInfoButton';
 import { PageHeader } from '@/components/PageHeader';
 import { useAppContext } from '@/hooks/useAppContext';
+import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { EXTRA_KINDS, type ExtraKindDef } from '@/lib/extraKinds';
@@ -47,6 +48,7 @@ export function KindFeedPage({ kind, title: titleProp, icon, emptyMessage, kindD
   const intl = useIntl();
   const { config } = useAppContext();
   const { user } = useCurrentUser();
+  const front = useFrontProtocol();
   const title = typeof titleProp === 'string' ? titleProp : intl.formatMessage(titleProp);
   // Key tab persistence off the English title so it doesn't change with the locale.
   const defaultFeedId = (typeof titleProp === 'string' ? titleProp : String(titleProp.defaultMessage ?? titleProp.id)).toLowerCase();
@@ -67,7 +69,7 @@ export function KindFeedPage({ kind, title: titleProp, icon, emptyMessage, kindD
   });
 
   const fabClick = onFabClick ?? (!fabHref && resolvedDef ? () => setInfoOpen(true) : undefined);
-  useLayoutOptions({ showFAB, fabKind: primaryKind, fabHref, onFabClick: fabClick, hasSubHeader: !!user });
+  useLayoutOptions({ showFAB, fabKind: primaryKind, fabHref, onFabClick: fabClick, hasSubHeader: !!user || !!front });
 
   const kinds = Array.isArray(kind) ? kind : [kind];
 

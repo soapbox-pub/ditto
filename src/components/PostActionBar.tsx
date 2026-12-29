@@ -88,9 +88,6 @@ export function PostActionBar({
 
       {/* React */}
       <ReactionButton
-        eventId={event.id}
-        eventPubkey={event.pubkey}
-        eventKind={event.kind}
         reactedEvent={event}
         reactionCount={stats?.reactions}
       />

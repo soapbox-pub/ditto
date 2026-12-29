@@ -3,6 +3,8 @@ import { FormattedMessage } from 'react-intl';
 import { Plus, Check, Loader2 } from 'lucide-react';
 import { useNostr } from '@nostrify/react';
 import { useInfiniteQuery, type InfiniteData, type QueryKey } from '@tanstack/react-query';
+import { AnkhFeedCard } from '@/ankh/components/AnkhRecordCard';
+import { useAnkhTopicFeed } from '@/ankh/hooks/useAnkhFeed';
 import { NoteCard } from '@/components/NoteCard';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { Button } from '@/components/ui/button';
@@ -13,6 +15,7 @@ import { useFeedSettings } from '@/hooks/useFeedSettings';
 import { useInterests } from '@/hooks/useInterests';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
+import { useMixedFeed } from '@/hooks/useMixedFeed';
 import { usePageRefresh } from '@/hooks/usePageRefresh';
 import { getEnabledFeedKinds } from '@/lib/extraKinds';
 import { getPaginationCursor, isRepostKind } from '@/lib/feedUtils';
@@ -23,6 +26,9 @@ import { containsBlockedTerm } from '@/lib/blockedTerms';
 import { isHiddenFromPublicFeeds } from '@/lib/nsfw';
 
 const PAGE_SIZE = 20;
+const NO_EVENTS: NostrEvent[] = [];
+const eventTime = (event: NostrEvent) => event.created_at * 1000;
+const eventKey = (event: NostrEvent) => event.id;
 
 interface TagFeedPageProps {
   /** The tag value to filter by. */
@@ -88,7 +94,9 @@ export function TagFeedPage({
     () => ['tag-feed', filterKey, tagFilterValuesKey, kindsKey],
     [filterKey, tagFilterValuesKey, kindsKey],
   );
-  const handleRefresh = usePageRefresh(queryKey);
+  const handleRefresh = usePageRefresh([queryKey, ['ankh', 'feed']]);
+  // Ankh marks what a post is about, but not where it is.
+  const ankhFeed = useAnkhTopicFeed(filterKey === '#t' ? tag : undefined);
 
   const {
     data,
@@ -117,13 +125,6 @@ export function TagFeedPage({
     enabled: tagFilterValues.length > 0 && !containsBlockedTerm(tag),
   });
 
-  const { scrollRef } = useInfiniteScroll({
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-    pageCount: data?.pages.length,
-  });
-
   const filteredEvents = useMemo(() => {
     if (!data) return undefined;
     const seen = new Set<string>();
@@ -133,6 +134,12 @@ export function TagFeedPage({
       return !isMuted(e) && !isHiddenFromPublicFeeds(e);
     });
   }, [data, isMuted]);
+  const mixed = useMixedFeed(
+    { items: filteredEvents ?? NO_EVENTS, timeOf: eventTime, keyOf: eventKey, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: data?.pages.length ?? 0 },
+    ankhFeed,
+    search ? 'turns' : 'time',
+  );
+  const { scrollRef } = useInfiniteScroll(mixed);
 
   return (
     <main className="">
@@ -160,14 +167,14 @@ export function TagFeedPage({
       </PageHeader>
 
       <PullToRefresh onRefresh={handleRefresh}>
-        {isLoading ? (
+        {(isLoading || ankhFeed.isLoading) && mixed.items.length === 0 ? (
           <FeedSkeleton />
-        ) : filteredEvents && filteredEvents.length > 0 ? (
+        ) : mixed.items.length > 0 ? (
           <div>
-            {filteredEvents.map((event) => <NoteCard key={event.id} event={event} />)}
-            {hasNextPage && (
+            {mixed.items.map((row) => row.protocol === 'ankh' ? <AnkhFeedCard key={row.key} item={row.item} /> : <NoteCard key={row.key} event={row.item} />)}
+            {mixed.hasNextPage && (
               <div ref={scrollRef} className="py-4">
-                {isFetchingNextPage && (
+                {mixed.isFetchingNextPage && (
                   <div className="flex justify-center">
                     <Loader2 className="size-5 animate-spin text-muted-foreground" />
                   </div>

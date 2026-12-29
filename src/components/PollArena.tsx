@@ -1,16 +1,11 @@
-import { profileName } from '@/lib/getDisplayName';
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { PollOptionImages, PollOptionZoomButton, pollTileGridClass } from '@/components/PollOptionLabel';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import type { PollOption, PollVote, VoterAvatarComponent } from '@/components/PollView';
 import { useInView } from '@/hooks/useInView';
-import { getAvatarShape } from '@/lib/avatarShape';
-import type { PollOptionLabelParts } from '@/lib/pollOptions';
 import { cn } from '@/lib/utils';
-import { useAuthors, type AuthorData } from '@/hooks/useAuthors';
-import type { NostrEvent } from '@nostrify/nostrify';
 
 /**
  * "Everybody Votes"-style poll results in CSS 3D: every voter is a little
@@ -26,17 +21,15 @@ import type { NostrEvent } from '@nostrify/nostrify';
  * other; the 3D is in the floor, the depth sorting and the running.
  */
 
-type ArenaOption = PollOptionLabelParts & { id: string };
-
 interface PollArenaProps {
-  options: ArenaOption[];
+  options: PollOption[];
   /** The poll's tags, for custom emoji in option labels. */
   tags: string[][];
-  votes: NostrEvent[];
+  votes: PollVote[];
   tally: Map<string, number>;
   totalVotes: number;
-  pollType: string;
-  userPubkey?: string;
+  me?: string;
+  VoterAvatar: VoterAvatarComponent;
   /** Open the voters modal, optionally filtered to one option. */
   onOpenVoters: (optionId: string | null) => void;
 }
@@ -117,13 +110,6 @@ function frac(n: number): number {
   return n - Math.floor(n);
 }
 
-/** Option IDs a vote counts toward, following the same rules as the tally. */
-function votedOptionIds(vote: NostrEvent, pollType: string): string[] {
-  const ids = vote.tags.filter(([n]) => n === 'response').map(([, id]) => id).filter(Boolean);
-  if (pollType === 'singlechoice') return ids.slice(0, 1);
-  return [...new Set(ids)];
-}
-
 /** A spot on the floor: x is left→right, z is far→near, both centered on the floor. */
 interface FloorPoint {
   x: number;
@@ -132,7 +118,7 @@ interface FloorPoint {
 
 interface Placement extends FloorPoint {
   key: string;
-  pubkey: string;
+  voter: string;
   optionIndex: number;
 }
 
@@ -199,8 +185,8 @@ export function PollArena({
   votes,
   tally,
   totalVotes,
-  pollType,
-  userPubkey,
+  me,
+  VoterAvatar,
   onOpenVoters,
 }: PollArenaProps) {
   const intl = useIntl();
@@ -254,14 +240,14 @@ export function PollArena({
 
     // You first, then oldest votes, so newcomers join the back of the
     // crowd instead of reshuffling it.
-    const groups: NostrEvent[][] = options.map(() => []);
+    const groups: PollVote[][] = options.map(() => []);
     const sorted = [...votes].sort((a, b) => {
-      if (a.pubkey === userPubkey) return -1;
-      if (b.pubkey === userPubkey) return 1;
-      return a.created_at - b.created_at;
+      if (a.voter === me) return -1;
+      if (b.voter === me) return 1;
+      return a.votedAt - b.votedAt;
     });
     for (const vote of sorted) {
-      for (const id of votedOptionIds(vote, pollType)) {
+      for (const id of vote.optionIds) {
         const idx = optionIndex.get(id);
         if (idx !== undefined) groups[idx].push(vote);
       }
@@ -276,20 +262,16 @@ export function PollArena({
     const edge = FLOOR_W * 0.4;
     const result: Placement[] = [];
     visible.forEach((group, idx) => {
-      const keys = group.map((v) => `${options[idx].id}:${v.pubkey}`);
+      const keys = group.map((v) => `${options[idx].id}:${v.voter}`);
       const points = isSplit
         ? huddlePoints(keys, idx === 0 ? -edge : dividerX + 18, idx === 0 ? dividerX - 18 : edge, scale)
         : wedgePoints(keys, slices[idx].a0, slices[idx].a1);
       group.forEach((vote, i) => {
-        result.push({ key: keys[i], pubkey: vote.pubkey, optionIndex: idx, ...points[i] });
+        result.push({ key: keys[i], voter: vote.voter, optionIndex: idx, ...points[i] });
       });
     });
     return result;
-  }, [options, votes, pollType, userPubkey, isSplit, dividerX, slices]);
-
-  // Only fetch profiles for the figures on the floor, not every voter.
-  const placedPubkeys = useMemo(() => placements.map((p) => p.pubkey), [placements]);
-  const { data: authorsMap } = useAuthors(placedPubkeys);
+  }, [options, votes, me, isSplit, dividerX, slices]);
 
   // Size the figures to the room each one gets, so a big crowd shrinks
   // instead of piling heads on top of heads.
@@ -298,9 +280,9 @@ export function PollArena({
   const home = useMemo<FloorPoint>(() => (isSplit ? { x: dividerX, z: FLOOR_D * 0.38 } : { x: 0, z: 0 }), [isSplit, dividerX]);
 
   const myOptionIds = useMemo(() => {
-    const mine = userPubkey ? votes.find((v) => v.pubkey === userPubkey) : undefined;
-    return new Set(mine ? votedOptionIds(mine, pollType) : []);
-  }, [votes, userPubkey, pollType]);
+    const mine = me ? votes.find((v) => v.voter === me) : undefined;
+    return new Set(mine?.optionIds);
+  }, [votes, me]);
 
   /** Floor paint; `darken` shades it for the platform's side. */
   const floorPaint = (darken: number): string => {
@@ -411,8 +393,9 @@ export function PollArena({
               delay={Math.min(i * 70, 1400)}
               bodyScale={bodyScale}
               color={optionColor(p.optionIndex)}
-              isMe={p.pubkey === userPubkey}
-              author={authorsMap?.get(p.pubkey)}
+              isMe={p.voter === me}
+              voter={p.voter}
+              VoterAvatar={VoterAvatar}
             />
           ))}
         </div>
@@ -519,7 +502,8 @@ interface VoterProps {
   bodyScale: number;
   color: string;
   isMe: boolean;
-  author?: AuthorData;
+  voter: string;
+  VoterAvatar: VoterAvatarComponent;
 }
 
 /**
@@ -560,9 +544,7 @@ const HEAD_SHADING = [
  * per-voter delays, so it costs no React renders while it plays and nothing
  * at all once everyone has arrived.
  */
-const Voter = memo(function Voter({ target, home, startedAt, reduced, delay, bodyScale, color, isMe, author }: VoterProps) {
-  const intl = useIntl();
-
+const Voter = memo(function Voter({ target, home, startedAt, reduced, delay, bodyScale, color, isMe, voter, VoterAvatar }: VoterProps) {
   // Plan the run once, at mount. Voters who show up after the race has begun
   // (e.g. a fresh vote) set off right away instead of waiting their turn. If
   // the crowd later reshuffles, the voter's end spot moves but the race
@@ -585,9 +567,6 @@ const Voter = memo(function Voter({ target, home, startedAt, reduced, delay, bod
     };
   });
 
-  const metadata = author?.metadata;
-  const name = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-
   const { spawnAt, runAt, strides, ms } = run;
   const arriveAt = runAt + ms;
   const anim = (css: string) => (reduced ? undefined : css);
@@ -607,7 +586,6 @@ const Voter = memo(function Voter({ target, home, startedAt, reduced, delay, bod
         translate: `${target.x}px 0 ${target.z}px`,
         animation: anim(`poll-run ${ms}ms linear ${runAt}ms both`),
       }}
-      title={name}
     >
       {/* The sprite stands on the floor and cancels the camera tilt, so it
           always faces the viewer. Everything inside is flat and layered by
@@ -697,19 +675,17 @@ const Voter = memo(function Voter({ target, home, startedAt, reduced, delay, bod
                   />
 
                   {/* Avatar head, shaded as a sphere */}
-                  <Avatar
-                    shape={getAvatarShape(metadata)}
+                  <VoterAvatar
+                    voter={voter}
                     className="absolute left-[12px] top-0 size-[40px] bg-white"
                     style={{
                       boxShadow: `0 0 0 2px ${isMe ? 'hsl(var(--primary))' : shade(color, -20)}, 0 4px 5px rgb(0 0 0 / 0.22)`,
                     }}
+                    fallbackClassName="text-[18px] font-bold text-white"
+                    fallbackStyle={{ background: color }}
                   >
-                    <AvatarImage src={metadata?.picture} imeta={author?.imeta?.picture} alt={name} />
-                    <AvatarFallback className="text-[18px] font-bold text-white" style={{ background: color }}>
-                      {name[0]?.toUpperCase()}
-                    </AvatarFallback>
                     <div className="pointer-events-none absolute inset-0" style={{ background: HEAD_SHADING }} />
-                  </Avatar>
+                  </VoterAvatar>
                 </div>
               </div>
             </div>

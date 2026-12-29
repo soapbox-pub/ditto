@@ -27,6 +27,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { bringToFront, MAIN_PROTOCOL, type Protocol } from "@/ankh/accounts";
 import { DittoLogo } from "@/components/DittoLogo";
 import { IntroImage } from "@/components/IntroImage";
 import { LoginSetup } from "@/components/LoginSetup";
@@ -64,6 +65,9 @@ import { cn } from "@/lib/utils";
 // Onboarding-only heavyweights: the avatar cropper (react-easy-crop) and the
 // theme grid (font/color pickers). Lazy-loaded so the app shell doesn't pay
 // for them on every startup — they only render inside the signup wizard.
+const AnkhSignup = lazy(() =>
+  import("@/ankh/components/AnkhSignup").then((m) => ({ default: m.AnkhSignup })),
+);
 const ImageCropDialog = lazy(() =>
   import("@/components/ImageCropDialog").then((m) => ({ default: m.ImageCropDialog })),
 );
@@ -88,23 +92,53 @@ export function InitialSyncGate({ children }: InitialSyncGateProps) {
   const { phase, markComplete } = useInitialSync();
   const { isLoading: settingsLoading } = useEncryptedSettings();
   const [preloadApp, setPreloadApp] = useState(false);
-  const [signupActive, setSignupActive] = useState(false);
+  // Which protocol an account is being made on.
+  const [signup, setSignup] = useState<Protocol>();
+  const signupActive = signup === "nostr";
   // Track whether we've shown the app at least once so we don't re-gate on
   // subsequent background refetches (e.g. window focus).
   const hasShownApp = useRef(false);
 
-  const startSignup = useCallback(() => setSignupActive(true), []);
+  // Whoever is joining Ditto may do so on either protocol, and gets the one
+  // they pick in front. Whoever needs a Nostr account for one feature may be on
+  // Ankh, and stays there.
+  const [onlyNostr, setOnlyNostr] = useState(false);
+
+  const startSignupOn = useCallback((protocol: Protocol) => {
+    setOnlyNostr(false);
+    setSignup(protocol);
+  }, []);
+  const startSignup = useCallback(() => startSignupOn(MAIN_PROTOCOL), [startSignupOn]);
+  const startNostrSignup = useCallback(() => {
+    setOnlyNostr(true);
+    setSignup("nostr");
+  }, []);
 
   const handleSignupComplete = useCallback(() => {
-    setSignupActive(false);
+    setSignup(undefined);
     markComplete();
   }, [markComplete]);
 
-  const onboardingActive = signupActive || (!!user && phase === "not-found");
+  const onboardingActive = signup !== undefined || (!!user && phase === "not-found");
   const contextValue = useMemo(
-    () => ({ startSignup, active: onboardingActive }),
-    [startSignup, onboardingActive],
+    () => ({ startSignup, startSignupOn, startNostrSignup, active: onboardingActive }),
+    [startSignup, startSignupOn, startNostrSignup, onboardingActive],
   );
+
+  // An Ankh account is Ankh's own: nothing of Nostr's setup or sync belongs to it.
+  if (signup === "ankh") {
+    return (
+      <OnboardingContext.Provider value={contextValue}>
+        <Suspense fallback={<SyncScreen phase="syncing" />}>
+          <AnkhSignup
+            onComplete={() => setSignup(undefined)}
+            onCancel={() => setSignup(undefined)}
+            onNostr={() => startSignupOn("nostr")}
+          />
+        </Suspense>
+      </OnboardingContext.Provider>
+    );
+  }
 
   // Signup flow takes priority (doesn't require a logged-in user yet)
   if (signupActive) {
@@ -115,6 +149,8 @@ export function InitialSyncGate({ children }: InitialSyncGateProps) {
           onComplete={handleSignupComplete}
           onPreload={() => setPreloadApp(true)}
           isSignup
+          onCreated={onlyNostr ? undefined : () => bringToFront("nostr")}
+          onAnkh={onlyNostr ? undefined : () => startSignupOn("ankh")}
         />
       </OnboardingContext.Provider>
     );
@@ -266,10 +302,16 @@ function SetupQuestionnaire({
   onComplete,
   onPreload,
   isSignup = false,
+  onCreated,
+  onAnkh,
 }: {
   onComplete: () => void;
   onPreload: () => void;
   isSignup?: boolean;
+  /** The new account is logged in, with the rest of signup still to come. */
+  onCreated?: () => void;
+  /** Offers to sign up on Ankh instead, until there's a key. */
+  onAnkh?: () => void;
 }) {
   const intl = useIntl();
   const { config } = useAppContext();
@@ -399,6 +441,7 @@ function SetupQuestionnaire({
       const saved = await saveNsec(npub, nsec, config.appName);
 
       login.nsec(nsec);
+      onCreated?.();
       // A dismissed prompt leaves this device holding the only copy: guard
       // logout and keep reminding. A web key gets the protection pitch either way.
       markNewKey(pubkey, saved !== 'dismissed');
@@ -410,7 +453,7 @@ function SetupQuestionnaire({
         variant: "destructive",
       });
     }
-  }, [nsec, login, next, config.appName, intl]);
+  }, [nsec, login, next, onCreated, config.appName, intl]);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
@@ -453,6 +496,14 @@ function SetupQuestionnaire({
               onBack={back}
               isFirst={steps.indexOf("theme") === 0}
             />
+          )}
+
+          {onAnkh && (step === "theme" || step === "keygen") && (
+            <div className="relative z-10 mt-4 flex justify-center">
+              <Button variant="link" size="sm" className="text-muted-foreground" onClick={onAnkh}>
+                <FormattedMessage id="onboarding.ankh" defaultMessage="Sign up with Ankh instead" />
+              </Button>
+            </div>
           )}
 
           {step === "follows" && (

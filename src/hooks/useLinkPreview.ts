@@ -122,7 +122,7 @@ async function tryFetchOEmbed(endpoint: string, signal?: AbortSignal): Promise<O
  * For known providers (YouTube, Spotify, Reddit, Archive.org), queries their
  * native endpoints directly. For all other URLs, uses the configured link preview proxy.
  */
-async function fetchLinkPreview(
+export async function fetchLinkPreview(
   url: string,
   linkPreviewTemplate: string,
   signal?: AbortSignal,

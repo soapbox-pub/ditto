@@ -1,0 +1,68 @@
+import { useCallback, useMemo } from 'react';
+
+import type { AnkhFeedItem, useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
+import { mixByTime, mixByTurns, type MixedItem } from '@/lib/mixedTimeline';
+
+interface NostrSide<N> {
+  items: readonly N[];
+  /** Milliseconds. */
+  timeOf: (item: N) => number;
+  keyOf: (item: N) => string;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => unknown;
+  pageCount: number;
+}
+
+interface MixedFeed<N> {
+  items: MixedItem<N, AnkhFeedItem>[];
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  fetchNextPage: () => void;
+  /** Changes with every page that came, from either side. */
+  pageCount: number;
+}
+
+const ankhTime = (item: AnkhFeedItem) => item.time;
+const ankhKey = (item: AnkhFeedItem) => item.key;
+
+/**
+ * One feed out of a Nostr one and an Ankh one. Whichever is behind gets its
+ * next page, and the feed is there as soon as either is, so a relay that's
+ * down on one side doesn't hold up the other.
+ *
+ * `order` is `time` for newest first, or `turns` for a Nostr feed in an order
+ * of its own. The callbacks on `nostr` must be stable.
+ */
+export function useMixedFeed<N>(
+  nostr: NostrSide<N>,
+  ankh: ReturnType<typeof useAnkhFeed>,
+  order: 'time' | 'turns',
+  { keepNostr = false }: { keepNostr?: boolean } = {},
+): MixedFeed<N> {
+  // A page that failed isn't asked for again until the feed is refreshed.
+  const ankhHasMore = ankh.hasNextPage && !ankh.isFetchNextPageError;
+  const { items, timeOf, keyOf, hasNextPage } = nostr;
+  const mixed = useMemo(() => {
+    const sides = [
+      { items, timeOf, keyOf, hasMore: hasNextPage },
+      { items: ankh.items, timeOf: ankhTime, keyOf: ankhKey, hasMore: ankhHasMore },
+    ] as const;
+    return order === 'time' ? mixByTime(...sides, keepNostr) : mixByTurns(...sides);
+  }, [items, timeOf, keyOf, hasNextPage, ankh.items, ankhHasMore, order, keepNostr]);
+
+  const { next } = mixed;
+  const [fetchNostr, fetchAnkh] = [nostr.fetchNextPage, ankh.fetchNextPage];
+  const fetchNextPage = useCallback(() => {
+    if (next === 'nostr') void fetchNostr();
+    if (next === 'ankh') void fetchAnkh();
+  }, [next, fetchNostr, fetchAnkh]);
+
+  return {
+    items: mixed.items,
+    hasNextPage: next !== undefined,
+    isFetchingNextPage: next === 'ankh' ? ankh.isFetchingNextPage : next === 'nostr' && nostr.isFetchingNextPage,
+    fetchNextPage,
+    pageCount: nostr.pageCount + (ankh.data?.pages.length ?? 0),
+  };
+}

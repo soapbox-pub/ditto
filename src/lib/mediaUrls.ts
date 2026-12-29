@@ -122,6 +122,11 @@ export function mimeFromExt(ext: string): string {
   return MIME_BY_EXT[ext] ?? 'application/octet-stream';
 }
 
+/** The usual extension of a MIME type, if it has one. */
+export function extFromMime(mime: string): string | undefined {
+  return Object.keys(MIME_BY_EXT).find((ext) => MIME_BY_EXT[ext] === mime);
+}
+
 /**
  * MIME types a browser or server reports for a file that say less than its
  * extension does. Windows registers `.stl` as a certificate trust list, for

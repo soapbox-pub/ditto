@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useMyAnkhFollows } from '@/ankh/hooks/useAnkhFollows';
 import { useAppContext } from '@/hooks/useAppContext';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useFollowList } from '@/hooks/useFollowActions';
@@ -10,7 +11,7 @@ import { getStorageKey } from '@/lib/storageKey';
  * the same browser session.
  *
  * Until a tab is picked, the default is Follows for logged-in users who
- * follow someone, and the Ditto tab otherwise (falling back to the last valid
+ * follow someone, on Nostr or Ankh, and the Ditto tab otherwise (falling back to the last valid
  * tab, typically 'global', on pages without one).
  *
  * Each feed page should pass a unique `feedId` (e.g. 'home', 'vines', 'videos').
@@ -27,6 +28,7 @@ export function useFeedTab<T extends string = string>(
   const { user } = useCurrentUser();
   const { config } = useAppContext();
   const { data: followData } = useFollowList();
+  const { identities: ankhFollows } = useMyAnkhFollows();
   const key = getStorageKey(config.appId, `feed-tab:${feedId}`);
 
   const [chosenTab, setChosenTab] = useState<T | null>(() => {
@@ -48,7 +50,7 @@ export function useFeedTab<T extends string = string>(
 
   // Computed each render so it settles once the follow list loads.
   const followsNobody = !!user && followData?.pubkeys.length === 0;
-  const defaultTab = (defaultTabOverride ?? (user && !followsNobody ? 'follows' : 'ditto')) as T;
+  const defaultTab = (defaultTabOverride ?? ((user && !followsNobody) || ankhFollows.length > 0 ? 'follows' : 'ditto')) as T;
   if (validTabs && !validTabs.includes(defaultTab)) {
     return [validTabs[validTabs.length - 1], setTab];
   }

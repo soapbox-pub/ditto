@@ -4,6 +4,7 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryKey } fr
 import { useAppContext } from './useAppContext';
 import { useCurrentUser } from './useCurrentUser';
 import { useFeedSettings } from './useFeedSettings';
+import { useMyAnkhFollows } from '@/ankh/hooks/useAnkhFollows';
 import { useFollowList } from './useFollowActions';
 import { useLoveList } from './useLoveList';
 import { useMutedAuthorFilter } from './useMutedAuthorFilter';
@@ -91,6 +92,8 @@ export function useFeed(tab: 'follows' | 'loved' | 'global' | 'communities', opt
   const { config } = useAppContext();
   const { data: followData } = useFollowList();
   const followList = followData?.pubkeys;
+  // These come from other relays, maybe after the feed: it's asked for again with them.
+  const { pubkeys: followedOnAnkh } = useMyAnkhFollows();
   // Loved people (kind 15683 Love List) power the dedicated Loved tab.
   // `lovedPubkeys` resolves to [] (never errors) on a relay miss, so it can't
   // block the feed. Like the follow list, it's excluded from the query key —
@@ -133,7 +136,8 @@ export function useFeed(tab: 'follows' | 'loved' | 'global' | 'communities', opt
   // The loved tab gates on the love list, and Discover on its network, the same way.
   const followsReady =
     tab === 'follows'
-      ? !!user && followList !== undefined
+      // With only an Ankh account, there's a feed if it follows people on Nostr.
+      ? followList !== undefined && (!!user || followList.length > 0)
       : tab === 'loved'
         ? !!user && lovedPubkeys !== undefined
         : tab === 'global'
@@ -190,7 +194,7 @@ export function useFeed(tab: 'follows' | 'loved' | 'global' | 'communities', opt
   }
 
   // publishedEventSync reads this layout; keep the two in sync.
-  const queryKey = ['feed', tab, user?.pubkey ?? '', kindsKey, tagFiltersKey, communityPubkeys.length, feedSettings.followsFeedShowReplies, mutedKey, options?.hotGlobal ?? false, tab === 'global' ? discover.key : '', search ?? ''];
+  const queryKey = ['feed', tab, user?.pubkey ?? '', kindsKey, tagFiltersKey, communityPubkeys.length, feedSettings.followsFeedShowReplies, mutedKey, options?.hotGlobal ?? false, tab === 'global' ? discover.key : '', search ?? '', ...(tab === 'follows' && followedOnAnkh.length > 0 ? [followedOnAnkh.join()] : [])];
 
   const query = useInfiniteQuery<FeedPage, Error, InfiniteData<FeedPage>, QueryKey, FeedPageParam | undefined>({
     // NOTE: followList is intentionally excluded from the query key
@@ -355,12 +359,12 @@ export function useFeed(tab: 'follows' | 'loved' | 'global' | 'communities', opt
         const filter: NostrFilter = { kinds: lovedKinds, authors: lovedAuthors, limit: fetchLimit, ...tagFilters };
 
         return fetchAuthorsPage(filter, pageParam as FeedCursor | undefined, signal, toFeedItems);
-      } else if (tab === 'follows' && user && followList !== undefined) {
+      } else if (tab === 'follows' && followList !== undefined && (user || followList.length > 0)) {
         // Follows feed — posts, reposts, and extra kinds from people you follow,
         // minus anyone you've also muted (mute wins, no wasted bandwidth).
         const filteredFollows = excludeMuted(followList);
         // If followList is empty (or fully muted), just query own posts
-        const authors = filteredFollows.length > 0 ? [...filteredFollows, user.pubkey] : [user.pubkey];
+        const authors = user ? [...filteredFollows, user.pubkey] : filteredFollows;
         const fetchLimit = !feedSettings.followsFeedShowReplies ? PAGE_SIZE * OVER_FETCH_MULTIPLIER : PAGE_SIZE;
         const filter: NostrFilter = { kinds: allKinds, authors, limit: fetchLimit, ...tagFilters };
 

@@ -1,8 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Heart } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useIntl } from 'react-intl';
 
+import { AnkhReactionButton } from '@/ankh/components/AnkhReactionButton';
+import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { useAnkhTally } from '@/ankh/hooks/useAnkhRecords';
+import { uriOfExternal } from '@/ankh/lib/subject';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { QuickReactMenu } from '@/components/QuickReactMenu';
 import { ReactionEmoji } from '@/components/CustomEmoji';
@@ -52,7 +56,22 @@ interface ExternalReactionButtonProps {
  * Includes hover-to-open emoji picker via `QuickReactMenu`, optimistic UI,
  * and displays the user's existing reaction & total count.
  */
-export function ExternalReactionButton({ content, iconSize = 'size-5', count, className }: ExternalReactionButtonProps) {
+export function ExternalReactionButton(props: ExternalReactionButtonProps) {
+  const front = useFrontProtocol();
+  const count = useExternalReactionCount(props.content);
+  const { value } = props.content;
+  const uri = useMemo(() => uriOfExternal(value), [value]);
+  if (front !== 'ankh' || !uri) return <NostrExternalReactionButton {...props} />;
+  return <AnkhExternalReactionButton uri={uri} count={props.count ?? count} iconSize={props.iconSize} className={props.className} />;
+}
+
+function AnkhExternalReactionButton({ uri, count, iconSize, className }: { uri: string; count: number; iconSize?: string; className?: string }) {
+  const to = useMemo(() => new URL(uri), [uri]);
+  const { reactions } = useAnkhTally(uri);
+  return <AnkhReactionButton to={to} reactionCount={count + reactions} iconClassName={iconSize} className={className} />;
+}
+
+function NostrExternalReactionButton({ content, iconSize = 'size-5', count, className }: ExternalReactionButtonProps) {
   const intl = useIntl();
   const { user } = useCurrentUser();
   const { mutate: publishEvent } = useNostrPublish();
@@ -175,9 +194,6 @@ export function ExternalReactionButton({ content, iconSize = 'size-5', count, cl
         onPointerLeave={handleMouseLeave}
       >
         <QuickReactMenu
-          eventId={identifier}
-          eventPubkey=""
-          eventKind={17}
           onExpandChange={(expanded) => { pickerExpandedRef.current = expanded; }}
           onClose={() => {
             pickerExpandedRef.current = false;

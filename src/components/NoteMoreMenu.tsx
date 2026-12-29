@@ -25,6 +25,7 @@ import {
   Bug,
   Copy,
 } from 'lucide-react';
+import { useAnkhUser } from '@/ankh/hooks/useAnkh';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { usePresence } from '@/hooks/usePresence';
 import {
@@ -512,6 +513,7 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
   const intl = useIntl();
   const navigate = useNavigate();
   const { user } = useCurrentUser();
+  const { me } = useAnkhUser();
   const shareOrigin = useShareOrigin();
   const relayHints = useRelayHints(event);
   const isOwnPost = user?.pubkey === event.pubkey;
@@ -594,13 +596,16 @@ function NoteMoreMenuContent({ event, open, onOpenChange, bookmarked, pinned, us
 
         {/* Quick actions — the most-used things you do to a post, as round buttons. */}
         <QuickActions>
-          <QuickAction
-            icon={<Bookmark className={cn('size-5', bookmarked && 'fill-current')} />}
-            label={bookmarked ? intl.formatMessage({ id: 'note.moreMenu.bookmarked', defaultMessage: 'Bookmarked' }) : intl.formatMessage({ id: 'note.moreMenu.bookmark', defaultMessage: 'Bookmark' })}
-            ariaLabel={bookmarked ? intl.formatMessage({ id: 'note.moreMenu.removeBookmark', defaultMessage: 'Remove Bookmark' }) : undefined}
-            active={bookmarked}
-            onClick={onBookmark}
-          />
+          {/* Bookmarks are Nostr's, so someone with only an Ankh account has none. */}
+          {(user || !me) && (
+            <QuickAction
+              icon={<Bookmark className={cn('size-5', bookmarked && 'fill-current')} />}
+              label={bookmarked ? intl.formatMessage({ id: 'note.moreMenu.bookmarked', defaultMessage: 'Bookmarked' }) : intl.formatMessage({ id: 'note.moreMenu.bookmark', defaultMessage: 'Bookmark' })}
+              ariaLabel={bookmarked ? intl.formatMessage({ id: 'note.moreMenu.removeBookmark', defaultMessage: 'Remove Bookmark' }) : undefined}
+              active={bookmarked}
+              onClick={onBookmark}
+            />
+          )}
           <QuickAction
             icon={<Link className="size-5" />}
             label={intl.formatMessage({ id: 'note.moreMenu.copyLink', defaultMessage: 'Copy link' })}

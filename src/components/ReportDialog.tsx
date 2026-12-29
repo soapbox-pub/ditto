@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl, type MessageDescriptor } from 'react-intl';
+import { AnkhReportDialog } from '@/ankh/components/AnkhReportDialog';
+import { useAnkhUser } from '@/ankh/hooks/useAnkh';
+import { nostrPersonUri, uriOfEvent } from '@/ankh/lib/subject';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogDescription, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -55,7 +58,7 @@ const messages = defineMessages({
   otherDescription: { id: 'reportDialog.type.other.description', defaultMessage: 'Something else not listed above' },
 });
 
-const REPORT_TYPES: { value: ReportType; label: MessageDescriptor; description: MessageDescriptor }[] = [
+const REPORT_TYPES: ReportReason<ReportType>[] = [
   { value: 'spam', label: messages.spamLabel, description: messages.spamDescription },
   { value: 'nudity', label: messages.nudityLabel, description: messages.nudityDescription },
   { value: 'impersonation', label: messages.impersonationLabel, description: messages.impersonationDescription },
@@ -65,20 +68,26 @@ const REPORT_TYPES: { value: ReportType; label: MessageDescriptor; description: 
   { value: 'other', label: messages.otherLabel, description: messages.otherDescription },
 ];
 
-export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: ReportDialogProps) {
+/** Reports to Nostr's relays, or to those who run Ankh's for someone who's only on Ankh. */
+export function ReportDialog(props: ReportDialogProps) {
+  const { user } = useCurrentUser();
+  const { me } = useAnkhUser();
+  if (user || !me) return <NostrReportDialog {...props} />;
+  const uri = props.event ? uriOfEvent(props.event) : nostrPersonUri(props.pubkey);
+  return <AnkhReportDialog subject={uri} isPerson={!props.event} open={props.open} onOpenChange={props.onOpenChange} onDone={props.onDone} />;
+}
+
+function NostrReportDialog({ event, pubkey, open, onOpenChange, onDone }: ReportDialogProps) {
   const intl = useIntl();
   const { user } = useCurrentUser();
   const queryClient = useQueryClient();
   const { mutateAsync: publishEvent, isPending } = useNostrPublish();
-  const [reportType, setReportType] = useState<ReportType | ''>('');
-  const [details, setDetails] = useState('');
 
   const isProfileReport = !!pubkey;
   const targetPubkey = event?.pubkey ?? pubkey;
-  const canSubmit = reportType !== '' && !isPending;
 
-  const handleSubmit = async () => {
-    if (!reportType || !user || !targetPubkey) return;
+  const handleSubmit = async (reportType: ReportType, details: string) => {
+    if (!user || !targetPubkey) return;
 
     try {
       const tags: string[][] = [['p', targetPubkey, reportType]];
@@ -88,7 +97,7 @@ export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: Repo
 
       await publishEvent({
         kind: REPORT_KIND,
-        content: details.trim(),
+        content: details,
         tags,
       });
       toast({
@@ -97,8 +106,6 @@ export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: Repo
           ? intl.formatMessage({ id: 'reportDialog.submittedHidden', defaultMessage: "You won't see this post anymore." })
           : undefined,
       });
-      setReportType('');
-      setDetails('');
       onDone?.();
       onOpenChange(false);
       // A reported post is hidden everywhere. Wait out the sheet's close
@@ -115,6 +122,30 @@ export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: Repo
       });
     }
   };
+
+  return <ReportView isProfileReport={isProfileReport} reasons={REPORT_TYPES} isPending={isPending} onSubmit={handleSubmit} open={open} onOpenChange={onOpenChange} />;
+}
+
+export interface ReportReason<T extends string> {
+  value: T;
+  label: MessageDescriptor;
+  description: MessageDescriptor;
+}
+
+interface ReportViewProps<T extends string> {
+  isProfileReport: boolean;
+  reasons: readonly ReportReason<T>[];
+  isPending: boolean;
+  onSubmit: (reason: T, details: string) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** Asks what's wrong with a post or a person. Each protocol has its own reasons, and sends the report itself. */
+export function ReportView<T extends string>({ isProfileReport, reasons, isPending, onSubmit, open, onOpenChange }: ReportViewProps<T>) {
+  const intl = useIntl();
+  const [reason, setReason] = useState<T | ''>('');
+  const [details, setDetails] = useState('');
 
   return (
     <AdaptiveDialog open={open} onOpenChange={onOpenChange}>
@@ -138,11 +169,11 @@ export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: Repo
           {/* Rows bleed into the padding so their radios line up with the title.
               A reason's description shows once it's picked. */}
           <RadioGroup
-            value={reportType}
-            onValueChange={(v) => setReportType(v as ReportType)}
+            value={reason}
+            onValueChange={(v) => setReason(v as T)}
             className="-mx-3 gap-0"
           >
-            {REPORT_TYPES.map((type) => (
+            {reasons.map((type) => (
               <label
                 key={type.value}
                 className="flex items-start gap-3 rounded-lg px-3 py-2.5 cursor-pointer transition-colors can-hover:bg-secondary/60"
@@ -150,7 +181,7 @@ export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: Repo
                 <RadioGroupItem value={type.value} className="mt-0.5 shrink-0" />
                 <div className="min-w-0">
                   <span className="text-sm font-medium"><FormattedMessage {...type.label} /></span>
-                  {reportType === type.value && (
+                  {reason === type.value && (
                     <p className="text-xs text-muted-foreground mt-0.5 motion-safe:animate-in motion-safe:fade-in"><FormattedMessage {...type.description} /></p>
                   )}
                 </div>
@@ -161,7 +192,7 @@ export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: Repo
           <div className="mt-3 space-y-2 pb-1">
             <Label htmlFor="report-details" className="text-sm font-medium">
               <FormattedMessage id="reportDialog.details" defaultMessage="Additional details" />{' '}
-              {reportType !== 'other' && (
+              {reason !== 'other' && (
                 <span className="text-muted-foreground font-normal">
                   <FormattedMessage id="reportDialog.optional" defaultMessage="(optional)" />
                 </span>
@@ -187,8 +218,8 @@ export function ReportDialog({ event, pubkey, open, onOpenChange, onDone }: Repo
             <FormattedMessage id="common.cancel" defaultMessage="Cancel" />
           </Button>
           <Button
-            onClick={handleSubmit}
-            disabled={!canSubmit}
+            onClick={() => { if (reason) onSubmit(reason, details.trim()); }}
+            disabled={!reason || isPending}
             className="bg-destructive text-destructive-foreground can-hover:bg-destructive/90"
           >
             {isPending ? (

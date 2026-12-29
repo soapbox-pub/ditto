@@ -2,6 +2,9 @@ import { lazy, Suspense, useState } from "react";
 import { Navigate, Route, Routes, unstable_HistoryRouter as HistoryRouter } from "react-router-dom";
 import { useIntl } from "react-intl";
 import { Box } from "lucide-react";
+import { AnkhHost } from "@/ankh/components/AnkhHost";
+import { useAnkhUser, useFrontProtocol } from "@/ankh/hooks/useAnkh";
+import { personPath } from "@/ankh/lib/paths";
 import { AudioNavigationGuard } from "@/components/AudioNavigationGuard";
 import { BackButtonHandler } from "@/components/BackButtonHandler";
 import { DeepLinkHandler } from "@/components/DeepLinkHandler";
@@ -45,6 +48,8 @@ const HomePage = lazy(() => import("./pages/HomePage").then(m => ({ default: m.H
 // All other pages: code-split via React.lazy
 const AdvancedSettingsPage = lazy(() => import("./pages/AdvancedSettingsPage").then(m => ({ default: m.AdvancedSettingsPage })));
 const AIChatPage = lazy(() => import("./pages/AIChatPage").then(m => ({ default: m.AIChatPage })));
+const AnkhPage = lazyWithPreload(() => import("./ankh/pages/AnkhPage").then(m => ({ default: m.AnkhPage })));
+const AnkhSettingsPage = lazy(() => import("./ankh/pages/AnkhSettingsPage").then(m => ({ default: m.AnkhSettingsPage })));
 const ArchivePage = lazy(() => import("./pages/ArchivePage").then(m => ({ default: m.ArchivePage })));
 const ArticleEditorPage = lazy(() => import("./pages/ArticleEditorPage").then(m => ({ default: m.ArticleEditorPage })));
 const BadgesPage = lazy(() => import("./pages/BadgesPage").then(m => ({ default: m.BadgesPage })));
@@ -106,9 +111,9 @@ const RemoteLoginSuccessPage = lazy(() => import("./pages/RemoteLoginSuccessPage
 
 /**
  * Loaded once the app has settled, so the first tap on a post, a profile
- * (both behind NIP19Page) or a bottom-nav tab opens without a spinner.
+ * (behind AnkhPage and NIP19Page) or a bottom-nav tab opens without a spinner.
  */
-const ROUTE_PRELOADS = [NIP19Page.preload, NotificationsPage.preload, SearchPage.preload];
+const ROUTE_PRELOADS = [AnkhPage.preload, NIP19Page.preload, NotificationsPage.preload, SearchPage.preload];
 
 const pollsDef = getExtraKindDef("polls")!;
 const colorsDef = getExtraKindDef("colors")!;
@@ -138,10 +143,14 @@ function PollsFeedPage() {
   );
 }
 
-/** Redirects /profile to the user's canonical profile URL (nip05 or npub). */
+/** Redirects /profile to the user's own page: on Ankh, or their canonical Nostr profile URL (nip05 or npub). */
 function ProfileRedirect() {
   const { user, metadata } = useCurrentUserProfile();
   const profileUrl = useProfileUrl(user?.pubkey ?? "", metadata);
+  const { me, ready } = useAnkhUser();
+  const front = useFrontProtocol();
+  if (!ready) return null;
+  if (me && front === "ankh") return <Navigate to={personPath(me)} replace />;
   if (!user) return <Navigate to="/" replace />;
   return <Navigate to={profileUrl} replace />;
 }
@@ -184,6 +193,9 @@ export function AppRouter() {
           element={<AdvancedSettingsPage />}
         />
         <Route path="/settings/magic" element={<MagicSettingsPage />} />
+        <Route path="/settings/ankh" element={<AnkhSettingsPage />} />
+        {/* What's only about Ankh, and the old paths of its people and records, which are at the root now, below. */}
+        <Route path="/ankh/*" element={<AnkhPage />} />
         <Route path="/settings/network" element={<NetworkSettingsPage />} />
         <Route path="/settings/data" element={<DataSettingsPage />} />
         <Route path="/lists" element={<UserListsPage />} />
@@ -331,8 +343,11 @@ export function AppRouter() {
         {/* Deprecated auto-follow deep link: redirect home (route removed
             in 6e43342f because it published a kind 3 follow on mount). */}
         <Route path="/follow/:npub" element={<Navigate to="/" replace />} />
-        {/* NIP-19 route for npub1, note1, naddr1, nevent1, nprofile1 */}
+        {/* NIP-19 route for npub1, note1, naddr1, nevent1, nprofile1, and Ankh's people by their DIDs */}
         <Route path="/:nip19" element={<NIP19Page />} />
+        {/* Ankh's records: /<did>/<id> and /<did>/<kind>/<slot>. Not found if it doesn't start with a DID. */}
+        <Route path="/:did/:id" element={<AnkhPage />} />
+        <Route path="/:did/:kind/:slot" element={<AnkhPage />} />
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="*" element={<NotFound />} />
       </Route>
@@ -364,6 +379,7 @@ export function AppRouter() {
         <HighlightSelectionButton />
         <ThemePreviewBar />
         <StreakStartedDialog />
+        <AnkhHost />
         <LogoutGuard />
         <KeySafetyReminder />
         <BlobbiActionsProvider>

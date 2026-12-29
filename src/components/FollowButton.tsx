@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
 import { Button } from '@/components/ui/button';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useFollowList, useFollowActions } from '@/hooks/useFollowActions';
@@ -20,11 +21,13 @@ interface FollowButtonProps {
 /**
  * Reusable follow / unfollow button.
  *
- * Hides itself when the target is the logged-in user or when no user is logged in.
+ * Hides itself when the target is the logged-in user or when nobody is logged in.
+ * An Ankh account follows Nostr people too, by Ankh records.
  */
 export function FollowButton({ pubkey, className, size = 'sm' }: FollowButtonProps) {
   const intl = useIntl();
   const { user } = useCurrentUser();
+  const front = useFrontProtocol();
   const { data: followData } = useFollowList();
   const { isPending, follow, unfollow } = useFollowActions();
   const { toast } = useToast();
@@ -37,7 +40,7 @@ export function FollowButton({ pubkey, className, size = 'sm' }: FollowButtonPro
   const handleToggleFollow = useCallback(async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!user) return;
+    if (!front) return;
 
     try {
       if (isFollowing) {
@@ -53,11 +56,22 @@ export function FollowButton({ pubkey, className, size = 'sm' }: FollowButtonPro
       console.error('Follow toggle failed:', err);
       toast({ title: intl.formatMessage({ id: 'followButton.failed', defaultMessage: 'Failed to update follow list' }), variant: 'destructive' });
     }
-  }, [user, pubkey, isFollowing, follow, unfollow, toast, intl]);
+  }, [front, pubkey, isFollowing, follow, unfollow, toast, intl]);
 
   // Don't render for own profile or when logged out
-  if (!user || user.pubkey === pubkey) return null;
+  if (!front || user?.pubkey === pubkey) return null;
 
+  return <FollowButtonView isFollowing={isFollowing} isPending={isPending} onClick={handleToggleFollow} className={className} size={size} />;
+}
+
+interface FollowButtonViewProps extends Omit<FollowButtonProps, 'pubkey'> {
+  isFollowing: boolean;
+  isPending: boolean;
+  onClick: (e: React.MouseEvent) => void;
+}
+
+/** What a follow button looks like, whichever protocol the person is on. */
+export function FollowButtonView({ isFollowing, isPending, onClick, className, size = 'sm' }: FollowButtonViewProps) {
   return (
     <Button
       type="button"
@@ -68,7 +82,7 @@ export function FollowButton({ pubkey, className, size = 'sm' }: FollowButtonPro
         isFollowing && 'bg-background border border-border text-foreground can-hover:bg-destructive can-hover:text-destructive-foreground can-hover:border-destructive',
         className,
       )}
-      onClick={handleToggleFollow}
+      onClick={onClick}
       disabled={isPending}
     >
       {isPending

@@ -4,12 +4,15 @@ import { ChevronRight, Settings } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { defineMessage, FormattedMessage, useIntl, type MessageDescriptor } from 'react-intl';
 import { PageHeader } from '@/components/PageHeader';
+import { MAIN_PROTOCOL } from '@/ankh/accounts';
+import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useAppContext } from '@/hooks/useAppContext';
 import { IntroImage } from '@/components/IntroImage';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { toast } from '@/hooks/useToast';
 
+const AnkhDeleteDialog = lazy(() => import('@/ankh/components/AnkhDeleteDialog').then(m => ({ default: m.AnkhDeleteDialog })));
 const RequestToVanishDialog = lazy(() => import('@/components/RequestToVanishDialog').then(m => ({ default: m.RequestToVanishDialog })));
 
 interface SettingsSection {
@@ -21,7 +24,16 @@ interface SettingsSection {
   requiresAuth?: boolean;
 }
 
+const ankhSection: SettingsSection = {
+  id: 'ankh',
+  label: defineMessage({ id: 'settings.sections.ankh.label', defaultMessage: 'Ankh account' }),
+  description: defineMessage({ id: 'settings.sections.ankh.description', defaultMessage: 'Your Ankh profile, secret, and relays' }),
+  illustration: '/profile-intro.png',
+  path: '/settings/ankh',
+};
+
 const settingsSections: SettingsSection[] = [
+  ...(MAIN_PROTOCOL === 'ankh' ? [ankhSection] : []),
   {
     id: 'profile',
     label: defineMessage({ id: 'settings.sections.profile.label', defaultMessage: 'Profile' }),
@@ -75,6 +87,7 @@ const settingsSections: SettingsSection[] = [
     path: '/settings/notifications',
     requiresAuth: true,
   },
+  ...(MAIN_PROTOCOL === 'ankh' ? [] : [ankhSection]),
   {
     id: 'advanced',
     label: defineMessage({ id: 'settings.sections.advanced.label', defaultMessage: 'Advanced' }),
@@ -94,6 +107,7 @@ const settingsSections: SettingsSection[] = [
 export function SettingsPage() {
   const intl = useIntl();
   const { user } = useCurrentUser();
+  const front = useFrontProtocol();
   const { config, updateConfig } = useAppContext();
   const navigate = useNavigate();
   const [sigilFlash, setSigilFlash] = useState(false);
@@ -185,7 +199,7 @@ export function SettingsPage() {
       </div>
 
       {/* Delete Account */}
-      {user && (
+      {front && (
         <div className="flex justify-center pt-4 pb-1">
           <button
             onClick={() => setDeleteAccountOpen(true)}
@@ -196,9 +210,12 @@ export function SettingsPage() {
         </div>
       )}
 
-      {user && (
+      {/* The account in front. Nostr's is also in advanced settings, and Ankh's in its own. */}
+      {front && (
         <Suspense fallback={null}>
-          <RequestToVanishDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
+          {front === 'ankh'
+            ? <AnkhDeleteDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
+            : <RequestToVanishDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />}
         </Suspense>
       )}
 

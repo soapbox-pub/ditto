@@ -34,6 +34,7 @@ import { canShare, shareOrCopy } from '@/lib/share';
 import { MenuAdvanced, MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { NoteCard } from '@/components/NoteCard';
 import { ComposeBox } from '@/components/ComposeBox';
+import { useAnkhUser, useFrontProtocol } from '@/ankh/hooks/useAnkh';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
 import { EventJsonDialog } from '@/components/EventJsonDialog';
 import { ProfileNsiteButton } from '@/components/ProfileNsiteButton';
@@ -181,6 +182,7 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
   // Love is a tier above an ordinary follow, so it's only offered for followed
   // profiles — but keep it for an already-loved profile even if the follow was
   // removed, so the love can still be undone.
+  const { me } = useAnkhUser();
   const showLove = !!user && !isOwnProfile && (isFollowing || loved);
   const sidebarId = `nostr:${npubEncoded}`;
   const isInSidebar = orderedItems.includes(sidebarId);
@@ -394,11 +396,14 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
         <MenuDivider />
 
         <div className="py-1">
-          <MenuItem
-            icon={<ListPlus className="size-5" />}
-            label={intl.formatMessage({ id: 'profile.menu.addToList', defaultMessage: 'Add to list' })}
-            onClick={handleAddToList}
-          />
+          {/* Lists are Nostr's, so someone with only an Ankh account has none. */}
+          {(user || !me) && (
+            <MenuItem
+              icon={<ListPlus className="size-5" />}
+              label={intl.formatMessage({ id: 'profile.menu.addToList', defaultMessage: 'Add to list' })}
+              onClick={handleAddToList}
+            />
+          )}
           <MenuItem
             icon={isInSidebar ? <Trash2 className="size-5" /> : <PanelLeft className="size-5" />}
             label={isInSidebar
@@ -2051,13 +2056,14 @@ function ProfilePageInner() {
     enabled: pinnedIds.length > 0,
     staleTime: 5 * 60 * 1000,
   });
+  const front = useFrontProtocol();
   const isFollowing = useMemo(() => {
     if (!pubkey || !followData?.pubkeys) return false;
     return followData.pubkeys.includes(pubkey);
   }, [pubkey, followData]);
 
   const handleToggleFollow = async () => {
-    if (!user || !pubkey) return;
+    if (!front || !pubkey) return;
     try {
       if (isFollowing) {
         await unfollow(pubkey);
@@ -2174,12 +2180,12 @@ function ProfilePageInner() {
       }
     }
 
+    const reply = (event: NostrEvent | undefined) => event && { event };
     return topLevel.map((comment) => ({
-      reply: comment,
-      firstSubReply: childrenByParent.get(comment.id)?.[0],
+      reply: { event: comment },
+      firstSubReply: reply(childrenByParent.get(comment.id)?.[0]),
     }));
   }, [wallComments, pubkey]);
-
   // Infinite scroll sentinel
   const { ref: scrollRef, inView } = useInView({
     threshold: 0,
@@ -2639,8 +2645,8 @@ function ProfilePageInner() {
                 variant="outline"
                 className="absolute top-3 left-3 z-10 max-w-[calc(100%-4.5rem)] rounded-full font-bold backdrop-blur-sm border-amber-400/60 bg-background/70 text-amber-700 can-hover:bg-background/85 can-hover:text-amber-800 dark:text-amber-400 dark:can-hover:text-amber-300"
                 onClick={() => setBirthdayComposeOpen(true)}
-                disabled={!user}
-                title={user ? undefined : intl.formatMessage({ id: 'profile.birthday.loginHint', defaultMessage: 'Log in to wish a happy birthday' })}
+                disabled={!front}
+                title={front ? undefined : intl.formatMessage({ id: 'profile.birthday.loginHint', defaultMessage: 'Log in to wish a happy birthday' })}
                 aria-label={intl.formatMessage({ id: 'profile.birthday.wish', defaultMessage: 'Wish {name} a Happy Birthday!' }, { name: displayName })}
               >
                 <Cake className="size-4 mr-2 shrink-0" aria-hidden="true" />
@@ -2765,7 +2771,7 @@ function ProfilePageInner() {
                       )}
                       variant={isFollowing ? 'outline' : 'default'}
                       onClick={handleToggleFollow}
-                      disabled={followPending || !user}
+                      disabled={followPending || !front}
                     >
                       {/* The label holds the button's width while the spinner shows */}
                       <span className={cn(followPending && 'invisible')}>
@@ -3190,6 +3196,7 @@ function ProfilePageInner() {
                 key={wallComposeKey}
                 compact
                 replyTo={wallReplyTarget}
+                onlyNostr
                 placeholder={intl.formatMessage({ id: 'profile.wall.placeholder', defaultMessage: "Write on {name}'s wall" }, { name: displayName })}
               />
             )}
@@ -3197,6 +3204,7 @@ function ProfilePageInner() {
             {/* Wall compose modal (for FAB) */}
             {wallReplyTarget && profileFollowsMe && (
               <ReplyComposeModal
+                onlyNostr
                 event={wallReplyTarget}
                 open={wallComposeOpen}
                 onOpenChange={setWallComposeOpen}

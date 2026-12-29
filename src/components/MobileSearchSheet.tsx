@@ -24,6 +24,9 @@ import { useEvent, useAddrEvent, type AddrCoords } from '@/hooks/useEvent';
 import { useWikipediaSearch, type WikipediaSearchResult } from '@/hooks/useWikipediaSearch';
 import { useArchiveSearch, type ArchiveSearchResult } from '@/hooks/useArchiveSearch';
 import { type SearchEventResult } from '@/hooks/useSearchEvents';
+import { MAIN_PROTOCOL } from '@/ankh/accounts';
+import { AnkhSearchItems } from '@/ankh/components/AnkhSearchItems';
+import { useAnkhSuggestions } from '@/ankh/hooks/useAnkhSuggestions';
 import { useSearchResults } from '@/hooks/useSearchResults';
 import { BlockedSearchNotice } from '@/components/BlockedSearchNotice';
 import { containsBlockedTerm } from '@/lib/blockedTerms';
@@ -90,6 +93,8 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
     excludePubkey: identifierPubkey,
   });
   const resultCount = results.length;
+  const ankhResults = useAnkhSuggestions(query, !queryBlocked);
+  const ankhCount = ankhResults.length;
 
   const hasCountry = !!countryMatch;
   // Show country at top only for exact matches; otherwise at bottom (after profiles)
@@ -99,17 +104,18 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
   const hasArchive = !!archiveResult;
   const navItemCount = navItems.length;
 
-  const totalItems = navItemCount + resultCount + (hasCountry ? 1 : 0) + (hasUrlComment ? 1 : 0) + (hasIdentifier ? 1 : 0) + (hasWikipedia ? 1 : 0) + (hasArchive ? 1 : 0);
+  const totalItems = navItemCount + resultCount + (hasCountry ? 1 : 0) + (hasUrlComment ? 1 : 0) + (hasIdentifier ? 1 : 0) + (hasWikipedia ? 1 : 0) + (hasArchive ? 1 : 0) + ankhCount;
 
-  // Order: [...navItems, identifier?, commentUrl?, country?(top), ...results, country?(bottom), wikipedia?, archive?]
+  // Order: [...navItems, identifier?, commentUrl?, country?(top), ...results and ...ankhResults (the main protocol's first), country?(bottom), wikipedia?, archive?]
   let nextMobileIdx = 0;
   const navItemStartIndex = nextMobileIdx;
   nextMobileIdx += navItemCount;
   const identifierIndex = hasIdentifier ? nextMobileIdx++ : -1;
   const urlCommentIndex = hasUrlComment ? nextMobileIdx++ : -1;
   const countryTopIndex = (hasCountry && countryAtTop) ? nextMobileIdx++ : -1;
-  const resultStartIndex = nextMobileIdx;
-  nextMobileIdx += resultCount;
+  const ankhStartIndex = nextMobileIdx + (MAIN_PROTOCOL === 'ankh' ? 0 : resultCount);
+  const resultStartIndex = nextMobileIdx + (MAIN_PROTOCOL === 'ankh' ? ankhCount : 0);
+  nextMobileIdx += resultCount + ankhCount;
   const countryBottomIndex = (hasCountry && !countryAtTop) ? nextMobileIdx++ : -1;
   const countryIndex = countryAtTop ? countryTopIndex : countryBottomIndex;
   const wikipediaIndex = hasWikipedia ? nextMobileIdx++ : -1;
@@ -232,6 +238,8 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
           const sheet = document.querySelector('[data-mobile-search-results]');
           const items = sheet?.querySelectorAll('[data-search-item]');
           (items?.[selectedIndex] as HTMLElement)?.click();
+        } else if (selectedIndex >= ankhStartIndex && selectedIndex < ankhStartIndex + ankhCount) {
+          handleSelectIdentifier(ankhResults[selectedIndex - ankhStartIndex].path);
         } else if (hasUrlComment && selectedIndex === urlCommentIndex) {
           handleCommentOnUrl();
         } else if (hasCountry && selectedIndex === countryIndex) {
@@ -263,11 +271,13 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
     }
   };
 
-  const hasResults = !queryBlocked && query.trim().length > 0 && (navItemCount > 0 || hasIdentifier || hasUrlComment || hasCountry || hasWikipedia || hasArchive || resultCount > 0);
+  const hasResults = !queryBlocked && query.trim().length > 0 && (navItemCount > 0 || hasIdentifier || hasUrlComment || hasCountry || hasWikipedia || hasArchive || resultCount > 0 || ankhCount > 0);
 
   // Slides back down when closed rather than vanishing.
   const { mounted, leaving } = usePresence(open, 180);
   if (!mounted) return null;
+
+  const ankhItems = <AnkhSearchItems suggestions={ankhResults} selected={selectedIndex - ankhStartIndex} onNavigate={handleSelectIdentifier} />;
 
   return (
     <>
@@ -328,6 +338,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                 onClick={handleSelectCountry}
               />
             )}
+            {MAIN_PROTOCOL === 'ankh' && ankhItems}
             {results.map((result, index) => (
               result.type === 'profile' ? (
                 <SearchProfileItem
@@ -347,6 +358,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
                 />
               )
             ))}
+            {MAIN_PROTOCOL !== 'ankh' && ankhItems}
             {hasCountry && !countryAtTop && (
               <SearchCountryItem
                 country={countryMatch!.country}

@@ -18,8 +18,9 @@ import {
  * (https://github.com/nostr-protocol/nips/pull/2590). `nostr-tools` writes
  * their TLVs backwards, which other libraries don't.
  *
- * It matters wherever identifiers are compared as strings. So always import from
- * here; ESLint rejects the originals.
+ * It matters wherever identifiers are compared as strings, above all in Ankh
+ * records, which are found by the `nostr:` URI they're about. So always import
+ * from here; ESLint rejects the originals.
  */
 export * from 'nostr-tools/nip19';
 

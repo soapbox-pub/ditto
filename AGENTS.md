@@ -1,6 +1,6 @@
 # Project Overview
 
-Ditto is a Nostr client built with React 19.x, TailwindCSS 3.x, Vite, shadcn/ui, and Nostrify, wrapped as a native iOS/Android app via Capacitor.
+Ditto is a social client for two networks, Nostr and Ankh, built with React 19.x, TailwindCSS 3.x, Vite, shadcn/ui, and Nostrify, wrapped as a native iOS/Android app via Capacitor.
 
 ## Technology Stack
 
@@ -20,6 +20,7 @@ Ditto is a Nostr client built with React 19.x, TailwindCSS 3.x, Vite, shadcn/ui,
 - `/src/hooks/` — custom hooks. Discover the full set with `ls src/hooks/`. Key ones: `useNostr`, `useAuthor`, `useCurrentUser`, `useNostrPublish`, `useUploadFile`, `useAppContext`, `useTheme`, `useToast`, `useLoggedInAccounts`, `useLoginActions`, `useIsMobile`, `useZaps`, `useWallet`, `useNWC`, `useShakespeare`.
 - `/src/pages/` — page components wired into `AppRouter.tsx`. The catch-all `/:nip19` route is handled by `NIP19Page.tsx` (see the `nip19-routing` skill).
 - `/src/lib/` — utility functions and shared logic.
+- `/src/ankh/` — everything of the Ankh protocol (see below).
 - `/src/contexts/` — React context providers (`AppContext`, `NWCContext`).
 - `/src/test/` — testing utilities including the `TestApp` wrapper.
 - `/public/` — static assets.
@@ -28,6 +29,21 @@ Ditto is a Nostr client built with React 19.x, TailwindCSS 3.x, Vite, shadcn/ui,
 - `NIP.md` — custom kinds documented by this project (see the `nostr-kind-design` skill).
 
 **Always read an existing file before modifying it.** Never overwrite `App.tsx`, `AppRouter.tsx`, or `NostrProvider` without first reading their contents.
+
+## Two Protocols: Ankh and Nostr
+
+Ditto speaks two protocols, each complete and with code of its own. Nostr is the main one for now: login and signup start with it, and Ankh is a smaller choice in the same places. That will be swapped again once people are used to Ankh, so nothing may assume which is first: ask `MAIN_PROTOCOL` (`src/ankh/accounts.ts`), and changing it alone must swap them.
+
+- **Never turn an Ankh record into a Nostr event, or an event into a record**, not even to render it. Each has its own cards, hooks, actions and accounts. They meet only in lists, as rows tagged with their protocol: feeds (`useMixedFeed`, `mixByTime` in `src/lib/mixedTimeline.ts`) and threads (`src/lib/replyTree.ts`, drawn by `ThreadedReplyList`).
+- **One look for both.** A control that both protocols have is one presentational view, with a Nostr and an Ankh container that say what's in it: `ComposeView`, `ReactionButtonView`, `RepostMenuView`, `PollView`, `MentionDropdown`, `EmbeddedCardFrame`, `PostDetailShell`. Change the view, never one side's copy of it, and add a view rather than an Ankh lookalike.
+- **Ankh accounts use Nostr content too**, by Ankh records whose subject is a `nostr:` URI (`src/ankh/lib/subject.ts`): replies, quotes, reactions, reposts, follows, mutes and reports. `useFollowList` and `useMuteList` hold both protocols' entries about Nostr people, and `useEventStats` counts what Ankh accounts did. Nothing on Nostr can be about an Ankh record. So a feature on Nostr content asks for either account, unless Ankh has no record for it.
+- **All of Ankh's code is in `src/ankh/`.** The protocol itself is upstream's reference implementation, vendored unedited in `vendor/ankh` and imported as `@ankh/ref`. Update it with `npm run ankh:vendor -- <path to ankh-protocol>`; never edit it.
+- **Kinds:** `src/ankh/kinds/` has the kinds that Ditto uses beside upstream's. Upstream has only what social apps need from the first day. The rest are in `definitions/`: some from the `ankh-kinds` repository, copied unchanged (articles, apps), and Ditto's own where nobody has one (polls, votes, highlights). **Never change a published definition**: its hash is the kind, so any change makes another one. Look definitions up with `knownKinds`, never upstream's `standardKinds`. **Only define a kind for what Ditto writes.** What it only shows (geocaches, Magic decks, music, live streams, torrents) is for the apps that write it to define: once such a kind exists, add it to `definitions.ts` and display it.
+- **`src/ankh/engine/`** does the cryptography, proof of work, validation and relay I/O in a Web Worker. The page calls it through `engine` (its whole API is in `engine/types.ts`), and only gets records that were checked.
+- **Reads** go through the hooks in `src/ankh/hooks/`; **writes** through `useAnkhActions`, whose `attempt` says why one failed.
+- **URLs:** both protocols' identifiers are at the root: Nostr's at `/:nip19`, and Ankh's at `/<did>`, `/<did>/<id>` and `/<did>/<kind>/<slot>` (`src/ankh/lib/paths.ts`). Only the pages about Ankh itself are under `/ankh`, such as its feed. Links to `/ankh/<did>…`, the old form, redirect.
+- **Accounts:** `useAnkhUser()` is the Ankh account and `useCurrentUser()` the Nostr one. Either, both or neither may be logged in; `useFrontProtocol()` says which the sidebar and composer use, and which acts on Nostr content when both are there. `<LoginArea>` asks for Nostr, for features that need it (with `orAnkh`, for either); `askForAnkh()` asks for Ankh. `<LoginFlow>` and `startSignup()` start with the main protocol and offer the other.
+- Record text is untrusted like event content: links go through `AnkhLink`, and media through `AnkhPicture` and `AnkhMedia`, which check a file against its CID.
 
 ## UI Components
 
@@ -194,7 +210,7 @@ nostr.query([{
 }]);
 ```
 
-**Always encode with `@/lib/nip19`, never `nostr-tools`**, whose TLVs are in another order: identifiers are compared as strings, so each needs one spelling. ESLint enforces it. Pass ones from elsewhere through `canonicalNip19()` before comparing them.
+**Always encode with `@/lib/nip19`, never `nostr-tools`**, whose TLVs are in another order: identifiers are compared as strings, in Ankh records above all, so each needs one spelling. ESLint enforces it. Pass ones from elsewhere through `canonicalNip19()` before comparing them.
 
 Never treat `nsec1` or unknown prefixes as anything but a 404.
 

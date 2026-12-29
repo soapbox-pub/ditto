@@ -21,6 +21,9 @@ import { isHighlightMention } from '@/lib/notificationTarget';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useEvent } from '@/hooks/useEvent';
 import type { NostrEvent } from '@nostrify/nostrify';
+import { AnkhNotificationRow } from '@/ankh/components/AnkhNotificationRow';
+import { useAnkhNotifications } from '@/ankh/hooks/useAnkhNotifications';
+import { mixByTime } from '@/lib/mixedTimeline';
 import { useNotifications, type GroupedNotificationItem, type NotificationItem } from '@/hooks/useNotifications';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useNotificationFlood } from '@/hooks/useNotificationFlood';
@@ -278,6 +281,9 @@ function contentMentionsPubkey(event: NostrEvent, pubkey: string): boolean {
   return false;
 }
 
+/** When the newest of a row happened, in milliseconds. */
+const rowTime = (row: NotificationRow): number => (row.type === 'group' ? row.group : row.groups[0]).actors[0].event.created_at * 1000;
+
 export function NotificationsPage() {
   const intl = useIntl();
   const { config } = useAppContext();
@@ -291,6 +297,7 @@ export function NotificationsPage() {
 
   const [activeTab, setActiveTab] = useEntryState<NotificationTab>('tab', 'all');
   const { user } = useCurrentUser();
+  const ankh = useAnkhNotifications();
   const queryClient = useQueryClient();
   const {
     groupedItems,
@@ -306,7 +313,10 @@ export function NotificationsPage() {
   const { floodIds } = useNotificationFlood();
 
   const handleRefresh = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: ['notifications', user?.pubkey ?? ''] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['notifications', user?.pubkey ?? ''] }),
+      queryClient.invalidateQueries({ queryKey: ['ankh', 'notifications'] }),
+    ]);
   }, [queryClient, user?.pubkey]);
 
   // Mark notifications as read when user visits the page. Gate on hasUnread
@@ -323,17 +333,15 @@ export function NotificationsPage() {
     return () => clearTimeout(timer);
   }, [user, hasUnread, markAsRead]);
 
-  // Intersection observer for infinite scroll
-  const { ref: scrollRef, inView } = useInView({
-    threshold: 0,
-    rootMargin: '400px',
-  });
-
+  // The same for Ankh's, which keep a highlight for as long as the page is open.
+  const { me, hasUnread: ankhUnread, markAsRead: markAnkhAsRead } = ankh;
+  const [ankhReadBefore, setAnkhReadBefore] = useState({ me, until: ankh.readUntil });
+  if (ankhReadBefore.me !== me) setAnkhReadBefore({ me, until: ankh.readUntil });
   useEffect(() => {
-    if (inView && hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [inView, hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (!ankhUnread) return;
+    const timer = setTimeout(markAnkhAsRead, 1000);
+    return () => clearTimeout(timer);
+  }, [ankhUnread, markAnkhAsRead]);
 
   // Auto-fetch page 2 as soon as page 1 arrives for smoother scrolling
   useEffect(() => {
@@ -441,6 +449,39 @@ export function NotificationsPage() {
     return out;
   }, [filteredGroups, floodedIds, unknownAuthors, untrustedIds]);
 
+  // Both networks' notifications, newest first. A page that failed isn't asked
+  // for again by itself.
+  const ankhHasMore = ankh.hasNextPage && !ankh.isFetchNextPageError;
+  const { fetchNextPage: fetchAnkh, isFetchingNextPage: isFetchingAnkh } = ankh;
+  const ankhRows = useMemo(
+    () => (activeTab === 'mentions' ? ankh.items.filter((n) => n.type === 'mention' || n.type === 'comment') : ankh.items),
+    [ankh.items, activeTab],
+  );
+  const mixed = useMemo(() => {
+    const { items, next } = mixByTime(
+      { items: rows, timeOf: rowTime, keyOf: (row) => row.key, hasMore: !!user && !!hasNextPage },
+      { items: ankhRows, timeOf: (n) => n.time, keyOf: (n) => n.key, hasMore: ankhHasMore },
+    );
+    return {
+      items,
+      hasMore: next !== undefined,
+      isFetching: next === 'ankh' ? isFetchingAnkh : isFetchingNextPage,
+      fetchNextPage: () => void (next === 'ankh' ? fetchAnkh() : fetchNextPage()),
+    };
+  }, [rows, ankhRows, user, hasNextPage, ankhHasMore, isFetchingAnkh, isFetchingNextPage, fetchAnkh, fetchNextPage]);
+
+  // Intersection observer for infinite scroll
+  const { ref: scrollRef, inView } = useInView({
+    threshold: 0,
+    rootMargin: '400px',
+  });
+
+  useEffect(() => {
+    if (inView && mixed.hasMore && !mixed.isFetching) {
+      mixed.fetchNextPage();
+    }
+  }, [inView, mixed]);
+
   const tabs: { key: NotificationTab; label: string }[] = [
     { key: 'all', label: intl.formatMessage({ id: 'notifications.tab.all', defaultMessage: 'All' }) },
     { key: 'mentions', label: intl.formatMessage({ id: 'notifications.tab.mentions', defaultMessage: 'Mentions' }) },
@@ -464,26 +505,28 @@ export function NotificationsPage() {
 
       {/* Content */}
       <PullToRefresh onRefresh={handleRefresh}>
-        {!user ? (
+        {!user && !me ? (
           <div className="py-16 text-center text-muted-foreground">
             <FormattedMessage id="notifications.loggedOut" defaultMessage="Log in to see your notifications." />
           </div>
-        ) : isLoading || !hasFetched ? (
+        ) : mixed.items.length === 0 && ((!!user && (isLoading || !hasFetched)) || ankh.isLoading) ? (
           <div className="divide-y divide-border">
             {Array.from({ length: 4 }).map((_, i) => (
               <NotificationSkeleton key={i} />
             ))}
           </div>
-        ) : rows.length > 0 ? (
+        ) : mixed.items.length > 0 ? (
           <div>
-            {rows.map((row) => (
-              row.type === 'group'
-                ? <GroupedNotificationView key={row.key} group={row.group} />
-                : <CollapsedFloodNotifications key={row.key} groups={row.groups} reason={row.type} />
+            {mixed.items.map(({ protocol, key, item }) => (
+              protocol === 'ankh'
+                ? <AnkhNotificationRow key={key} notification={item} isNew={item.records[0].published > ankhReadBefore.until} />
+                : item.type === 'group'
+                  ? <GroupedNotificationView key={key} group={item.group} />
+                  : <CollapsedFloodNotifications key={key} groups={item.groups} reason={item.type} />
             ))}
-            {hasNextPage && (
+            {mixed.hasMore && (
               <div ref={scrollRef} className="py-4">
-                {isFetchingNextPage && (
+                {mixed.isFetching && (
                   <div className="flex justify-center">
                     <Loader2 className="size-5 animate-spin text-muted-foreground" />
                   </div>

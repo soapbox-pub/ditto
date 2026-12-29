@@ -1,5 +1,7 @@
 import { Suspense, useContext, useState, useMemo, useCallback, useRef, useEffect, lazy } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { ComposeDialog } from '@/components/ComposeDialog';
 import { LeftSidebar } from '@/components/LeftSidebar';
 import { MobileTopBar } from '@/components/MobileTopBar';
 import { MobileDrawer } from '@/components/MobileDrawer';
@@ -12,14 +14,11 @@ import { CenterColumnContext, ComposeContext, DrawerContext, LayoutStore, Layout
 import { NsitePlayerContext, type NsitePlayerState } from '@/contexts/NsitePlayerContext';
 import { PageUnderlayContext } from '@/contexts/PageUnderlayContext';
 import { useAppContext } from '@/hooks/useAppContext';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useScrollDirection } from '@/hooks/useScrollDirection';
 import { cn } from '@/lib/utils';
 
 const WidgetSidebar = lazy(() => import('@/components/WidgetSidebar').then((m) => ({ default: m.WidgetSidebar })));
-// Lazy-load the compose modal (pulls in emoji-mart ~620K) — only mounted while open.
-const ReplyComposeModal = lazy(() => import('@/components/ReplyComposeModal').then((m) => ({ default: m.ReplyComposeModal })));
 
 /** Neutral fallback shown in the content area while a lazy page chunk is loading. */
 function PageSkeleton() {
@@ -46,7 +45,7 @@ function MainLayoutInner() {
   const centerColumnRef = useRef<HTMLDivElement>(null);
   const [centerColumnEl, setCenterColumnEl] = useState<HTMLElement | null>(null);
   const { config } = useAppContext();
-  const { user } = useCurrentUser();
+  const front = useFrontProtocol();
   const { hidden: navHidden } = useScrollDirection(scrollContainer);
   const location = useLocation();
   // Right sidebars (WidgetSidebar and the ones pages provide) hide themselves
@@ -63,7 +62,7 @@ function MainLayoutInner() {
   // held (so it doesn't hijack browser/OS shortcuts). Requires a logged-in user
   // since the composer can't publish otherwise.
   useEffect(() => {
-    if (!user || inUnderlay) return;
+    if (!front || inUnderlay) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'n' && e.key !== 'N') return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -81,7 +80,7 @@ function MainLayoutInner() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [user, inUnderlay]);
+  }, [front, inUnderlay]);
 
   if (inUnderlay) {
     return (
@@ -205,11 +204,7 @@ function MainLayoutInner() {
 
       {/* Global compose modal — opened via the `n` hotkey or useOpenCompose().
           Lazy-loaded and only mounted while open (pulls in emoji-mart ~620K). */}
-      {composeOpen && (
-        <Suspense fallback={null}>
-          <ReplyComposeModal open={composeOpen} onOpenChange={setComposeOpen} />
-        </Suspense>
-      )}
+      <ComposeDialog open={composeOpen} onOpenChange={setComposeOpen} />
     </NavHiddenContext.Provider>
     </DrawerContext.Provider>
     </ComposeContext.Provider>

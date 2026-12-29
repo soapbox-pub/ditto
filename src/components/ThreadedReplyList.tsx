@@ -1,19 +1,20 @@
-import type { NostrEvent } from '@nostrify/nostrify';
 import { useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { ShieldAlert, UserX } from 'lucide-react';
+import { AnkhRecordCard } from '@/ankh/components/AnkhRecordCard';
 import { NoteCard } from '@/components/NoteCard';
 import { ZAP_KINDS } from '@/lib/feedUtils';
+import { replyKey, type FlatReply, type Reply, type ReplyNode } from '@/lib/replyTree';
 import { cn } from '@/lib/utils';
 
 /** Maximum nesting depth before collapsing the rest of the thread. */
 const MAX_RENDER_DEPTH = 3;
 
-export interface ReplyNode {
-  event: NostrEvent;
-  children: ReplyNode[];
-  /** Sibling replies hidden from the inline thread chain. Revealed on demand. */
-  hiddenChildren?: ReplyNode[];
+/** An answer in its own protocol's card. */
+function ReplyCard({ reply, ...layout }: { reply: Reply; threaded?: boolean; threadedLast?: boolean; threadedLineClassName?: string; highlight?: boolean }) {
+  if (reply.record) return <AnkhRecordCard record={reply.record} {...layout} />;
+  // Zaps injected into the thread as leaf nodes render like a normal reply.
+  return <NoteCard event={reply.event} zapAsReply={!layout.threaded && ZAP_KINDS.has(reply.event.kind)} {...layout} />;
 }
 
 /** Renders a fully threaded reply tree with collapsible deep branches. */
@@ -21,7 +22,7 @@ export function ThreadedReplyList({ roots }: { roots: ReplyNode[] }) {
   return (
     <div>
       {roots.map((node) => (
-        <ReplyThread key={node.event.id} node={node} depth={0} />
+        <ReplyThread key={replyKey(node)} node={node} depth={0} />
       ))}
     </div>
   );
@@ -93,15 +94,14 @@ function ReplyThread({ node, depth, depthless }: { node: ReplyNode; depth: numbe
   if (shouldCollapse) {
     return (
       <div>
-        <NoteCard event={node.event} threaded />
+        <ReplyCard reply={node} threaded />
         <ExpandThreadButton count={countDescendants(node)} onClick={() => setExpanded(true)} isLast />
       </div>
     );
   }
 
   if (!hasChildren) {
-    // Zaps injected into the thread as leaf nodes render like a normal reply.
-    return <NoteCard event={node.event} zapAsReply={ZAP_KINDS.has(node.event.kind)} />;
+    return <ReplyCard reply={node} />;
   }
 
   // Once expanded past the depth cap, skip further caps for this subtree
@@ -109,17 +109,17 @@ function ReplyThread({ node, depth, depthless }: { node: ReplyNode; depth: numbe
 
   return (
     <div>
-      <NoteCard event={node.event} threaded />
+      <ReplyCard reply={node} threaded />
       {/* Show hidden sibling count between parent and first child */}
       {hiddenCount > 0 && !showHidden && (
         <ExpandThreadButton count={hiddenCount} onClick={() => setShowHidden(true)} />
       )}
       {/* Revealed hidden siblings render as threaded items before the inline child */}
       {showHidden && node.hiddenChildren!.map((child) => (
-        <NoteCard key={child.event.id} event={child.event} threaded threadedLineClassName="bg-primary/30" />
+        <ReplyCard key={replyKey(child)} reply={child} threaded threadedLineClassName="bg-primary/30" />
       ))}
       {node.children.map((child) => (
-        <ReplyThread key={child.event.id} node={child} depth={depth + 1} depthless={childDepthless} />
+        <ReplyThread key={replyKey(child)} node={child} depth={depth + 1} depthless={childDepthless} />
       ))}
     </div>
   );
@@ -161,27 +161,22 @@ function ExpandThreadButton({ count, onClick, isLast }: { count: number; onClick
 
 // ── Flat interface (for pages that don't need full threading) ──
 
-export interface ThreadedReply {
-  reply: NostrEvent;
-  firstSubReply?: NostrEvent;
-}
-
 /** Renders replies as a flat list, each with at most one sub-reply hint. */
 export function FlatThreadedReplyList({
   replies,
   focusedEventId,
 }: {
-  replies: ThreadedReply[];
+  replies: FlatReply[];
   /** Highlight the reply (or sub-reply) matching this id, if present. */
   focusedEventId?: string;
 }) {
   return (
     <div>
       {replies.map(({ reply, firstSubReply }) => (
-        <div key={reply.id}>
-          <NoteCard event={reply} threaded={!!firstSubReply} highlight={reply.id === focusedEventId} />
+        <div key={replyKey(reply)}>
+          <ReplyCard reply={reply} threaded={!!firstSubReply} highlight={replyKey(reply) === focusedEventId} />
           {firstSubReply && (
-            <NoteCard event={firstSubReply} threadedLast highlight={firstSubReply.id === focusedEventId} />
+            <ReplyCard reply={firstSubReply} threadedLast highlight={replyKey(firstSubReply) === focusedEventId} />
           )}
         </div>
       ))}

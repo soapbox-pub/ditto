@@ -1,0 +1,263 @@
+import { COMMENT_KIND, POST_KIND, REPOST_KIND, FOLLOW_KIND } from '@ankh/ref/kinds';
+import type { Filter } from '@ankh/ref/query';
+import { useQuery } from '@tanstack/react-query';
+import { Copy, FileJson, Flag, Link2, MapPin, MoreHorizontal, Share2, VolumeX } from 'lucide-react';
+import * as nip19 from '@/lib/nip19';
+import { useMemo, useState } from 'react';
+import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import { Link } from 'react-router-dom';
+
+import { MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
+import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
+import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
+import { EmojifiedText } from '@/components/CustomEmoji';
+import { FollowButton } from '@/components/FollowButton';
+import { SubHeaderBar } from '@/components/SubHeaderBar';
+import { TabButton } from '@/components/TabButton';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useLayoutOptions } from '@/contexts/LayoutContext';
+import { useAuthor } from '@/hooks/useAuthor';
+import { useAppContext } from '@/hooks/useAppContext';
+import { useSeoMeta } from '@/hooks/useSeoMeta';
+import { useShareOrigin } from '@/hooks/useShareOrigin';
+import { toast } from '@/hooks/useToast';
+import { getAvatarShape } from '@/lib/avatarShape';
+import { profileName } from '@/lib/getDisplayName';
+import { canShare, shareOrCopy } from '@/lib/share';
+
+import { AnkhReportDialog } from '../components/AnkhReportDialog';
+import { AnkhFeedList } from '../components/AnkhFeedList';
+import { AnkhLabels } from '../components/AnkhLabels';
+import { AnkhAvatar, AnkhFollowButton, AnkhPersonRow, useAnkhName } from '../components/AnkhPerson';
+import { AnkhPicture } from '../components/AnkhPicture';
+import { AnkhLink, AnkhText } from '../components/AnkhText';
+import { engine } from '../engine';
+import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
+import { useAnkhActions } from '../hooks/useAnkhActions';
+import { useAnkhFeed } from '../hooks/useAnkhFeed';
+import { useAnkhFollows } from '../hooks/useAnkhFollows';
+import { useAnkhMutes } from '../hooks/useAnkhMutes';
+import { useAnkhProfileFromHomes } from '../hooks/useAnkhRecords';
+import { ARTICLE_KIND } from '../kinds/definitions';
+import { withHomes } from '../lib/homes';
+import { personPath, shortIdentity } from '../lib/paths';
+
+type Tab = 'posts' | 'replies' | 'media' | 'articles';
+const tabs = defineMessages({
+  posts: { id: 'ankh.person.posts', defaultMessage: 'Posts' },
+  replies: { id: 'ankh.person.replies', defaultMessage: 'Replies' },
+  media: { id: 'ankh.person.media', defaultMessage: 'Media' },
+  articles: { id: 'ankh.person.articles', defaultMessage: 'Articles' },
+});
+
+const MOST_FOLLOWERS = 200;
+
+function whereOf(author: string, tab: Tab): Filter {
+  switch (tab) {
+    case 'posts': return { author, kind: { $in: [POST_KIND, REPOST_KIND, ARTICLE_KIND] } };
+    case 'replies': return { author, kind: COMMENT_KIND };
+    case 'media': return { author, kind: POST_KIND, 'body.media.variant': { $in: ['image', 'video'] } };
+    case 'articles': return { author, kind: ARTICLE_KIND };
+  }
+}
+
+function useFollowers(identity: string) {
+  const relays = useAnkhRelays();
+  const where = { kind: FOLLOW_KIND, 'body.subject': identity };
+  const count = useQuery({ queryKey: ['ankh', 'followers', identity, 'count'], queryFn: async () => (await engine.counts({ ...where, 'body.subject': { $in: [identity] } }, 'body.subject', await withHomes(identity, relays)))[0] ?? 0 });
+  return { where, relays, count: count.data ?? 0 };
+}
+
+/** Someone on Nostr in a list, as `AnkhPersonRow` is for someone on Ankh. */
+function NostrPersonRow({ pubkey, onSelect }: { pubkey: string; onSelect: () => void }) {
+  const intl = useIntl();
+  const { data } = useAuthor(pubkey);
+  const name = profileName(data?.metadata) ?? intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
+  return (
+    <Link to={`/${nip19.npubEncode(pubkey)}`} onClick={onSelect} className="flex items-center gap-3 px-4 py-3 border-b border-border-subtle hover:bg-secondary/30 transition-colors focus-visible:outline-none focus-visible:bg-secondary/60">
+      <Avatar shape={getAvatarShape(data?.metadata)} className="size-11">
+        <AvatarImage src={data?.metadata?.picture} imeta={data?.imeta?.picture} alt={name} />
+        <AvatarFallback className="bg-primary/20 text-primary text-sm">{name[0]?.toUpperCase()}</AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1">
+        <p className="font-bold text-[15px] truncate"><EmojifiedText tags={data?.event?.tags ?? []}>{name}</EmojifiedText></p>
+        <p className="text-sm text-muted-foreground truncate">{data?.metadata?.about?.trim() || nip19.npubEncode(pubkey)}</p>
+      </div>
+      <FollowButton pubkey={pubkey} />
+    </Link>
+  );
+}
+
+/** Who follows someone, or whom they follow. */
+function PeopleDialog({ identity, which, onClose }: { identity: string; which: 'followers' | 'following'; onClose: () => void }) {
+  const { where, relays } = useFollowers(identity);
+  const { identities: following, pubkeys } = useAnkhFollows(identity);
+  const { data: followers = [], isLoading } = useQuery({
+    queryKey: ['ankh', 'followers', identity, 'list'],
+    queryFn: async () => [...new Set((await engine.query({ where, limit: MOST_FOLLOWERS }, await withHomes(identity, relays))).records.map((e) => e.author))],
+    enabled: which === 'followers',
+  });
+  const people = which === 'followers' ? followers : following;
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-md gap-0 p-0">
+        <DialogTitle className="p-4 text-base">
+          {which === 'followers' ? <FormattedMessage id="ankh.person.followersTitle" defaultMessage="Followers" /> : <FormattedMessage id="ankh.person.followingTitle" defaultMessage="Following" />}
+        </DialogTitle>
+        <div className="max-h-[70dvh] overflow-y-auto">
+          {isLoading && which === 'followers' && <Skeleton className="m-4 h-12" />}
+          {people.map((p) => <AnkhPersonRow key={p} identity={p} onSelect={onClose} />)}
+          {which === 'following' && pubkeys.map((pubkey) => <NostrPersonRow key={pubkey} pubkey={pubkey} onSelect={onClose} />)}
+          {!isLoading && people.length + (which === 'following' ? pubkeys.length : 0) === 0 && <p className="px-4 py-12 text-center text-muted-foreground"><FormattedMessage id="ankh.person.nobody" defaultMessage="Nobody yet." /></p>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function AnkhPersonPage({ identity }: { identity: string }) {
+  const intl = useIntl();
+  const { config } = useAppContext();
+  const origin = useShareOrigin();
+  const { me } = useAnkhUser();
+  const name = useAnkhName(identity);
+  const { profile, record, isLoading } = useAnkhProfileFromHomes(identity);
+  const { identities, pubkeys, isLoaded } = useAnkhFollows(identity);
+  const following = identities.length + pubkeys.length;
+  const { count: followers } = useFollowers(identity);
+  const { mutesOf } = useAnkhMutes();
+  const { mute, unmute, attempt } = useAnkhActions();
+  const mutes = mutesOf(identity);
+  const [tab, setTab] = useState<Tab>('posts');
+  const [people, setPeople] = useState<'followers' | 'following'>();
+  const [open, setOpen] = useState<'menu' | 'json' | 'report'>();
+  const where = useMemo(() => whereOf(identity, tab), [identity, tab]);
+  const feed = useAnkhFeed(where, { showMuted: true, of: identity });
+
+  useSeoMeta({ title: `${name} | ${config.appName}`, description: profile.content });
+  useLayoutOptions({ showFAB: identity === me });
+
+  const link = origin + personPath(identity);
+  const linkCopied = () => toast({ title: intl.formatMessage({ id: 'note.moreMenu.linkCopied', defaultMessage: 'Link copied to clipboard' }) });
+  const copy = async () => {
+    await navigator.clipboard.writeText(identity).catch(() => {});
+    toast({ title: intl.formatMessage({ id: 'ankh.person.copied', defaultMessage: 'Identity copied' }) });
+  };
+
+  return (
+    <main className="flex-1 min-w-0 min-h-dvh">
+      <div className="planet-horizon-banner relative h-36 md:h-48">
+        <div className="planet-horizon bg-secondary">{profile.banner && <AnkhPicture picture={profile.banner} className="size-full" />}</div>
+      </div>
+      <div className="px-4 pb-4">
+        <div className="relative -mt-12 mb-3 flex items-end justify-between md:-mt-16">
+          <AnkhAvatar identity={identity} className="size-24 border-4 border-background text-3xl md:size-32" />
+          <div className="flex items-center gap-2 pb-1">
+            <Button variant="outline" size="icon" className="rounded-full size-9" onClick={() => setOpen('menu')} aria-label={intl.formatMessage({ id: 'postActionBar.more', defaultMessage: 'More' })}><MoreHorizontal className="size-5" /></Button>
+            {identity === me
+              ? <Button asChild variant="outline" size="sm" className="rounded-full font-bold"><Link to="/settings/ankh"><FormattedMessage id="ankh.account.edit" defaultMessage="Edit profile" /></Link></Button>
+              : <AnkhFollowButton identity={identity} />}
+          </div>
+        </div>
+
+        {isLoading ? <Skeleton className="h-7 w-40" /> : <h1 className="flex items-center gap-2 text-2xl font-bold"><bdi className="truncate">{name}</bdi></h1>}
+        <button type="button" onClick={() => void copy()} className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          {shortIdentity(identity)}<Copy className="size-3" />
+        </button>
+        <div className="mt-2 flex gap-2 empty:hidden">
+          <AnkhLabels of={profile.labels} className="px-2.5" />
+        </div>
+        {record && <AnkhText body={record.body} className="mt-3 text-[15px]" />}
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground empty:hidden">
+          {profile.location && <span className="flex items-center gap-1"><MapPin className="size-3.5" /><bdi>{profile.location}</bdi></span>}
+          {profile.links?.map((l) => (
+            <span key={l.url} className="flex min-w-0 items-center gap-1"><Link2 className="size-3.5 shrink-0" /><AnkhLink uri={l.url} className="truncate text-primary can-hover:underline">{l.title ?? l.url.replace(/^https:\/\//, '')}</AnkhLink></span>
+          ))}
+        </div>
+        <div className="mt-3 flex gap-4 text-sm text-muted-foreground">
+          <button type="button" className="can-hover:underline" onClick={() => setPeople('following')}>
+            <FormattedMessage id="ankh.person.following" defaultMessage="{count} following" values={{ count: <b key="n" className="text-foreground">{isLoaded ? intl.formatNumber(following) : '…'}</b> }} />
+          </button>
+          <button type="button" className="can-hover:underline" onClick={() => setPeople('followers')}>
+            <FormattedMessage id="ankh.person.followers" defaultMessage="{count, plural, one {{shown} follower} other {{shown} followers}}" values={{ count: followers, shown: <b key="n" className="text-foreground">{intl.formatNumber(followers)}</b> }} />
+          </button>
+        </div>
+      </div>
+
+      <SubHeaderBar>
+        {(Object.keys(tabs) as Tab[]).map((t) => <TabButton key={t} label={intl.formatMessage(tabs[t])} active={tab === t} onClick={() => setTab(t)} />)}
+      </SubHeaderBar>
+      <div style={{ height: ARC_OVERHANG_PX }} />
+      <AnkhFeedList key={tab} feed={feed} empty={<FormattedMessage id="ankh.person.empty" defaultMessage="Nothing here yet." />} />
+
+      {people && <PeopleDialog identity={identity} which={people} onClose={() => setPeople(undefined)} />}
+      <AdaptiveDialog open={open === 'menu'} onOpenChange={() => setOpen(undefined)}>
+        <AdaptiveDialogContent className="max-w-md max-h-[85dvh] p-0 pt-4 rounded-2xl [&>button]:hidden" overlayScrollbar aria-describedby={undefined}>
+          <AdaptiveDialogTitle className="sr-only"><FormattedMessage id="ankh.person.options" defaultMessage="Profile options" /></AdaptiveDialogTitle>
+          <div className="flex items-center gap-3 px-5 pb-5">
+            <AnkhAvatar identity={identity} className="size-12" />
+            <div className="min-w-0">
+              <p className="font-bold truncate"><bdi>{name}</bdi></p>
+              <p className="text-sm text-muted-foreground truncate">{shortIdentity(identity)}</p>
+            </div>
+          </div>
+          <QuickActions>
+            <QuickAction
+              icon={<Link2 className="size-5" />}
+              label={intl.formatMessage({ id: 'note.moreMenu.copyLink', defaultMessage: 'Copy link' })}
+              onClick={() => {
+                setOpen(undefined);
+                void navigator.clipboard.writeText(link);
+                linkCopied();
+              }}
+            />
+            {canShare() && (
+              <QuickAction
+                icon={<Share2 className="size-5" />}
+                label={intl.formatMessage({ id: 'note.moreMenu.share', defaultMessage: 'Share' })}
+                onClick={() => {
+                  setOpen(undefined);
+                  shareOrCopy(link).then((how) => how === 'copied' && linkCopied()).catch(() => {});
+                }}
+              />
+            )}
+          </QuickActions>
+          {record && (
+            <>
+              <MenuDivider />
+              <div className="py-1"><MenuItem icon={<FileJson className="size-5" />} label={intl.formatMessage({ id: 'ankh.menu.json', defaultMessage: 'View Record JSON' })} onClick={() => setOpen('json')} /></div>
+            </>
+          )}
+          {me && me !== identity && (
+            <>
+              <MenuDivider />
+              <div className="py-1">
+                <MenuItem
+                  icon={<VolumeX className="size-5" />}
+                  label={mutes.length > 0 ? intl.formatMessage({ id: 'profile.menu.unmute', defaultMessage: 'Unmute @{name}' }, { name }) : intl.formatMessage({ id: 'profile.menu.mute', defaultMessage: 'Mute @{name}' }, { name })}
+                  onClick={() => {
+                    setOpen(undefined);
+                    void attempt(() => (mutes.length > 0 ? unmute(mutes) : mute(identity)));
+                  }}
+                />
+                <MenuItem icon={<Flag className="size-5" />} label={intl.formatMessage({ id: 'profile.menu.report', defaultMessage: 'Report @{name}' }, { name })} onClick={() => setOpen('report')} destructive />
+              </div>
+            </>
+          )}
+          <MenuDivider />
+          <MenuCloseButton onClick={() => setOpen(undefined)}><FormattedMessage id="note.moreMenu.close" defaultMessage="Close" /></MenuCloseButton>
+        </AdaptiveDialogContent>
+      </AdaptiveDialog>
+      <Dialog open={open === 'json'} onOpenChange={() => setOpen(undefined)}>
+        <DialogContent className="max-w-2xl">
+          <DialogTitle><FormattedMessage id="ankh.menu.record" defaultMessage="Ankh record" /></DialogTitle>
+          <pre className="inset-well max-h-[60dvh] overflow-auto p-3 text-xs whitespace-pre-wrap break-all">{JSON.stringify(record, null, 2)}</pre>
+        </DialogContent>
+      </Dialog>
+      {open === 'report' && <AnkhReportDialog subject={identity} isPerson open onOpenChange={() => setOpen(undefined)} />}
+    </main>
+  );
+}

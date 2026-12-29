@@ -3,6 +3,10 @@ import { X } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+
+import { AnkhQuote } from '@/ankh/components/AnkhRecordCard';
+import { isRecord } from '@/ankh/lib/subject';
 import {
   Dialog,
   DialogTitle,
@@ -16,10 +20,16 @@ import { MountOnOpen } from '@/components/MountOnOpen';
 import { cn } from '@/lib/utils';
 
 interface ReplyComposeModalProps {
-  /** The event being replied to, a URL for commenting on web content, or a NIP-73 identifier (e.g. `bitcoin:tx:...`, `isbn:...`). When `null`, the modal acts as a "New post" composer. */
-  event?: NostrEvent | ExternalReplyRoot | null;
+  /** The event or Ankh record being replied to, a URL for commenting on web content, or a NIP-73 identifier (e.g. `bitcoin:tx:...`, `isbn:...`). When `null`, the modal acts as a "New post" composer. */
+  event?: NostrEvent | AnkhRecord | ExternalReplyRoot | null;
   /** The event being quoted (for quote posts). */
-  quotedEvent?: NostrEvent | null;
+  quotedEvent?: NostrEvent | AnkhRecord | null;
+  /** An Ankh post of the user's own to change. */
+  edit?: AnkhRecord;
+  /** Writes only for Nostr, where what's written on Ankh wouldn't show. */
+  onlyNostr?: boolean;
+  /** Someone on Ankh, by their DID, to start the text with. */
+  mention?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Called after a post is successfully published. */
@@ -45,7 +55,7 @@ export function ReplyComposeModal(props: ReplyComposeModalProps) {
   );
 }
 
-function ReplyComposeModalImpl({ event, quotedEvent, open, onOpenChange, onSuccess, initialContent, initialFiles, initialMode, title: titleOverride, placeholder: placeholderOverride }: ReplyComposeModalProps) {
+function ReplyComposeModalImpl({ event, quotedEvent, edit, mention, onlyNostr, open, onOpenChange, onSuccess, initialContent, initialFiles, initialMode, title: titleOverride, placeholder: placeholderOverride }: ReplyComposeModalProps) {
   const intl = useIntl();
   const isUrl = event instanceof URL;
   const isExternalId = typeof event === 'string';
@@ -68,7 +78,9 @@ function ReplyComposeModalImpl({ event, quotedEvent, open, onOpenChange, onSucce
             ? intl.formatMessage({ id: 'replyCompose.title.reply', defaultMessage: 'Reply to post' })
             : isQuote
               ? intl.formatMessage({ id: 'replyCompose.title.quote', defaultMessage: 'Quote post' })
-              : intl.formatMessage({ id: 'replyCompose.title.post', defaultMessage: 'New post' })
+              : edit
+                ? intl.formatMessage({ id: 'ankh.compose.title.edit', defaultMessage: 'Edit post' })
+                : intl.formatMessage({ id: 'replyCompose.title.post', defaultMessage: 'New post' })
   );
   const placeholder = placeholderOverride ?? (
     isExternal
@@ -162,6 +174,8 @@ function ReplyComposeModalImpl({ event, quotedEvent, open, onOpenChange, onSucce
                 <div className="mx-4 mb-2">
                   <LinkEmbed url={event.href} showActions={false} hideImage />
                 </div>
+              ) : isRecord(event) ? (
+                <AnkhQuote uri={uriOf(event)} full className="mx-4 mb-2 p-1" />
               ) : isExternalId ? (
                 /* NIP-73 identifier root — no rich preview; the page context already shows it. */
                 null
@@ -189,6 +203,9 @@ function ReplyComposeModalImpl({ event, quotedEvent, open, onOpenChange, onSucce
             <ComposeBox
               replyTo={isQuote ? undefined : (event ?? undefined)}
               quotedEvent={quotedEvent ?? undefined}
+              edit={edit}
+              mention={mention}
+              onlyNostr={onlyNostr}
               onSuccess={() => { onOpenChange(false); onSuccess?.(); }}
               placeholder={placeholder}
               forceExpanded
