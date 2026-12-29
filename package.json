@@ -14,12 +14,14 @@
     "cap:sync": "npx cap sync && node scripts/patch-cap-config.mjs",
     "i18n:extract": "formatjs extract 'src/**/*.{ts,tsx}' --out-file i18n-extract.json",
     "keygen": "keytool -genkey -v -keystore android/app/my-upload-key.keystore -keyalg RSA -keysize 2048 -validity 10000 -alias upload",
-    "icons": "bash scripts/generate-icons.sh"
+    "icons": "bash scripts/generate-icons.sh",
+    "ankh:vendor": "node scripts/vendor-ankh.mjs"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
+    "@ankh/ref": "file:vendor/ankh",
     "@blobbi-kit/core": "^0.4.0",
     "@blobbi-kit/react": "^0.4.0",
     "@capacitor/app": "^8.1.2",
@@ -158,6 +160,7 @@
     "tailwind-merge": "^2.5.2",
     "tailwindcss-animate": "^1.0.7",
     "three": "^0.186.1",
+    "thumbhash": "^0.1.1",
     "vaul": "^1.1.2",
     "zod": "^4.6.7"
   },
