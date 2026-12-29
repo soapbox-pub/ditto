@@ -1,0 +1,12 @@
+{
+  "name": "poll-vote",
+  "slot": { "type": "cid", "from": ["body.subject"] },
+  "body": {
+    "type": "object",
+    "fields": {
+      "subject": { "type": "url", "max": 2048, "index": ["exact"] },
+      "choices": { "type": "array", "of": { "type": "integer", "max": 19 }, "min": 1, "max": 20, "unique": true, "index": ["exact"] }
+    },
+    "required": ["subject", "choices"]
+  }
+}

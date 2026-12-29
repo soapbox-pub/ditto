@@ -32,6 +32,7 @@ export function TestApp({ children }: TestAppProps) {
       relays: [{ url: "wss://relay.primal.net", read: true, write: true }],
       updatedAt: 0,
     },
+    ankhRelays: ["https://relay.example/"],
     feedSettings: {
       feedIncludePosts: true,
       feedIncludeComments: true,

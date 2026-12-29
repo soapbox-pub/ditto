@@ -1,0 +1,198 @@
+{
+  "name": "app",
+  "slot": { "type": "string", "min": 1, "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" },
+  "types": {
+    "avatar": {
+      "type": "object",
+      "fields": {
+        "url": { "type": "url", "max": 2048 },
+        "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+        "cid": { "type": "cid" },
+        "size": { "type": "integer", "min": 1, "max": 131072 },
+        "width": { "type": "integer", "min": 1 },
+        "height": { "type": "integer", "min": 1 },
+        "thumbhash": { "type": "base64url", "min": 23, "max": 48 },
+        "alt": { "type": "string", "max": 4000 }
+      },
+      "required": ["url", "type", "cid", "size", "width", "height", "thumbhash"]
+    },
+    "image": {
+      "type": "object",
+      "fields": {
+        "url": { "type": "url", "max": 2048 },
+        "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+        "cid": { "type": "cid" },
+        "size": { "type": "integer", "min": 1, "max": 524288 },
+        "width": { "type": "integer", "min": 1 },
+        "height": { "type": "integer", "min": 1 },
+        "thumbhash": { "type": "base64url", "min": 23, "max": 48 },
+        "alt": { "type": "string", "max": 4000 },
+        "full": {
+          "type": "object",
+          "fields": {
+            "url": { "type": "url", "max": 2048 },
+            "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+            "cid": { "type": "cid" },
+            "size": { "type": "integer", "min": 1 },
+            "width": { "type": "integer", "min": 1 },
+            "height": { "type": "integer", "min": 1 }
+          },
+          "required": ["url", "type", "cid", "size", "width", "height"]
+        }
+      },
+      "required": ["url", "type", "cid", "size", "width", "height", "thumbhash"]
+    },
+    "media": {
+      "type": "union",
+      "variants": {
+        "image": { "type": "ref", "to": "image" },
+        "video": {
+          "type": "object",
+          "fields": {
+            "url": { "type": "url", "max": 2048 },
+            "type": { "type": "string", "max": 64, "pattern": "video/[a-z0-9.+\\-]+" },
+            "cid": { "type": "cid" },
+            "size": { "type": "integer", "min": 1 },
+            "width": { "type": "integer", "min": 1 },
+            "height": { "type": "integer", "min": 1 },
+            "durationMs": { "type": "integer", "min": 1 },
+            "poster": { "type": "ref", "to": "image" },
+            "alt": { "type": "string", "max": 4000 },
+            "renditions": {
+              "type": "array",
+              "of": {
+                "type": "object",
+                "fields": {
+                  "url": { "type": "url", "max": 2048 },
+                  "type": { "type": "string", "max": 64, "pattern": "video/[a-z0-9.+\\-]+" },
+                  "cid": { "type": "cid" },
+                  "size": { "type": "integer", "min": 1 },
+                  "width": { "type": "integer", "min": 1 },
+                  "height": { "type": "integer", "min": 1 }
+                },
+                "required": ["url", "type", "cid", "size", "width", "height"]
+              },
+              "min": 1,
+              "max": 8
+            },
+            "captions": {
+              "type": "array",
+              "of": {
+                "type": "object",
+                "fields": {
+                  "language": { "type": "string", "max": 35, "pattern": "[a-z]{2,8}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*" },
+                  "url": { "type": "url", "max": 2048 },
+                  "type": { "type": "string", "max": 64, "pattern": "text/[a-z0-9.+\\-]+" },
+                  "cid": { "type": "cid" },
+                  "size": { "type": "integer", "min": 1, "max": 524288 }
+                },
+                "required": ["language", "url", "type", "cid", "size"]
+              },
+              "min": 1,
+              "max": 32
+            },
+            "loop": { "type": "boolean" }
+          },
+          "required": ["url", "type", "cid", "size", "width", "height", "durationMs", "poster"]
+        },
+        "audio": {
+          "type": "object",
+          "fields": {
+            "url": { "type": "url", "max": 2048 },
+            "type": { "type": "string", "max": 64, "pattern": "audio/[a-z0-9.+\\-]+" },
+            "cid": { "type": "cid" },
+            "size": { "type": "integer", "min": 1 },
+            "durationMs": { "type": "integer", "min": 1 },
+            "alt": { "type": "string", "max": 4000 },
+            "captions": {
+              "type": "array",
+              "of": {
+                "type": "object",
+                "fields": {
+                  "language": { "type": "string", "max": 35, "pattern": "[a-z]{2,8}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*" },
+                  "url": { "type": "url", "max": 2048 },
+                  "type": { "type": "string", "max": 64, "pattern": "text/[a-z0-9.+\\-]+" },
+                  "cid": { "type": "cid" },
+                  "size": { "type": "integer", "min": 1, "max": 524288 }
+                },
+                "required": ["language", "url", "type", "cid", "size"]
+              },
+              "min": 1,
+              "max": 32
+            }
+          },
+          "required": ["url", "type", "cid", "size", "durationMs"]
+        },
+        "file": {
+          "type": "object",
+          "fields": {
+            "url": { "type": "url", "max": 2048 },
+            "type": { "type": "string", "max": 255, "pattern": "[a-z0-9!#$&^_.+\\-]+/[a-z0-9!#$&^_.+\\-]+" },
+            "cid": { "type": "cid" },
+            "size": { "type": "integer" },
+            "name": { "type": "string", "min": 1, "max": 255 },
+            "alt": { "type": "string", "max": 4000 }
+          },
+          "required": ["url", "type", "cid", "size", "name"]
+        }
+      }
+    }
+  },
+  "body": {
+    "type": "object",
+    "fields": {
+      "name": { "type": "string", "min": 1, "max": 256, "index": ["autocomplete", "text"] },
+      "summary": { "type": "string", "max": 1000, "index": ["text"] },
+      "content": { "type": "string", "max": 100000, "index": ["text"] },
+      "icon": { "type": "ref", "to": "avatar" },
+      "media": { "type": "array", "of": { "type": "ref", "to": "media" }, "max": 20 },
+      "topics": {
+        "type": "array",
+        "of": { "type": "string", "max": 64, "pattern": "[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}\\p{N}_\u00b7\u05be\u05f3\u05f4\u0f0b\u0f0c\u200c\u200d\u3003\u301c\u309b\u309c\u30a0\u30fb\ua67e\uff5e]+" },
+        "max": 32,
+        "unique": true,
+        "index": ["exact"]
+      },
+      "labels": { "type": "array", "of": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }, "max": 16, "unique": true, "index": ["exact"] },
+      "url": { "type": "url", "max": 2048 },
+      "source": { "type": "url", "max": 2048 },
+      "license": { "type": "string", "min": 1, "max": 256, "index": ["exact"] },
+      "builds": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "type": { "type": "string", "max": 255, "pattern": "[a-z0-9!#$&^_.+\\-]+/[a-z0-9!#$&^_.+\\-]+", "index": ["exact"] },
+            "os": { "type": "string", "max": 32, "pattern": "[a-z0-9]+(-[a-z0-9]+)*", "index": ["exact"] },
+            "arches": {
+              "type": "array",
+              "of": { "type": "string", "max": 32, "pattern": "[a-z0-9]+(_[a-z0-9]+)*" },
+              "min": 1,
+              "max": 8,
+              "unique": true,
+              "index": ["exact"]
+            }
+          },
+          "required": ["type"]
+        },
+        "min": 1,
+        "max": 64,
+        "unique": true
+      },
+      "opens": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "kinds": { "type": "array", "of": { "type": "cid" }, "min": 1, "max": 64, "unique": true, "index": ["exact"] },
+            "url": { "type": "url", "max": 2048 }
+          },
+          "required": ["kinds", "url"]
+        },
+        "min": 1,
+        "max": 16
+      }
+    },
+    "required": ["name"]
+  }
+}

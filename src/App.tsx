@@ -72,6 +72,7 @@ const hardcodedConfig: AppConfig = {
     relays: [],
     updatedAt: 0,
   },
+  ankhRelays: ["https://relay.ditto.pub/"],
   feedSettings: {
     feedIncludePosts: true,
     feedIncludeComments: true,

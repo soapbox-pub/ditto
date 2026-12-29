@@ -285,6 +285,12 @@ export const QuickReactionSchema = z.object({
 export const QuickReactionsSchema = z.array(QuickReactionSchema)
   .transform((arr) => arr.slice(0, MAX_QUICK_REACTIONS));
 
+/** An Ankh relay's URL: an https origin and `/`. Those kept from before Ankh had the `/` get it. */
+const AnkhRelaySchema = z.string()
+  .regex(/^https:\/\/[^/?#@\s]+\/?$/)
+  .refine((url) => URL.canParse(url))
+  .transform((url) => new URL(url).href);
+
 export const AppConfigSchema = z.object({
   appName: z.string().optional(),
   appId: z.string().optional(),
@@ -300,6 +306,7 @@ export const AppConfigSchema = z.object({
   autoShareTheme: z.boolean(),
   themes: ThemesConfigSchema.optional(),
   relayMetadata: RelayMetadataSchema,
+  ankhRelays: z.array(AnkhRelaySchema).max(8),
   useAppRelays: z.boolean(),
   useUserRelays: z.boolean(),
   relayAuthPolicy: z.enum(['never', 'mine', 'ask', 'always']).optional(),

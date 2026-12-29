@@ -340,6 +340,8 @@ export interface AppConfig {
   themes?: ThemesConfig;
   /** NIP-65 relay list metadata */
   relayMetadata: RelayMetadata;
+  /** Ankh relays, each by its https origin and `/`, that Ankh records are read from and published to. Not Nostr relays. */
+  ankhRelays: string[];
   /** Whether to use app default relays in addition to user relays */
   useAppRelays: boolean;
   /**
