@@ -1,4 +1,4 @@
-import * as nip19 from 'nostr-tools/nip19';
+import * as nip19 from '@/lib/nip19';
 import { describe, expect, it } from 'vitest';
 
 import { escape, markdownText, renderMarkdown, renderText, safeUrl } from './html';

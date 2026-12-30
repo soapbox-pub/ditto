@@ -1,6 +1,6 @@
 import { profileName } from '@/lib/getDisplayName';
 import { useMemo, useRef, useState } from 'react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useNavigate } from 'react-router-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
 

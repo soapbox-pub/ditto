@@ -2,7 +2,7 @@ import { profileName } from '@/lib/getDisplayName';
 import { useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useGoBack } from '@/hooks/useGoBack';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import {
   ArrowLeft,

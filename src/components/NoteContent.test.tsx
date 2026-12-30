@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { TestApp } from '@/test/TestApp';
 import { NoteContent } from './NoteContent';
 import type { NostrEvent } from '@nostrify/nostrify';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 describe('NoteContent', () => {
   it('linkifies URLs in kind 1 events', async () => {

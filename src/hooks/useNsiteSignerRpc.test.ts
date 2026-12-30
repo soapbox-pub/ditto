@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NsitePermissionScope } from '@/lib/nsitePermissions';

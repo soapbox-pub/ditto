@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { BarChart3, Clock, X, ChevronRight } from 'lucide-react';
 import { useNostr } from '@nostrify/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useNostrPublish } from '@/hooks/useNostrPublish';

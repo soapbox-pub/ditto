@@ -46,11 +46,31 @@ export default tseslint.config(
           "message": "import.meta.glob is Vite-only and breaks other bundlers. Inline the assets or use standard imports instead.",
         },
       ],
+      "no-restricted-imports": [
+        "error",
+        {
+          "paths": [
+            {
+              "name": "nostr-tools",
+              "importNames": ["nip19"],
+              "message": "Use `import * as nip19 from '@/lib/nip19'`, which spells identifiers canonically.",
+            },
+            {
+              "name": "nostr-tools/nip19",
+              "message": "Use '@/lib/nip19', which spells identifiers canonically.",
+            },
+          ],
+        },
+      ],
       "no-warning-comments": [
         "error",
         { terms: ["fixme"] },
       ],
     },
+  },
+  {
+    files: ["src/lib/nip19.ts"],
+    rules: { "no-restricted-imports": "off" },
   },
   {
     files: ["**/*.html"],

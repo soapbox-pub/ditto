@@ -3,7 +3,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { Award, Bookmark, CalendarClock, ClipboardList, HandHeart, MessageSquareOff, Music, Radio, SmilePlus, Users, Video } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { FormattedMessage, useIntl } from 'react-intl';

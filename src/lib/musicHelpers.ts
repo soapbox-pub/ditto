@@ -1,5 +1,5 @@
 import type { NostrEvent } from '@nostrify/nostrify';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { AudioTrack } from '@/contexts/audioPlayerContextDef';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import { parseFirstImeta } from '@/lib/imeta';

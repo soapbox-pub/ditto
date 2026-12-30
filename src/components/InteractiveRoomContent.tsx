@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { nip19 } from "nostr-tools";
+import * as nip19 from "@/lib/nip19";
 import type { NostrEvent } from "@nostrify/nostrify";
 import { CalendarClock, ExternalLink, Users, Video } from "lucide-react";
 import { defineMessages, FormattedMessage, useIntl, type MessageDescriptor } from "react-intl";

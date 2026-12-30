@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Quote } from 'lucide-react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { EmbeddedNote } from '@/components/EmbeddedNote';

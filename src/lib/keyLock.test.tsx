@@ -1,4 +1,5 @@
-import { getPublicKey, nip19 } from 'nostr-tools';
+import { getPublicKey } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import * as nip49 from 'nostr-tools/nip49';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { NostrLoginProvider, useNostrLogin } from '@nostrify/react/login';

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 import {
   decodeNip19,
@@ -96,6 +96,35 @@ describe('safeNip19 wrappers', () => {
     it('rejects an npub or note that does not hold 32 bytes', () => {
       expect(() => decodeNip19(SHORT_NPUB)).toThrow();
       expect(() => decodeNip19(SHORT_NOTE)).toThrow();
+    });
+  });
+
+  // The example of https://github.com/nostr-protocol/nips/pull/2590.
+  describe('canonical order', () => {
+    const descending = 'nevent1qvzqqqqqqypzqwlsccluhy6xxsr6l9a9uhhxf75g85g8a709tprjcn4e42h053vaqyxhwumn8ghj7mn0wvhxcmmvqqsy0ggraqnrstyjjvxyunts7uh3a3lmvemj9ng0lvp243ksu3ha4hgr8h4pf';
+    const ascending = 'nevent1qqsy0ggraqnrstyjjvxyunts7uh3a3lmvemj9ng0lvp243ksu3ha4hgpp4mhxue69uhkummn9ekx7mqzyqalp33lewf5vdq847t6te0wvnags0gs0mu72kz8938tn24wlfze6qcyqqqqqqgkt35c8';
+
+    it('writes TLVs in ascending order of type', () => {
+      expect(nip19.neventEncode({
+        id: '47a103e826382c92930c4e4d70f72f1ec7fb667722cd0ffb02aac6d0e46fdadd',
+        relays: ['wss://nos.lol'],
+        author: '3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d',
+        kind: 1,
+      })).toBe(ascending);
+    });
+
+    it('rewrites identifiers in another order, and leaves the rest alone', () => {
+      expect(nip19.canonicalNip19(descending)).toBe(ascending);
+      expect(nip19.canonicalNip19(ascending)).toBe(ascending);
+      expect(nip19.canonicalNip19('not an identifier')).toBe('not an identifier');
+    });
+
+    it('round-trips every pointer, without empty relays', () => {
+      const relays = ['wss://b.example', 'wss://a.example'];
+      const addr = { identifier: 'é', pubkey: VALID_HEX, kind: 30023, relays };
+      expect(nip19.decode(nip19.naddrEncode(addr)).data).toEqual(addr);
+      expect(nip19.decode(nip19.nprofileEncode({ pubkey: VALID_HEX, relays: ['', ...relays] })).data).toEqual({ pubkey: VALID_HEX, relays });
+      expect(nip19.neventEncode({ id: VALID_HEX, relays: [], author: '' })).toBe(nip19.neventEncode({ id: VALID_HEX }));
     });
   });
 });

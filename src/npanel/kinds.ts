@@ -13,7 +13,7 @@
 
 import { parseBlobbiEvent } from '@blobbi-kit/core/blobbi';
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
-import * as nip19 from 'nostr-tools/nip19';
+import * as nip19 from '@/lib/nip19';
 import { verifyEvent } from 'nostr-tools/pure';
 
 import { highlightExternalSource } from '@/lib/highlightSource';

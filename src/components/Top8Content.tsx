@@ -10,7 +10,7 @@
 
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { Crown } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';

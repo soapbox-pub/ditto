@@ -1,6 +1,7 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { useNostrLogin } from '@nostrify/react/login';
-import { getPublicKey, nip19 } from 'nostr-tools';
+import { getPublicKey } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import * as nip49 from 'nostr-tools/nip49';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

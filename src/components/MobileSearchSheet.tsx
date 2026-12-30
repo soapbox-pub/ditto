@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, UserRoundCheck, X, MessageSquare, FileText, Hash, Archive } from 'lucide-react';
 import { useCloseOnBack } from '@/hooks/useCloseOnBack';
 import { usePresence } from '@/hooks/usePresence';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';

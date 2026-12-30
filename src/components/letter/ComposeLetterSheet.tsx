@@ -5,7 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
 import { TabButton } from '@/components/TabButton';
 import { FabButton } from '@/components/FabButton';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useAuthor } from '@/hooks/useAuthor';

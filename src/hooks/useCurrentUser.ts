@@ -1,6 +1,6 @@
 import { useNostr } from '@nostrify/react';
 import { type NLoginType, NUser, useNostrLogin } from '@nostrify/react/login';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { NostrMetadata } from '@nostrify/nostrify';

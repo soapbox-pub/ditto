@@ -3,7 +3,7 @@ import { lazy, Suspense, useState, useRef, useCallback, useMemo, useEffect } fro
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 import { Paperclip, Smile, AlertTriangle, X, Loader2, Mic, Square, Sticker, BarChart3, Plus, ChevronLeft } from 'lucide-react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useNostr } from '@nostrify/react';
 import type { NostrEvent } from '@nostrify/nostrify';
 

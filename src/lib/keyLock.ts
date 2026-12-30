@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { getPublicKey, nip19 } from 'nostr-tools';
+import { getPublicKey } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 import { decryptNcryptsec, NcryptsecError } from '@/lib/ncryptsec';
 

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { FormattedMessage } from 'react-intl';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrMetadata } from '@nostrify/nostrify';
 
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';

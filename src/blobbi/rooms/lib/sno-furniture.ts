@@ -7,7 +7,7 @@
  * namespace skip them.
  */
 
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { isNostrId } from '@/lib/nostrId';

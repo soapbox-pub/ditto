@@ -9,7 +9,8 @@ import {
   Heart,
   Loader2,
 } from "lucide-react";
-import { generateSecretKey, getPublicKey, nip19 } from "nostr-tools";
+import { generateSecretKey, getPublicKey } from "nostr-tools";
+import * as nip19 from "@/lib/nip19";
 import { FormattedMessage, useIntl } from "react-intl";
 import { saveNsec } from "@/lib/credentialManager";
 import { markNewKey } from "@/lib/keyBackup";

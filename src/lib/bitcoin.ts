@@ -16,7 +16,7 @@
  */
 import * as btc from '@scure/btc-signer';
 import { hex } from '@scure/base';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import {
   decodeSilentPaymentAddress,
   isSilentPaymentAddress,

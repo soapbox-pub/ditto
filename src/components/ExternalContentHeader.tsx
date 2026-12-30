@@ -3,7 +3,7 @@ import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Bird, Droplets, ExternalLink, FileText, Globe, MapPin, MessageCircle, Package, Play, Repeat2, Share2, Stars, User, Users, Wind } from 'lucide-react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { FallbackImage } from '@/components/FallbackImage';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NostrEvent } from '@nostrify/nostrify';
-import { decode, nprofileEncode, npubEncode } from 'nostr-tools/nip19';
+import { decode, nprofileEncode, npubEncode } from '@/lib/nip19';
 
 import { ALL_NOTIFICATION_KINDS } from '@/lib/notificationKinds';
 

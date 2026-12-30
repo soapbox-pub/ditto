@@ -16,7 +16,7 @@ import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { formatNumber } from '@/lib/formatNumber';
 import { timeAgo } from '@/lib/timeAgo';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useCallback, useMemo, useState, useEffect } from 'react';
 import { useLocalStorage } from '@/hooks/useLocalStorage';

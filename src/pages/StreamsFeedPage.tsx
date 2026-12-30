@@ -4,7 +4,7 @@ import { Radio, Users, Clock } from 'lucide-react';
 import { defineMessages, FormattedMessage, useIntl, type MessageDescriptor } from 'react-intl';
 import { sidebarItemIcon } from '@/lib/sidebarItems';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useAppContext } from '@/hooks/useAppContext';
 

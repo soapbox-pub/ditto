@@ -27,7 +27,7 @@
 
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
 import type { NRelay } from '@nostrify/types';
-import * as nip19 from 'nostr-tools/nip19';
+import * as nip19 from '@/lib/nip19';
 
 import { getAvatarShape } from '@/lib/avatarShape';
 import { getColors } from '@/lib/colorMomentUtils';

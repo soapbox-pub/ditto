@@ -1,6 +1,6 @@
 import type { NostrEvent, NostrFilter, NPool } from '@nostrify/nostrify';
 import type { NIndexedDB } from '@nostrify/indexeddb';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { defineMessages, type MessageDescriptor } from 'react-intl';
 
 import { DITTO_RELAYS } from '@/lib/appRelays';

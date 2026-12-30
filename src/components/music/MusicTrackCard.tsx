@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Play, Pause, Music, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useAudioPlayer } from '@/contexts/audioPlayerContextDef';
 import { useAuthor } from '@/hooks/useAuthor';

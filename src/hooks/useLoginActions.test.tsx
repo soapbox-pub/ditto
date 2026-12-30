@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { generateSecretKey, nip19, getPublicKey } from 'nostr-tools';
+import { generateSecretKey, getPublicKey } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useNostrLogin } from '@nostrify/react/login';
 
 import { TestApp } from '@/test/TestApp';

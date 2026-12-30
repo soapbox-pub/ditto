@@ -1,5 +1,5 @@
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 import { isNostrId } from '@/lib/nostrId';
 import { parseAddr } from '@/lib/parseAddr';

@@ -2,7 +2,7 @@ import { useNostr } from '@nostrify/react';
 import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 import { useCurrentUser } from './useCurrentUser';
 import { useNostrPublish } from './useNostrPublish';

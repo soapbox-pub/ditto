@@ -7,7 +7,7 @@ import { profileName } from '@/lib/getDisplayName';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import {
   Info, Plus, Trash2, Scroll, Users, Pencil,
   Check, X, Pin, Loader2,

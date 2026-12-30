@@ -1,7 +1,7 @@
 import { profileName } from '@/lib/getDisplayName';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { Award } from 'lucide-react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useMemo } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';

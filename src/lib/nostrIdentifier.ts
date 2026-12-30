@@ -1,4 +1,4 @@
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type {
   DecodedResult,
   NAddr,
@@ -6,7 +6,7 @@ import type {
   NProfile,
   NPub,
   Note,
-} from 'nostr-tools/nip19';
+} from '@/lib/nip19';
 
 import { isNostrId } from '@/lib/nostrId';
 import { decodeNip19 } from '@/lib/safeNip19';

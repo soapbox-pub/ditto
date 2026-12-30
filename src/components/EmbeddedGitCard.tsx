@@ -14,7 +14,7 @@ import {
 import type { ComponentType } from "react";
 import { useMemo } from "react";
 import { useIntl, type IntlShape } from "react-intl";
-import { nip19 } from "nostr-tools";
+import * as nip19 from "@/lib/nip19";
 import { EmbeddedCardShell } from "@/components/EmbeddedCardShell";
 import { getGitRepoRef, getGitTicketSubject, gitLabel, gitStatusVerb } from "@/lib/gitActivity";
 

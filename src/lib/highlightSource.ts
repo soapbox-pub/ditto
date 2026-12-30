@@ -1,5 +1,5 @@
 import { NKinds, type NostrEvent } from '@nostrify/nostrify';
-import { decode as nip19Decode } from 'nostr-tools/nip19';
+import { decode as nip19Decode } from '@/lib/nip19';
 
 import { extractHashtags } from '@/lib/hashtag';
 import { isNostrId } from '@/lib/nostrId';

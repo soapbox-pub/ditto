@@ -1,6 +1,6 @@
 import { profileName } from '@/lib/getDisplayName';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { UserRoundCheck } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';

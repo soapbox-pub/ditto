@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { defineMessages, FormattedMessage, useIntl, type MessageDescriptor } from 'react-intl';
 import { Gamepad2, ChevronRight, Copy, Download, Files, Loader2, Upload } from 'lucide-react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';

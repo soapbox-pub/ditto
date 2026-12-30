@@ -66,7 +66,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { DittoLogo } from '@/components/DittoLogo';
 import { buildFeedItems, dedupeFeedItems, feedItemKey, type FeedItem } from '@/lib/feedUtils';
 import { LazyFeedItem } from '@/components/LazyFeedItem';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 type TabType = 'posts' | 'accounts';
 

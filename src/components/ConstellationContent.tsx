@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { ExternalLink, Sparkles } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { Skeleton } from '@/components/ui/skeleton';

@@ -56,7 +56,7 @@ import {
   Server,
   Tag,
 } from "lucide-react";
-import { nip19 } from "nostr-tools";
+import * as nip19 from "@/lib/nip19";
 import { type ReactNode, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useInView } from "@/hooks/useInView";
 import { defineMessage, FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";

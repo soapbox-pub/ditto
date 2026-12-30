@@ -1,4 +1,4 @@
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 import { useNip05Verify } from '@/hooks/useNip05Verify';
 import { formatNip05Display } from '@/lib/nip05';

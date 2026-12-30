@@ -1,7 +1,7 @@
 import { lazy, type ReactNode, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ZapReceiptGate, UnverifiedZapMark, UnverifiedZapNotice } from '@/components/ZapReceiptGate';
 import { Link, useNavigate } from 'react-router-dom';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Award, BarChart3, MessageSquareOff, Quote, Zap, Clock, ClipboardCheck } from 'lucide-react';

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { GripVertical, X, FileText, Scroll } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useReorderItem } from '@/hooks/useReorderItem';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrMetadata } from '@nostrify/nostrify';
 import type { ComponentType } from 'react';
 

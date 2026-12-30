@@ -1,6 +1,7 @@
 import type { NostrEvent, NostrSigner } from '@nostrify/nostrify';
 import { createIntl, defineMessage, type IntlShape } from '@formatjs/intl';
-import { nip19, verifyEvent } from 'nostr-tools';
+import { verifyEvent } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 import { isNostrId } from '@/lib/nostrId';
 

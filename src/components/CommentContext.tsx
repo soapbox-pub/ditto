@@ -5,7 +5,7 @@ import { isCountableZap } from '@/lib/zapReceipt';
 import { type ReactNode, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { defineMessages, FormattedMessage, useIntl, type IntlShape, type MessageDescriptor } from 'react-intl';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import {
   Award, BarChart3, Bird, Bitcoin, Bookmark, BookOpen, Box, CalendarClock, Camera, CircleCheck, CircleDashed, CircleDot, CircleX, Clapperboard, ClipboardCheck, ClipboardList, Crown, Egg, FileText, Film,
   Flag,

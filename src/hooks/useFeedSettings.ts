@@ -2,7 +2,8 @@ import { type FeedSettings } from "@/contexts/AppContext";
 import { useAppContext } from "@/hooks/useAppContext";
 import { useEncryptedSettings } from "@/hooks/useEncryptedSettings";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { SIDEBAR_ITEMS, SIDEBAR_ITEM_IDS, SIDEBAR_DIVIDER_ID, isNostrUri, isExternalUri, isNsiteUri, type SidebarSection } from "@/lib/sidebarItems";
+import { canonicalNip19 } from "@/lib/nip19";
+import { SIDEBAR_ITEMS, SIDEBAR_ITEM_IDS, SIDEBAR_DIVIDER_ID, isNostrUri, isExternalUri, isNsiteUri, nostrUriToNip19, type SidebarSection } from "@/lib/sidebarItems";
 import { useCallback, useMemo } from "react";
 
 // ── Order computation ─────────────────────────────────────────────────────────
@@ -18,6 +19,11 @@ const SIDEBAR_ID_MIGRATIONS: Record<string, string> = {
   'shop': 'badges',
   'achievements': 'badges',
 };
+
+/** Nostr identifiers are matched as strings, and older Dittos spelled them another way. */
+function canonicalSidebarId(id: string): string {
+  return isNostrUri(id) ? `nostr:${canonicalNip19(nostrUriToNip19(id))}` : id;
+}
 
 /**
  * Compute the ordered list of visible sidebar items.
@@ -44,7 +50,7 @@ function computeOrderedItems(
     }
 
     // Migrate legacy IDs
-    item = SIDEBAR_ID_MIGRATIONS[item] ?? item;
+    item = canonicalSidebarId(SIDEBAR_ID_MIGRATIONS[item] ?? item);
 
     if (seen.has(item)) continue;
     seen.add(item);
@@ -138,13 +144,14 @@ export function useFeedSettings() {
    * persisted order is empty or undefined (fresh install).
    */
   const getEffectiveOrder = useCallback(
-    (persisted: string[] | undefined) => persisted?.length ? persisted : orderedItems,
+    (persisted: string[] | undefined) => persisted?.length ? persisted.map(canonicalSidebarId) : orderedItems,
     [orderedItems],
   );
 
   /** Add an item to the sidebar (append to sidebarOrder). */
   const addToSidebar = useCallback(
-    (id: string) => {
+    (item: string) => {
+      const id = canonicalSidebarId(item);
       updateConfig((currentConfig) => {
         const currentOrder = getEffectiveOrder(currentConfig.sidebarOrder);
         if (currentOrder.includes(id)) return currentConfig;

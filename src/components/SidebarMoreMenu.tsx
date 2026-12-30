@@ -10,7 +10,7 @@ import { NAV_ROOT_STATE } from '@/lib/navRoot';
 import { openUrl } from '@/lib/downloadFile';
 import { cn } from '@/lib/utils';
 import type { HiddenSidebarItem } from '@/hooks/useFeedSettings';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { parseNsiteSubdomain } from '@/lib/nsiteSubdomain';
 
 interface SidebarMoreMenuProps {

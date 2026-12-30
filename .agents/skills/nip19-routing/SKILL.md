@@ -42,7 +42,7 @@ Use this skill when the user wants to populate the `NIP19Page` sections with rea
 Nostr relay filters only accept hex strings. Always decode the NIP-19 identifier before building a filter.
 
 ```ts
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 const decoded = nip19.decode(value); // throws on invalid input
 
@@ -122,7 +122,7 @@ Inside each branch, pass the decoded payload (not the raw bech32 string) to a ch
 When building links elsewhere in the app:
 
 ```tsx
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { Link } from 'react-router-dom';
 
 // To a profile

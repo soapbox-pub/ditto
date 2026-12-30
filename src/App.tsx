@@ -62,7 +62,7 @@ const hardcodedConfig: AppConfig = {
   appId: "ditto",
   shareOrigin: import.meta.env.VITE_SHARE_ORIGIN || undefined,
   homePage: "feed",
-  client: "naddr1qvzqqqru7cpzq7q6z5ns2hm5c8msyv83qwzxpxe52j8c4d4q5m92wsp9sflelkh9qqzkg6t5w3hswjl4yp",
+  client: "naddr1qqzkg6t5w3hsygrcrg2jwp2lwnqlwq3s7ypcgcymx32glz4k5znv4f6qykp8l876u5psgqqq0nmqwgw36v",
   magicMouse: false,
   theme: "system",
   autoShareTheme: true,

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { NostrEvent, NostrSigner } from '@nostrify/nostrify';
-import { finalizeEvent, generateSecretKey, getPublicKey, nip19 } from 'nostr-tools';
+import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 import { NBrowserSignerBtc } from '@/lib/bitcoin-signers';
 import { SignerAccountMismatchError, signerBoundToAccount } from './signerAccount';

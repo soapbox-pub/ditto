@@ -7,7 +7,7 @@
 import { createIntl, defineMessage, type IntlShape, type MessageDescriptor } from '@formatjs/intl';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { matchFilters } from 'nostr-tools/filter';
-import { decode as nip19Decode, neventEncode } from 'nostr-tools/nip19';
+import { decode as nip19Decode, neventEncode } from '@/lib/nip19';
 
 import { BADGE_DEFINITION_KIND, parseBadgeATag } from '@/lib/badgeUtils';
 import { createMuteMatcher, type MuteListItem } from '@/lib/muteHelpers';

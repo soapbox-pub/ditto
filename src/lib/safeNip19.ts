@@ -1,6 +1,4 @@
-// The subpath rather than the root, which drags every NIP into the service
-// worker's bundle.
-import * as nip19 from 'nostr-tools/nip19';
+import * as nip19 from '@/lib/nip19';
 import type {
   AddressPointer,
   EventPointer,
@@ -10,12 +8,12 @@ import type {
   Note,
   NProfile,
   ProfilePointer,
-} from 'nostr-tools/nip19';
+} from '@/lib/nip19';
 
 import { isNostrId } from '@/lib/nostrId';
 
 /**
- * Non-throwing wrappers around `nip19.*Encode` from `nostr-tools`.
+ * Non-throwing wrappers around the `nip19.*Encode` functions.
  *
  * The underlying encoders call `@noble/hashes` `hexToBytes`, which throws
  * "padded hex string expected, got unpadded hex of length N" whenever a

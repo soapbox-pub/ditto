@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { generateSecretKey, getPublicKey, nip19 } from 'nostr-tools';
+import { generateSecretKey, getPublicKey } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 import { TestApp } from '@/test/TestApp';
 import { KeyPasswordSettings } from './KeyPasswordSettings';

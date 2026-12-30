@@ -85,7 +85,7 @@ import { ConstellationContent } from "@/components/ConstellationContent";
 import { GitRepoCard } from "@/components/GitRepoCard";
 import { ArmadaInviteEmbed } from "@/components/ArmadaInviteEmbed";
 import { INVITE_BUNDLE_KIND, type ArmadaInvite } from "@/lib/armadaInvite";
-import { nip19 } from "nostr-tools";
+import * as nip19 from "@/lib/nip19";
 const GitStatusCard = lazy(() => import("@/components/GitStatusCard").then(m => ({ default: m.GitStatusCard })));
 const IssueCard = lazy(() => import("@/components/IssueCard").then(m => ({ default: m.IssueCard })));
 import { PrUpdateCard } from "@/components/PrUpdateCard";

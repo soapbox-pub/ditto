@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 import '@/lib/polyfills';
 import {

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import NotFound from './NotFound';
 import { ProfilePage } from './ProfilePage';
 import { PostDetailPage, AddrPostDetailPage, PostDetailShell, PostDetailSkeleton } from './PostDetailPage';
-import type { AddressPointer } from 'nostr-tools/nip19';
+import type { AddressPointer } from '@/lib/nip19';
 import { decodeNip19 } from '@/lib/safeNip19';
 
 const HEX_64_RE = /^[0-9a-f]{64}$/;

@@ -27,7 +27,7 @@ import { useNotificationFlood } from '@/hooks/useNotificationFlood';
 import { useUnknownAuthors } from '@/hooks/useUnknownAuthors';
 import { useTrustNetwork } from '@/hooks/useTrustNetwork';
 import { untrustedLinkIds } from '@/lib/untrustedLinks';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { isReplyEvent } from '@/lib/nostrEvents';
 import { getAvatarShape, emojiAvatarBorderStyle } from '@/lib/avatarShape';
 import { useProfileUrl } from '@/hooks/useProfileUrl';

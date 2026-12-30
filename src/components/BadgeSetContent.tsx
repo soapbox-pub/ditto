@@ -4,7 +4,7 @@ import { Award } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
 import { FallbackImage } from '@/components/FallbackImage';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { Skeleton } from '@/components/ui/skeleton';

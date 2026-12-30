@@ -3,7 +3,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNostr } from '@nostrify/react';
 import { Capacitor } from '@capacitor/core';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { ImagePlus, Loader2, X } from 'lucide-react';
 
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogDescription, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';

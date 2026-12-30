@@ -1,12 +1,12 @@
 import type { NostrEvent } from '@nostrify/nostrify';
-import * as nip19 from 'nostr-tools/nip19';
+import * as nip19 from '@/lib/nip19';
 import type {
   NAddr,
   NEvent,
   NProfile,
   NPub,
   Note,
-} from 'nostr-tools/nip19';
+} from '@/lib/nip19';
 
 /**
  * Re-export the precise NIP-19 template-literal types from `nostr-tools`.

@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { GripVertical, Rocket, X } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import { useReorderItem } from '@/hooks/useReorderItem';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useCallback, useMemo } from 'react';
 
 import { NAV_ROOT_STATE } from '@/lib/navRoot';

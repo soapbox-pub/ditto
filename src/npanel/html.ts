@@ -10,7 +10,7 @@
 
 import { micromark } from 'micromark';
 import { gfm, gfmHtml } from 'micromark-extension-gfm';
-import * as nip19 from 'nostr-tools/nip19';
+import * as nip19 from '@/lib/nip19';
 
 /** Text made safe for an element's content or a quoted attribute value. */
 export function escape(text: string): string {

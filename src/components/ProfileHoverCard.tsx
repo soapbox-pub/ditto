@@ -2,7 +2,7 @@ import { profileName } from '@/lib/getDisplayName';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { Link } from 'react-router-dom';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnchoredPopover } from '@/components/AnchoredPopover';

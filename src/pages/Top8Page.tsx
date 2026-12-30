@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Crown, GripVertical, Loader2, X } from 'lucide-react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { Link } from 'react-router-dom';
 
 import { LoginArea } from '@/components/auth/LoginArea';

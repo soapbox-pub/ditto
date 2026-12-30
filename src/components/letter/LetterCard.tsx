@@ -2,7 +2,7 @@ import { profileName } from '@/lib/getDisplayName';
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { Mail, MailOpen, Loader2, Lock, MoreHorizontal, Link2, Trash2, Braces } from 'lucide-react';
 import { useAuthor } from '@/hooks/useAuthor';
 import { FallbackImage } from '@/components/FallbackImage';

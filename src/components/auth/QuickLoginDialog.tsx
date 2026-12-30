@@ -2,7 +2,7 @@ import { profileName } from '@/lib/getDisplayName';
 import { useState } from 'react';
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl';
 import { Loader2 } from 'lucide-react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

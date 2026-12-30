@@ -30,7 +30,7 @@
 
 import { type NostrEvent, type NostrSigner, NSecSigner } from '@nostrify/nostrify';
 import type { NostrConnectRequest, NostrConnectResponse } from '@nostrify/types';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { verifyEvent } from 'nostr-tools/pure';
 
 import type { BtcSigner } from '@/lib/bitcoin-signers';

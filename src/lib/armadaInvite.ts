@@ -1,4 +1,5 @@
-import { nip19, verifyEvent } from 'nostr-tools';
+import { verifyEvent } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { decrypt as nip44Decrypt } from 'nostr-tools/nip44';
 import { hkdf } from '@noble/hashes/hkdf';
 import { sha256 } from '@noble/hashes/sha256';

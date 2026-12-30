@@ -2,7 +2,8 @@ import { profileName } from '@/lib/getDisplayName';
 import { useCallback, useEffect, useRef, useMemo } from 'react';
 import { useNostr } from '@nostrify/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { generateSecretKey, getPublicKey, nip19 } from 'nostr-tools';
+import { generateSecretKey, getPublicKey } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { NSecSigner, type NostrEvent } from '@nostrify/nostrify';
 
 import type { Webxdc as WebxdcAPI, SendingStatusUpdate, ReceivedStatusUpdate, RealtimeListener } from '@webxdc/types/webxdc';

@@ -6,7 +6,8 @@ import {
   type NostrConnectStatus,
   useNostrLogin,
 } from '@nostrify/react/login';
-import { generateSecretKey, nip19 } from 'nostr-tools';
+import { generateSecretKey } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useAppContext } from '@/hooks/useAppContext';
 import { APP_RELAYS } from '@/lib/appRelays';
 import { AndroidNativeSigner } from '@/lib/androidNativeSigner';

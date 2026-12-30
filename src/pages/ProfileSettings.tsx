@@ -4,7 +4,7 @@ import {
   Loader2, Plus, Trash2, ChevronDown,
   Wallet, Upload, Music, ImageIcon, Film, Mail, Link2, Pencil, Eye, EyeOff, Copy, Check, Download, KeyRound, AlertTriangle, CloudSun, Cake,
 } from 'lucide-react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useNostr } from '@nostrify/react';
 import { useNostrLogin } from '@nostrify/react/login';
 import { defineMessage, FormattedMessage, useIntl, type IntlShape } from 'react-intl';

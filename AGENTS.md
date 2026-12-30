@@ -181,7 +181,7 @@ Nostr uses bech32 identifiers (`npub1`, `nprofile1`, `note1`, `nevent1`, `naddr1
 **Filters only accept hex.** Always decode before querying:
 
 ```ts
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 
 const decoded = nip19.decode(value);
 if (decoded.type !== 'naddr') throw new Error('Unsupported identifier');
@@ -193,6 +193,8 @@ nostr.query([{
   '#d': [identifier],
 }]);
 ```
+
+**Always encode with `@/lib/nip19`, never `nostr-tools`**, whose TLVs are in another order: identifiers are compared as strings, so each needs one spelling. ESLint enforces it. Pass ones from elsewhere through `canonicalNip19()` before comparing them.
 
 Never treat `nsec1` or unknown prefixes as anything but a 404.
 

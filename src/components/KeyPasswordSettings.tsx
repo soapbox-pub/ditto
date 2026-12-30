@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { AlertTriangle, Check, Copy, Download, FileLock, Loader2, Lock } from 'lucide-react';
-import { nip19 } from 'nostr-tools';
+import * as nip19 from '@/lib/nip19';
 import { useNostrLogin } from '@nostrify/react/login';
 
 import { Button } from '@/components/ui/button';

@@ -1,6 +1,6 @@
 import { useNostr } from "@nostrify/react";
 import { useMutation, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
-import { nip19 } from "nostr-tools";
+import * as nip19 from "@/lib/nip19";
 
 import { useAppContext } from "./useAppContext";
 import { useCurrentUser } from "./useCurrentUser";
