@@ -1,0 +1,13 @@
+{
+  "name": "blobbi-care",
+  "body": {
+    "type": "object",
+    "fields": {
+      "blobbi": { "type": "address", "index": ["exact"] },
+      "action": { "type": "string", "values": ["feed", "play", "clean", "medicate", "boost"], "index": ["exact"] },
+      "item": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" },
+      "mentions": { "type": "array", "of": { "type": "url", "max": 2048 }, "max": 8, "unique": true, "index": ["exact"] }
+    },
+    "required": ["blobbi", "action"]
+  }
+}

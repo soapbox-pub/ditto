@@ -1,0 +1,109 @@
+{
+  "name": "blobbi-keeper",
+  "slot": { "type": "string", "max": 0 },
+  "types": {
+    "image": {
+      "type": "object",
+      "fields": {
+        "url": { "type": "url", "max": 2048 },
+        "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+        "cid": { "type": "cid" },
+        "size": { "type": "integer", "min": 1, "max": 524288 },
+        "width": { "type": "integer", "min": 1 },
+        "height": { "type": "integer", "min": 1 },
+        "thumbhash": { "type": "base64url", "min": 23, "max": 48 },
+        "alt": { "type": "string", "max": 4000 },
+        "full": {
+          "type": "object",
+          "fields": {
+            "url": { "type": "url", "max": 2048 },
+            "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+            "cid": { "type": "cid" },
+            "size": { "type": "integer", "min": 1 },
+            "width": { "type": "integer", "min": 1 },
+            "height": { "type": "integer", "min": 1 }
+          },
+          "required": ["url", "type", "cid", "size", "width", "height"]
+        }
+      },
+      "required": ["url", "type", "cid", "size", "width", "height", "thumbhash"]
+    }
+  },
+  "body": {
+    "type": "object",
+    "fields": {
+      "name": { "type": "string", "min": 1, "max": 256, "index": ["autocomplete", "text"] },
+      "companion": { "type": "address" },
+      "blobbis": { "type": "array", "of": { "type": "address" }, "max": 200, "unique": true, "index": ["exact"] },
+      "level": { "type": "integer", "min": 1 },
+      "experience": { "type": "integer" },
+      "petting": { "type": "integer" },
+      "achievements": { "type": "array", "of": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }, "max": 200, "unique": true },
+      "missions": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "id": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" },
+            "set": { "type": "string", "values": ["daily", "evolution"] },
+            "target": { "type": "integer", "min": 1 },
+            "count": { "type": "integer" }
+          },
+          "required": ["id", "set", "target", "count"]
+        },
+        "max": 32
+      },
+      "missionsFrom": { "type": "timestamp" },
+      "rerolls": { "type": "integer", "max": 100 },
+      "rooms": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "name": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" },
+            "wall": {
+              "type": "object",
+              "fields": {
+                "style": { "type": "string", "values": ["solid", "stripes", "dots", "gradient"] },
+                "colors": { "type": "array", "of": { "type": "string", "pattern": "#[0-9a-f]{6}" }, "min": 1, "max": 4 },
+                "variant": { "type": "string", "values": ["soft", "medium", "bold", "wide", "narrow"] },
+                "angle": { "type": "integer", "max": 359 }
+              },
+              "required": ["style", "colors"]
+            },
+            "floor": {
+              "type": "object",
+              "fields": {
+                "style": { "type": "string", "values": ["solid", "wood", "tile", "carpet"] },
+                "colors": { "type": "array", "of": { "type": "string", "pattern": "#[0-9a-f]{6}" }, "min": 1, "max": 4 },
+                "variant": { "type": "string", "values": ["soft", "medium", "bold", "wide", "narrow"] },
+                "angle": { "type": "integer", "max": 359 }
+              },
+              "required": ["style", "colors"]
+            },
+            "furniture": {
+              "type": "array",
+              "of": {
+                "type": "object",
+                "fields": {
+                  "item": { "type": "url", "max": 2048 },
+                  "at": { "type": "string", "values": ["floor", "left", "right"] },
+                  "x": { "type": "integer", "max": 800 },
+                  "y": { "type": "integer", "max": 800 },
+                  "turns": { "type": "integer", "min": 1, "max": 3 },
+                  "scalePercent": { "type": "integer", "min": 50, "max": 200 },
+                  "image": { "type": "ref", "to": "image" }
+                },
+                "required": ["item", "at", "x", "y"]
+              },
+              "max": 20
+            }
+          },
+          "required": ["name"]
+        },
+        "max": 16
+      },
+      "room": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }
+    }
+  }
+}

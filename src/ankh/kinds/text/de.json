@@ -1,0 +1,600 @@
+{
+  "kinds": {
+    "post": {
+      "title": "Post",
+      "is": "Etwas Gesagtes, das einen Thread beginnt",
+      "about": ["Daraus bestehen Feeds. Eine Antwort darauf ist ein Kommentar, ein Post steht also immer für sich."],
+      "fields": {
+        "content": "Der Text, ohne Formatierung. Leer, wenn es nur Medien gibt",
+        "quote": "Was er mit eigenen Worten weitergibt: ein Eintrag, ein Nostr-Event oder eine Webseite",
+        "facets": "Was Teile des Texts sind: Erwähnungen, Links, Themen, eigene Emojis oder Stile wie Fettschrift"
+      }
+    },
+    "article": {
+      "title": "Artikel",
+      "is": "Ein Text mit Titel, in Markdown",
+      "fields": {
+        "title": "Wie er heißt. Der Text wiederholt es nicht",
+        "content": "Der Text, in Markdown",
+        "summary": "Ein, zwei Sätze für Stellen, an denen der Text nicht steht",
+        "image": "Das Bild, das beim Titel gezeigt wird"
+      }
+    },
+    "comment": {
+      "title": "Kommentar",
+      "is": "Eine Antwort auf alles, was eine Adresse hat",
+      "about": ["Er kann auf jede Art von Eintrag antworten, auf ein Nostr-Event oder eine Webseite. So antworten Ankh-Konten in Ditto auf Nostr-Posts."]
+    },
+    "reaction": {
+      "title": "Reaktion",
+      "is": "Jemandes Reaktionen auf eine Sache",
+      "about": ["Pro Person und Sache gibt es einen Eintrag mit allen Reaktionen darin. Die Zahl der Einträge ist also die Zahl der Leute."],
+      "fields": {
+        "subject": "Worauf reagiert wird",
+        "reactions": "Emojis, oder die Dateien von eigenen",
+        "emojis": "Die eigenen Emojis unter den Reaktionen"
+      }
+    },
+    "repost": {
+      "title": "Repost",
+      "is": "Etwas, das an Follower weitergegeben wird",
+      "about": ["Wer etwas dazu sagen will, zitiert es stattdessen in einem Post."],
+      "fields": { "subject": "Was weitergegeben wird" }
+    },
+    "poll": {
+      "title": "Umfrage",
+      "is": "Eine Frage mit Antworten zur Auswahl",
+      "about": [
+        "Ditto veröffentlicht erst die Umfrage und dann einen Post, der sie zitiert. Der Post steht in den Feeds: Er kann mehr sagen, beantwortet und bearbeitet werden. Die Umfrage selbst lässt sich nicht bearbeiten, damit keine Stimme plötzlich etwas anderes bedeutet.",
+        "Es ist eine Umfrage, keine Wahl. Eine Person kann viele Konten haben, und ein Relay kann Stimmen weglassen."
+      ],
+      "fields": {
+        "content": "Die Frage",
+        "options": "Die Antworten. Eine Stimme nennt sie nach ihrer Stelle, ab 0",
+        "maxChoices": "Wie viele man wählen darf, wenn mehr als eine",
+        "end": "Wann die Abstimmung endet. Ohne Angabe nie"
+      }
+    },
+    "poll-vote": {
+      "title": "Stimme",
+      "is": "Was jemand in einer Umfrage gewählt hat",
+      "about": [
+        "Jede Person hat pro Umfrage eine Stimme und kann sie bis zum Ende ändern. Stimmen sind öffentlich, samt der Person dahinter.",
+        "Eine Stimme zählt, wenn sie nicht mehr wählt, als die Umfrage erlaubt, nur vorhandene Antworten nennt und zuletzt vor dem Ende geändert wurde."
+      ],
+      "fields": {
+        "subject": "Die Umfrage",
+        "choices": "Die Stellen der gewählten Antworten, ab 0"
+      }
+    },
+    "highlight": {
+      "title": "Markierung",
+      "is": "Eine Stelle aus einem Artikel, einem Buch, einer Webseite oder einer Folge",
+      "about": [
+        "Sie hat einen Textausschnitt, eine Stelle in einer Aufnahme oder beides.",
+        "Dass jemand das geschrieben hat, sagt nur, wer es markiert hat. Steht der Ausschnitt nicht mehr im Text, wird nichts anderes an seiner Stelle markiert."
+      ],
+      "fields": {
+        "quote": "Woraus sie stammt",
+        "passage": "Der Wortlaut, wie man ihn dort liest",
+        "before": "Was direkt davor steht, um die Stelle zu finden",
+        "after": "Was direkt danach steht, um die Stelle zu finden",
+        "startMs": "Wo sie in einer Tonaufnahme oder einem Video beginnt, in Millisekunden",
+        "endMs": "Wo sie in einer Tonaufnahme oder einem Video endet, in Millisekunden",
+        "content": "Eigene Worte dazu"
+      }
+    },
+    "profile": {
+      "title": "Profil",
+      "is": "Wer jemand ist",
+      "fields": {
+        "name": "Wie die Person heißt",
+        "avatar": "Das Profilbild",
+        "banner": "Ein breites Bild für den Kopf der Seite",
+        "content": "Die Bio",
+        "facets": "Was Teile der Bio sind: Erwähnungen, Links, Themen, eigene Emojis oder Stile wie Fettschrift",
+        "links": "Eigene Webseiten, die wichtigste zuerst",
+        "location": "Wo die Person ist, in eigenen Worten",
+        "labels": "Was für ein Konto es ist, etwa ein Bot"
+      }
+    },
+    "follow": {
+      "title": "Follow",
+      "is": "Wem oder was jemand folgt, auf Ankh oder anderswo",
+      "about": ["Ein Eintrag pro Person, damit beim Folgen nie eine Liste überschrieben wird. Auch Leuten auf Nostr folgt ein Ankh-Konto damit."],
+      "fields": { "subject": "Wem oder was gefolgt wird" }
+    },
+    "mute": {
+      "title": "Stummschaltung",
+      "is": "Eine Person oder ein Thread, von dem jemand nichts mehr sehen will",
+      "fields": { "subject": "Wer oder was stummgeschaltet ist" }
+    },
+    "report": {
+      "title": "Meldung",
+      "is": "Die Bitte, sich eine Person, einen Eintrag oder etwas anderes anzusehen",
+      "about": ["Sie geht an die Leute, die ein Relay betreiben. Sie ist eine Bitte, kein Urteil: Was daraus wird, entscheiden sie."],
+      "fields": {
+        "to": "Wer handeln soll und sie lesen darf",
+        "subject": "Was gemeldet wird",
+        "reason": "Was daran falsch ist, in einem Wort, etwa spam oder scam",
+        "content": "Mehr dazu, in eigenen Worten"
+      }
+    },
+    "app": {
+      "title": "App",
+      "is": "Ein Programm und die Arten von Einträgen, die es öffnet",
+      "fields": {
+        "content": "Alles darüber, in Markdown",
+        "media": "Screenshots und Videos davon, das beste zuerst",
+        "url": "Die Website, oder die App selbst, wenn sie im Browser läuft",
+        "source": "Wo der Quellcode liegt",
+        "builds": "Wofür es sie gibt: Systeme, Prozessoren und Paketarten",
+        "opens": "Welche Arten sie öffnet, und unter welcher Adresse"
+      }
+    },
+    "signing-key": {
+      "title": "Signaturschlüssel",
+      "is": "Ein Schlüssel, der für ein Konto unterschreibt, und was er unterschreiben darf",
+      "about": ["Jedes Gerät, auf dem du dich anmeldest, hat einen eigenen Schlüssel, für den dein Geheimcode bürgt. So lässt sich ein verlorenes Gerät aussperren, ohne dass du ein neues Konto brauchst."],
+      "fields": {
+        "publicKey": "Die öffentliche Hälfte des Schlüssels",
+        "allow": "Was er unterschreiben darf. Ohne Angabe alles, was nicht den Geheimcode selbst braucht",
+        "until": "Ab wann er nicht mehr unterschreibt",
+        "revoked": "Dass er in fremde Hände geraten sein könnte und nichts mehr von ihm zählt. Das lässt sich nicht zurücknehmen",
+        "since": "Seit wann er in fremden Händen ist, falls bekannt. Relays machen rückgängig, was sie danach von ihm erhalten haben"
+      }
+    },
+    "homes": {
+      "title": "Zuhause",
+      "is": "Die Relays, auf denen alles liegt, was jemand veröffentlicht",
+      "fields": { "relays": "Die Relays, in der Reihenfolge, in der man sie probiert" }
+    },
+    "deletion": {
+      "title": "Löschung",
+      "is": "Eine Löschung von Einträgen",
+      "about": ["Relays liefern nicht mehr aus, was darin steht, aber jemand könnte eine Kopie haben."],
+      "fields": {
+        "ids": "Zu löschende Einträge, die man nicht bearbeiten kann, nach ID",
+        "addresses": "Zu löschende Einträge, die man bearbeiten kann, mit allen bisherigen Versionen",
+        "content": "Warum, für Menschen"
+      }
+    },
+    "erasure": {
+      "title": "Komplettlöschung",
+      "is": "Eine Löschung von allem, was ein Konto veröffentlicht hat",
+      "about": ["Das veröffentlicht Ditto, wenn du dein Konto löschst. Nur dein Geheimcode kann sie unterschreiben, und sie lässt sich nicht rückgängig machen."],
+      "fields": { "identity": "Wessen Einträge gelöscht werden: nur die eigenen" }
+    },
+    "auth": {
+      "title": "Anmeldung",
+      "is": "Von wem eine Anfrage kommt",
+      "about": ["Sie geht mit einer Anfrage mit, etwa nach deinen Stummschaltungen, und wird nie veröffentlicht."],
+      "fields": {
+        "url": "Der Dienst, für den sie gilt",
+        "kinds": "Was damit getan werden darf. Ohne Angabe alles",
+        "request": "Die eine Anfrage, für die sie gilt. Ohne Angabe jede an diesen Dienst"
+      }
+    },
+    "connection-request": {
+      "title": "Verbindungsanfrage",
+      "is": "Worum eine App bittet, wenn sie einen Code zum Scannen zeigt",
+      "about": ["Ditto hinterlegt eine, wenn du dich mit einem Signer anmeldest. So bleibt der Code selbst klein."],
+      "fields": {
+        "locator": "Wo man sie findet, abgeleitet vom Geheimnis im Code",
+        "ciphertext": "Die Anfrage, verschlüsselt"
+      }
+    },
+    "connection-message": {
+      "title": "Verbindungsnachricht",
+      "is": "Eine Anfrage oder Antwort zwischen zwei Programmen",
+      "about": ["So bittet Ditto einen Signer, für dich zu unterschreiben, wenn deine Schlüssel dort liegen."],
+      "fields": {
+        "to": "Das Programm, für das sie ist",
+        "key": "Für welchen Schlüssel sie verschlüsselt ist",
+        "ciphertext": "Die Nachricht, verschlüsselt"
+      }
+    },
+    "quiz": {
+      "title": "Quiz",
+      "is": "Fragen, deren Antworten ein Ergebnis ergeben",
+      "about": [
+        "Jede Antwort gibt oder nimmt Punkte in bestimmten Dimensionen, etwa Feuer und Wasser. Die Punkte führen dann zu einem oder mehreren Ergebnissen. Das reicht für „Welcher Typ bist du?“, für einen Test auf zwei Achsen und für ein Quiz mit richtigen Antworten.",
+        "Punkte fallen nie unter 0. Eine Dimension, die sinken kann, beginnt weiter oben."
+      ],
+      "fields": {
+        "title": "Wie es heißt",
+        "dimensions": "Was gezählt wird, und womit es jeweils beginnt",
+        "questions": "Die Fragen, jede mit ihren Antworten und deren Punkten",
+        "scoring": "Wie aus Punkten ein Ergebnis wird: Die höchste Zahl gewinnt, alles im passenden Bereich gilt, oder die Punkte selbst sind das Ergebnis",
+        "outcomes": "Die möglichen Ergebnisse, und welche Punkte dorthin führen",
+        "summary": "Worum es geht, in ein, zwei Sätzen",
+        "content": "Mehr dazu, in Markdown"
+      }
+    },
+    "quiz-result": {
+      "title": "Quiz-Ergebnis",
+      "is": "Was bei jemandem in einem Quiz herauskam",
+      "about": ["Pro Person und Quiz gibt es eines, und ein neuer Versuch ersetzt es. Veröffentlicht wird es erst, wenn man es teilt, und die Antworten nur, wenn man zustimmt."],
+      "fields": {
+        "subject": "Das Quiz",
+        "outcomes": "Was herauskam",
+        "scores": "Die Punkte in jeder Dimension, und was möglich war",
+        "answers": "Die gewählten Antworten nach ihrer Stelle, ab 0. Nur mit Zustimmung",
+        "content": "Eigene Worte dazu"
+      }
+    },
+    "profile-badges": {
+      "title": "Profil-Abzeichen",
+      "is": "Die Abzeichen, die jemand im Profil zeigt",
+      "about": ["Alle können allen ein Abzeichen verleihen. Gezeigt werden nur die, die hier stehen. Niemand muss also eines tragen."],
+      "fields": { "awards": "Die Verleihungen der gezeigten Abzeichen, die erste zuerst" }
+    },
+    "profile-pins": {
+      "title": "Angeheftete Posts",
+      "is": "Was jemand oben im Profil stehen lässt",
+      "fields": { "pins": "Was angeheftet ist, das oberste zuerst" }
+    },
+    "topic-follow": {
+      "title": "Abonniertes Thema",
+      "is": "Ein Thema, zu dem jemand etwas lesen will",
+      "fields": { "topic": "Das Thema: klein geschrieben, ohne #" }
+    },
+    "people-list": {
+      "title": "Personenliste",
+      "is": "Leute, die zusammengehören, zum Folgen",
+      "about": ["Man kann der ganzen Liste folgen oder sie als eigenen Feed lesen."],
+      "fields": {
+        "name": "Wie sie heißt",
+        "people": "Wer darauf steht",
+        "summary": "Wer diese Leute sind, in ein, zwei Sätzen"
+      }
+    },
+    "top-8": {
+      "title": "Top 8",
+      "is": "Jemandes acht Lieblingsmenschen, der Reihe nach",
+      "about": ["Ja, wie bei MySpace. Die Reihenfolge ist der ganze Sinn der Sache, das Drama auch."],
+      "fields": { "people": "Die Leute, der liebste Mensch zuerst" }
+    },
+    "love-list": {
+      "title": "Liebesliste",
+      "is": "Die Menschen, die jemand wirklich liebt",
+      "about": ["Mehr als ein Follow, und viel seltener. Sie ist öffentlich, also halte dich bereit zu erklären, wer fehlt."],
+      "fields": { "people": "Die Leute, in der Reihenfolge, in der sie dazukamen" }
+    },
+    "posting-streak": {
+      "title": "Posting-Serie",
+      "is": "Wie lange jemand schon ohne lange Pause postet",
+      "about": ["Sie endet, wenn 36 Stunden ohne Post vergehen. Gezählt wird sie von der eigenen App, ist also so ehrlich wie die Person selbst."],
+      "fields": {
+        "start": "Wann der erste Post der Serie erschien",
+        "end": "Wann der letzte erschien"
+      }
+    },
+    "badge": {
+      "title": "Abzeichen",
+      "is": "Etwas, das man Leuten für etwas verleihen kann",
+      "about": ["Das hier ist das Abzeichen selbst. Wer es jemandem gibt, veröffentlicht eine Verleihung."],
+      "fields": {
+        "summary": "Wofür man es bekommt",
+        "content": "Mehr dazu, in Markdown",
+        "icon": "Das Abzeichen in klein",
+        "image": "Das Abzeichen in groß"
+      }
+    },
+    "badge-award": {
+      "title": "Verleihung",
+      "is": "Ein Abzeichen, das jemand bekommen hat",
+      "about": ["Sie gilt nur, wenn sie von der Person kommt, die das Abzeichen gemacht hat. Ob man es im Profil zeigt, entscheidet man selbst."],
+      "fields": {
+        "badge": "Das Abzeichen",
+        "recipient": "Wer es bekommt",
+        "content": "Wofür, in eigenen Worten"
+      }
+    },
+    "letter": {
+      "title": "Brief",
+      "is": "Ein Brief auf schönem Papier, für einen Menschen",
+      "about": [
+        "Er wird nie so veröffentlicht, wie er ist. Er steckt in einem Umschlag, den nur die Empfängerseite öffnen kann und der nicht verrät, von wem er kommt. Auf Nostr sehen alle, wer wem schreibt.",
+        "Sticker und Zeichnungen liegen an Stellen in Tausendsteln der Breite und Höhe. So sieht der Brief in jeder Größe gleich aus."
+      ],
+      "fields": {
+        "to": "Für wen er ist",
+        "content": "Der Brief",
+        "closing": "Die Zeile vor dem Namen, etwa „Herzlich,“",
+        "signature": "Der Name darunter",
+        "stickers": "Emojis, Bilder und Zeichnungen, und wo sie auf dem Papier liegen",
+        "paper": "Das Papier: Farben, Muster, Schrift und Rahmen",
+        "seal": "Das Wachssiegel: die Farbe, und welches Symbol, Emoji oder welche Initialen darin stehen"
+      }
+    },
+    "review": {
+      "title": "Rezension",
+      "is": "Was jemand von einem Buch, einer App oder etwas anderem hält",
+      "about": ["Pro Person und Sache gibt es eine, die sich ändern lässt. Sie hat eine Note, einen Text oder beides."],
+      "fields": {
+        "subject": "Was rezensiert wird",
+        "rating": "Von 1 bis 10, also fünf Sterne in halben Schritten",
+        "content": "Die Meinung, in Markdown"
+      }
+    },
+    "rsvp": {
+      "title": "Zusage",
+      "is": "Ob jemand zu einem Termin kommt",
+      "about": ["Sie kann einem Termin auf Nostr gelten. So können auch Ankh-Konten sagen, dass sie kommen."],
+      "fields": {
+        "subject": "Der Termin",
+        "status": "Ob die Person kommt: ja, vielleicht oder nein",
+        "start": "Wann der Termin bei der Antwort beginnen sollte. Wurde er seither verschoben, lohnt sich eine neue Antwort",
+        "content": "Ein paar Worte dazu"
+      }
+    },
+    "payment-methods": {
+      "title": "Zahlungswege",
+      "is": "Wie man jemanden bezahlt",
+      "fields": { "methods": "Adressen zum Bezahlen, die liebste zuerst" }
+    },
+    "tip": {
+      "title": "Trinkgeld",
+      "is": "Dass jemand jemanden bezahlt hat, und wofür",
+      "about": ["Was auf Nostr ein Zap ist, nur mit jedem Zahlungsweg. Dass bezahlt wurde, sagt erst einmal nur die zahlende Seite. Ein Nachweis kann es zeigen."],
+      "fields": {
+        "subject": "Wofür es ist: ein Post oder die Person",
+        "recipient": "Wer bezahlt wurde",
+        "paid": "Wie viel, und wovon",
+        "method": "Wie bezahlt wurde, etwa lightning",
+        "transaction": "Die ID der Zahlung",
+        "proof": "Was zeigt, dass bezahlt wurde",
+        "content": "Ein paar Worte dazu"
+      }
+    },
+    "theme": {
+      "title": "Theme",
+      "is": "Ein Aussehen für Ditto, das auch andere nutzen können",
+      "about": ["Wer eines anprobiert, ändert nur den eigenen Bildschirm. Wer es trägt, legt eine Kopie davon ins eigene Profil-Theme."],
+      "fields": {
+        "title": "Wie es heißt",
+        "colors": "Hintergrund, Text und die Farbe, die heraussticht",
+        "fonts": "Die Schrift der Seite und die der Titel",
+        "background": "Ein Bild hinter der Seite, wie es sie füllt, und wie deckend die Flächen darüber sind",
+        "summary": "Wie es wirkt, in ein, zwei Sätzen",
+        "image": "Ein Bild davon im Einsatz"
+      }
+    },
+    "emoji-pack": {
+      "title": "Emoji-Paket",
+      "is": "Eigene Emojis zur Auswahl",
+      "fields": {
+        "emojis": "Die Emojis: jeweils Name und Bild",
+        "summary": "Wie sie sind, in ein, zwei Sätzen"
+      }
+    },
+    "ocarina-song": {
+      "title": "Okarina-Lied",
+      "is": "Eine kurze Melodie für eine Okarina mit fünf Löchern",
+      "about": ["Ditto kann aus jedem Post eines machen, indem es die Wörter als Noten liest."],
+      "fields": {
+        "title": "Wie es heißt",
+        "notes": "Drei bis sechzehn Noten: jeweils die MIDI-Nummer, und wie viele halbe Schläge sie dauert",
+        "bpm": "Wie schnell es ist, in Schlägen pro Minute. Ohne Angabe 100",
+        "quote": "Der Post, aus dem es entstanden ist"
+      }
+    },
+    "tarot-reading": {
+      "title": "Tarot-Legung",
+      "is": "Die Karten, die jemand gezogen hat",
+      "fields": {
+        "cards": "Die Karten, wie sie gezogen wurden, und welche auf dem Kopf standen",
+        "spread": "Was die Plätze bedeuten, etwa past-present-future",
+        "cadence": "Ob es die Legung eines Tages oder einer Woche ist",
+        "content": "Was es bedeuten könnte",
+        "image": "Ein Bild der Karten"
+      }
+    },
+    "blobbi": {
+      "title": "Blobbi",
+      "is": "Ein kleines Haustier, und wie es ihm geht",
+      "about": [
+        "Es schlüpft aus einem Ei, wird groß und braucht Futter, Spiel und Schlaf. Die Werte stammen von dem Moment, in dem sich zuletzt jemand gekümmert hat. Wie hungrig es inzwischen ist, rechnet eine App aus.",
+        "Durch den Seed sieht jedes anders aus. Er wird einmal festgelegt und ändert sich nie."
+      ],
+      "fields": {
+        "name": "Wie es heißt",
+        "seed": "Woraus sein Aussehen entsteht",
+        "stage": "Ob es ein Ei, ein Baby oder erwachsen ist",
+        "state": "Was es gerade tut",
+        "stats": "Wie es ihm geht, von 1 bis 100: Futter, Freude, Gesundheit, Sauberkeit und Energie",
+        "looks": "Wie es aussieht: Farben, Muster, Zeichen, Größe, und welche Form es angenommen hat",
+        "traits": "Wie es ist: Charakter, Lieblingsessen, Stimme und Laune",
+        "tended": "Wann sich zuletzt jemand gekümmert hat",
+        "decayed": "Von wann die Werte sind, wenn nicht von dann",
+        "stateSince": "Seit wann es schlüpft oder heranwächst",
+        "tasks": "Was noch zu tun ist, bevor es schlüpft oder erwachsen wird",
+        "generation": "Die wievielte Generation es ist",
+        "experience": "Was es gelernt hat, in Punkten",
+        "careStreak": "Wie viele Tage am Stück es umsorgt wurde",
+        "canBreed": "Wahr, wenn es Junge haben kann"
+      }
+    },
+    "blobbi-keeper": {
+      "title": "Blobbi-Zuhause",
+      "is": "Jemand mit Blobbis, und das Zuhause für sie",
+      "fields": {
+        "name": "Wie die Blobbis die Person nennen",
+        "companion": "Das Blobbi, das mitkommt",
+        "blobbis": "Alle Blobbis der Person",
+        "level": "Wie weit sie gekommen ist",
+        "experience": "Die Punkte dafür",
+        "petting": "Wie viel sie schon gestreichelt hat",
+        "achievements": "Was sie geschafft hat, nach Namen",
+        "missions": "Was zu tun ist, und wie weit es jeweils ist",
+        "missionsFrom": "Für welchen Tag die täglichen Aufgaben gelten",
+        "rerolls": "Wie viele Aufgaben sich heute noch tauschen lassen",
+        "rooms": "Die Zimmer: Wände, Böden und Möbel, deren Stellen in Hundertsteln einer Fliese stehen",
+        "room": "Das Zimmer, in dem sie gerade sind"
+      }
+    },
+    "blobbi-care": {
+      "title": "Blobbi-Pflege",
+      "is": "Etwas Nettes für jemandes Blobbi",
+      "about": ["Befreundete Leute können helfen. Die App der Person zählt es beim nächsten Öffnen dazu, sofern das binnen sechs Stunden geschieht."],
+      "fields": {
+        "blobbi": "Das Blobbi",
+        "action": "Was getan wurde",
+        "item": "Womit, etwa ein Apfel"
+      }
+    },
+    "memory-card-block": {
+      "title": "Speicherkartenblock",
+      "is": "Ein Block einer PlayStation-Speicherkarte",
+      "about": ["Eine Karte hat 16 Blöcke, und jeder ist ein Eintrag. Zusammen ergeben sie eine Datei für Emulatoren. So lässt sich ein Spielstand von 1998 weiterspielen."],
+      "fields": {
+        "card": "Auf welcher Karte der Person er ist",
+        "block": "Welcher Block es ist, von 0 bis 15. Block 0 sagt, was in den anderen steht",
+        "state": "Was die Karte über ihn sagt: Beginn eines Spielstands, Fortsetzung oder frei",
+        "data": "Die 8.192 Bytes des Blocks",
+        "name": "Wie die Karte heißt",
+        "title": "Wie der Spielstand heißt, falls es nicht im Block steht",
+        "filename": "Der Dateiname des Spielstands auf der Karte",
+        "region": "Die Region des Spiels"
+      }
+    },
+    "webxdc-app": {
+      "title": "Webxdc-App",
+      "is": "Eine kleine App oder ein Spiel für mehrere",
+      "about": ["Sie läuft abgeschottet und kommt nicht ins Internet. Was Leute darin tun, reist als Updates."],
+      "fields": {
+        "file": "Die App selbst, eine .xdc-Datei",
+        "content": "Mehr dazu, in Markdown",
+        "source": "Wo der Quellcode liegt"
+      }
+    },
+    "webxdc-update": {
+      "title": "Webxdc-Update",
+      "is": "Etwas, das in einer geteilten App passiert ist, etwa ein Zug in einem Spiel",
+      "about": ["Wer die App später öffnet, bekommt alle der Reihe nach und ist auf dem Stand der anderen."],
+      "fields": {
+        "subject": "Wo die App geteilt wurde, etwa ein Post",
+        "payload": "Was passiert ist, als JSON, das nur die App versteht",
+        "info": "Was die anderen erfahren sollen, etwa „Heidi hat gezogen“",
+        "document": "Was in der App offen ist, etwa ein Dateiname",
+        "summary": "Wie es steht, etwa „Ivy ist dran“"
+      }
+    },
+    "webxdc-signal": {
+      "title": "Webxdc-Signal",
+      "is": "Etwas in einer geteilten App, das nur jetzt gerade zählt",
+      "about": ["Etwa, wo jemandes Zeiger ist. Relays geben es weiter und heben es nicht auf."],
+      "fields": {
+        "subject": "Wo die App geteilt wurde, etwa ein Post",
+        "data": "Bytes, die nur die App versteht"
+      }
+    },
+    "muted-words": {
+      "title": "Stumme Wörter",
+      "is": "Wörter und Themen, von denen jemand nichts mehr sehen will",
+      "about": ["Nur wer sie geschrieben hat, kann sie öffnen. Sonst erfährt niemand, was man lieber nicht liest."],
+      "fields": { "muted": "Die Wörter und Themen, verschlüsselt" }
+    },
+    "private-bookmark": {
+      "title": "Privates Lesezeichen",
+      "is": "Etwas, das jemand wiederfinden will",
+      "about": ["Nur wer es angelegt hat, kann es öffnen. Nicht einmal die eigenen Relays wissen, was es ist."],
+      "fields": { "bookmark": "Was aufgehoben wird, der Ordner und eine Notiz, verschlüsselt" }
+    },
+    "draft": {
+      "title": "Entwurf",
+      "is": "Ein Eintrag beliebiger Art, der noch nicht fertig ist",
+      "about": ["Nur wer ihn schreibt, kann ihn öffnen, und zwar auf jedem eigenen Gerät."],
+      "fields": { "draft": "Was daraus werden soll, verschlüsselt" }
+    },
+    "quick-reactions": {
+      "title": "Schnellreaktionen",
+      "is": "Die Reaktionen, die jemand gern griffbereit hat",
+      "fields": { "quick": "Die Emojis, der Reihe nach, verschlüsselt" }
+    },
+    "ditto-settings": {
+      "title": "Ditto-Einstellungen",
+      "is": "Wie jemand Ditto eingerichtet hat",
+      "about": ["Damit es auf jedem Gerät gleich ist. Nur die Person selbst kann sie öffnen."],
+      "fields": { "settings": "Die Einstellungen, verschlüsselt" }
+    },
+    "encryption-key": {
+      "title": "Verschlüsselungsschlüssel",
+      "is": "Der Schlüssel, mit dem man für jemanden verschlüsselt",
+      "about": ["Was nur diese Person lesen soll, etwa ein Brief oder ihre eigenen Entwürfe, wird damit verschlüsselt."],
+      "fields": {
+        "publicKey": "Die öffentliche Hälfte des Schlüssels",
+        "revoked": "Dass er nicht mehr genutzt wird oder in fremde Hände geraten sein könnte. Das lässt sich nicht zurücknehmen"
+      }
+    },
+    "wrap": {
+      "title": "Umschlag",
+      "is": "Ein Umschlag, den nur eine Person öffnen kann",
+      "about": ["Er ist von niemandem: Relays sehen, für wen er ist und welche Art von Eintrag darin steckt, aber nicht, wer ihn geschickt hat. So reisen Briefe."],
+      "fields": {
+        "to": "Wer ihn öffnen kann",
+        "kind": "Welche Art von Eintrag darin steckt",
+        "key": "Welcher Verschlüsselungsschlüssel der Person ihn öffnet",
+        "ciphertext": "Der Eintrag, versiegelt"
+      }
+    }
+  },
+  "fields": {
+    "content": "Der Text",
+    "title": "Worum es geht, in einer Zeile",
+    "name": "Wie es heißt",
+    "summary": "Wofür es da ist, in ein, zwei Sätzen",
+    "image": "Das eine Bild, das dafür steht",
+    "icon": "Das Symbol",
+    "url": "Die Website",
+    "license": "Die Lizenz, als SPDX-Ausdruck",
+    "parent": "Worauf geantwortet wird",
+    "ancestors": "Alles darüber im Thread, vom ersten Post bis zu dem, worauf geantwortet wird",
+    "depth": "Wie weit unter dem ersten Post es steht: 1 bei einer direkten Antwort",
+    "quote": "Was zitiert wird",
+    "mentions": "Die genannten Leute, die davon erfahren",
+    "topics": "Hashtags: klein geschrieben, ohne #",
+    "media": "Bilder, Videos, Töne und Dateien, der Reihe nach",
+    "emojis": "Die eigenen Emojis im Text",
+    "facets": "Was Teile des Texts sind: Erwähnungen, Links, Themen, eigene Emojis oder Stile wie Fettschrift",
+    "refs": "Was sonst über das Genannte bekannt ist: die gesehene Version, Relays, auf denen es liegt, Vorschauen",
+    "languages": "In welchen Sprachen es ist, die wichtigste zuerst, etwa pt-BR",
+    "labels": "Weshalb es verborgen oder wie es gekennzeichnet werden soll, etwa spoiler",
+    "links": "Webseiten, die wichtigste zuerst",
+    "key": "Welcher eigene Verschlüsselungsschlüssel es öffnet"
+  },
+  "queries": {
+    "theirs": "Die einer bestimmten Person",
+    "topic": "Die zu einem Thema",
+    "words": "Die mit diesen Wörtern",
+    "quoting": "Die, die etwas zitieren",
+    "thread": "Einen ganzen Thread",
+    "replies": "Direkte Antworten auf eine Sache",
+    "subject": "Alle zu einer Sache",
+    "one": "Die für eine bestimmte Antwort",
+    "reaction.one": "Die mit einem bestimmten Emoji",
+    "open": "Umfragen, die noch laufen",
+    "followers": "Jemandes Follower",
+    "received": "Die an jemanden gerichteten",
+    "system": "Apps für Linux",
+    "opens": "Apps, die eine Art öffnen",
+    "locator": "Die, zu der ein Code führt",
+    "people-list.naming": "Listen, auf denen jemand steht",
+    "top-8.naming": "Alle, die jemanden in ihren Top 8 haben",
+    "love-list.naming": "Alle, die jemanden lieben",
+    "profile-badges.subject": "Ob eine Verleihung gezeigt wird",
+    "badge-award.subject": "Alle, die ein Abzeichen bekommen haben",
+    "badge-award.received": "Abzeichen, die jemand bekommen hat",
+    "review.good": "Nur die guten",
+    "rsvp.going": "Wer kommt",
+    "tip.received": "Trinkgelder, die jemand bekommen hat",
+    "emoji-pack.naming": "Pakete mit einem bestimmten Emoji",
+    "ocarina-song.subject": "Lieder, die aus einem Post entstanden sind",
+    "tarot-reading.daily": "Jemandes tägliche Legungen",
+    "blobbi.stage": "Alle Eier",
+    "memory-card-block.whole": "Eine ganze Karte",
+    "webxdc-update.subject": "Alles, was in einer geteilten App passiert ist",
+    "webxdc-signal.subject": "Was in einer geteilten App gerade passiert"
+  }
+}

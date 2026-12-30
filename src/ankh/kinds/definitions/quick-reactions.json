@@ -1,0 +1,39 @@
+{
+  "name": "quick-reactions",
+  "slot": { "type": "string", "max": 0 },
+  "readers": ["author"],
+  "types": {
+    "emoji": {
+      "type": "object",
+      "fields": {
+        "url": { "type": "url", "max": 2048 },
+        "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+        "cid": { "type": "cid" },
+        "size": { "type": "integer", "min": 1, "max": 131072 },
+        "width": { "type": "integer", "min": 1 },
+        "height": { "type": "integer", "min": 1 },
+        "name": { "type": "string", "min": 1, "max": 64, "pattern": "[\\p{L}\\p{M}\\p{N}_\\-]+" }
+      },
+      "required": ["url", "type", "cid", "size", "width", "height", "name"]
+    }
+  },
+  "body": {
+    "type": "object",
+    "fields": {
+      "key": { "type": "cid" },
+      "quick": {
+        "type": "encrypted",
+        "key": "body.key",
+        "of": {
+          "type": "object",
+          "fields": {
+            "reactions": { "type": "array", "of": { "type": "string", "min": 1, "max": 128 }, "max": 32, "unique": true },
+            "emojis": { "type": "array", "of": { "type": "ref", "to": "emoji" }, "max": 32 }
+          },
+          "required": ["reactions"]
+        }
+      }
+    },
+    "required": ["key", "quick"]
+  }
+}

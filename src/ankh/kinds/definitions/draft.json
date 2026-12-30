@@ -1,0 +1,25 @@
+{
+  "name": "draft",
+  "slot": { "type": "string", "max": 128, "pattern": "[A-Za-z0-9._~\\-]+" },
+  "readers": ["author"],
+  "body": {
+    "type": "object",
+    "fields": {
+      "key": { "type": "cid" },
+      "draft": {
+        "type": "encrypted",
+        "key": "body.key",
+        "of": {
+          "type": "object",
+          "fields": {
+            "kind": { "type": "cid" },
+            "slot": { "type": "string", "max": 512 },
+            "body": { "type": "string" }
+          },
+          "required": ["kind", "body"]
+        }
+      }
+    },
+    "required": ["key", "draft"]
+  }
+}

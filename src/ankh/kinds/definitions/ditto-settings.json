@@ -1,0 +1,17 @@
+{
+  "name": "ditto-settings",
+  "slot": { "type": "string", "max": 0 },
+  "readers": ["author"],
+  "body": {
+    "type": "object",
+    "fields": {
+      "key": { "type": "cid" },
+      "settings": {
+        "type": "encrypted",
+        "key": "body.key",
+        "of": { "type": "object", "fields": { "json": { "type": "string", "max": 60000 } }, "required": ["json"] }
+      }
+    },
+    "required": ["key", "settings"]
+  }
+}

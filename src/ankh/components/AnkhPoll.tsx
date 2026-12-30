@@ -20,7 +20,7 @@ import { personPath } from '../lib/paths';
 import { AnkhAvatar, useAnkhName } from './AnkhPerson';
 import { AnkhPicture } from './AnkhPicture';
 
-/** The most votes counted one by one, as which count can't be left to a relay. */
+/** The most votes counted one by one, as which count can't be left to a relay (see its page, `kinds/text`). */
 const MOST_VOTES = 500;
 
 /** Ankh's side of Ditto's poll. */

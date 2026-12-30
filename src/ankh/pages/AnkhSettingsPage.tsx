@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -178,6 +178,7 @@ export function AnkhSettingsPage() {
       )}
       <Section title={<FormattedMessage id="ankh.settings.relays" defaultMessage="Relays" />}><Relays /></Section>
       {muted.length > 0 && <Section title={<FormattedMessage id="ankh.settings.muted" defaultMessage="Muted people" />}><ul>{muted.map((identity) => <MutedPerson key={identity} identity={identity} />)}</ul></Section>}
+      <p className="px-4 py-5 text-sm"><Link to="/ankh/kinds" className="text-primary hover:underline"><FormattedMessage id="ankh.settings.kinds" defaultMessage="The kinds of record that Ditto uses" /></Link></p>
       {me && (
         <div className="flex justify-center py-6">
           <Button variant="ghost" className="rounded-full text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setDeleting(true)}><FormattedMessage id="settings.deleteAccount" defaultMessage="Delete Account" /></Button>

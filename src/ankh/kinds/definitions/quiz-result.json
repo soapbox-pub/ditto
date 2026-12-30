@@ -1,0 +1,88 @@
+{
+  "name": "quiz-result",
+  "slot": { "type": "cid", "from": ["body.subject"] },
+  "types": {
+    "image": {
+      "type": "object",
+      "fields": {
+        "url": { "type": "url", "max": 2048 },
+        "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+        "cid": { "type": "cid" },
+        "size": { "type": "integer", "min": 1, "max": 524288 },
+        "width": { "type": "integer", "min": 1 },
+        "height": { "type": "integer", "min": 1 },
+        "thumbhash": { "type": "base64url", "min": 23, "max": 48 },
+        "alt": { "type": "string", "max": 4000 },
+        "full": {
+          "type": "object",
+          "fields": {
+            "url": { "type": "url", "max": 2048 },
+            "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+            "cid": { "type": "cid" },
+            "size": { "type": "integer", "min": 1 },
+            "width": { "type": "integer", "min": 1 },
+            "height": { "type": "integer", "min": 1 }
+          },
+          "required": ["url", "type", "cid", "size", "width", "height"]
+        }
+      },
+      "required": ["url", "type", "cid", "size", "width", "height", "thumbhash"]
+    }
+  },
+  "body": {
+    "type": "object",
+    "fields": {
+      "subject": { "type": "url", "max": 2048, "index": ["exact"] },
+      "outcomes": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "id": { "type": "string", "max": 64, "pattern": "[A-Za-z0-9_\\-]+" },
+            "title": { "type": "string", "min": 1, "max": 256 },
+            "image": { "type": "ref", "to": "image" }
+          },
+          "required": ["id", "title"]
+        },
+        "max": 64
+      },
+      "scores": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "dimension": { "type": "string", "max": 64, "pattern": "[A-Za-z0-9_\\-]+" },
+            "name": { "type": "string", "min": 1, "max": 128 },
+            "score": { "type": "integer" },
+            "min": { "type": "integer" },
+            "max": { "type": "integer" }
+          },
+          "required": ["dimension", "name", "score"]
+        },
+        "max": 32
+      },
+      "answers": { "type": "array", "of": { "type": "integer", "max": 19 }, "max": 100 },
+      "content": { "type": "string", "max": 10000, "index": ["text"] },
+      "mentions": { "type": "array", "of": { "type": "url", "max": 2048 }, "max": 8, "unique": true, "index": ["exact"] },
+      "refs": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "uri": { "type": "url", "max": 2048 },
+            "id": { "type": "id" },
+            "relays": { "type": "array", "of": { "type": "url", "max": 2048 }, "min": 1, "max": 4, "unique": true },
+            "protocol": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" },
+            "title": { "type": "string", "min": 1, "max": 256 },
+            "summary": { "type": "string", "max": 1000 },
+            "image": { "type": "ref", "to": "image" }
+          },
+          "required": ["uri"]
+        },
+        "max": 64
+      }
+    },
+    "required": ["subject"],
+    "requiredAny": [["outcomes", "scores"]]
+  }
+}

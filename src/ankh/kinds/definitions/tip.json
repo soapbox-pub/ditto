@@ -1,0 +1,38 @@
+{
+  "name": "tip",
+  "body": {
+    "type": "object",
+    "fields": {
+      "subject": { "type": "url", "max": 2048, "index": ["exact"] },
+      "recipient": { "type": "url", "max": 2048, "index": ["exact"] },
+      "paid": {
+        "type": "object",
+        "fields": {
+          "amount": { "type": "integer", "min": 1, "index": ["exact", "sort"] },
+          "currency": { "type": "string", "min": 1, "max": 256, "index": ["exact"] }
+        },
+        "required": ["amount", "currency"]
+      },
+      "method": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*", "index": ["exact"] },
+      "transaction": { "type": "string", "min": 1, "max": 512, "index": ["exact"] },
+      "proof": { "type": "string", "min": 1, "max": 10000 },
+      "content": { "type": "string", "max": 10000, "index": ["text"] },
+      "mentions": { "type": "array", "of": { "type": "url", "max": 2048 }, "max": 8, "unique": true, "index": ["exact"] },
+      "refs": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "uri": { "type": "url", "max": 2048 },
+            "id": { "type": "id" },
+            "relays": { "type": "array", "of": { "type": "url", "max": 2048 }, "min": 1, "max": 4, "unique": true },
+            "protocol": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }
+          },
+          "required": ["uri"]
+        },
+        "max": 64
+      }
+    },
+    "required": ["subject", "recipient", "paid"]
+  }
+}

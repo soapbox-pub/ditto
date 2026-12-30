@@ -6,7 +6,7 @@ import path from "node:path";
 
 import react from "@vitejs/plugin-react";
 import { visualizer } from "rollup-plugin-visualizer";
-import { build, defineConfig, loadEnv, type Plugin } from "vite";
+import { build, defineConfig, loadEnv, runnerImport, type Plugin } from "vite";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 
 import { DittoConfigSchema } from "./src/lib/schemas";
@@ -491,6 +491,43 @@ function serviceWorker(): Plugin {
 }
 
 /**
+ * Serve the definition of every Ankh kind that Ditto uses at
+ * `/files/<kind>.json`, much as Ankh's relays do. See `src/ankh/kinds/files.ts`.
+ */
+function ankhKindFiles(): Plugin {
+  const load = async () => {
+    const { module } = await runnerImport<typeof import("./src/ankh/kinds/files")>(
+      path.resolve(import.meta.dirname, "src/ankh/kinds/files.ts"),
+    );
+    return module.kindFiles();
+  };
+
+  return {
+    name: "ditto:ankh-kind-files",
+
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const { pathname } = new URL(req.url ?? "/", "http://localhost");
+        if (!pathname.startsWith("/files/")) return next();
+
+        load().then((files) => {
+          const file = files.get(pathname.slice(1));
+          if (!file) return next();
+          res.setHeader("Content-Type", "application/json");
+          res.end(file);
+        }, next);
+      });
+    },
+
+    async generateBundle() {
+      for (const [fileName, source] of await load()) {
+        this.emitFile({ type: "asset", fileName, source });
+      }
+    },
+  };
+}
+
+/**
  * Build `src/npanel/preview.ts` into `/.well-known/npanel/preview.js`: the
  * script npanel runs to show crawlers Ditto's link previews. One
  * self-contained ES module, since npanel's scripts import nothing. Text it
@@ -798,6 +835,7 @@ export default defineConfig(({ mode }) => {
     moneroWorker(),
     serviceWorker(),
     npanelPreview(),
+    ankhKindFiles(),
     librejsLicense(),
     staticRoutePages(),
     visualizer({

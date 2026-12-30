@@ -4,12 +4,15 @@
 // take it at once.
 //
 // Most are Ditto's own. Others are from Ankh Kinds, a collection of what was
-// once upstream's, and are the same there to the byte: articles and apps.
+// once upstream's, and are the same there to the byte: `COLLECTED` in `all.ts` names them.
 //
 // A definition in `definitions/` never changes once it's out: any change makes
 // another kind, and what people wrote stays in the old one. So each is written
 // out whole, and takes nothing from upstream's, which may change. To change one,
-// add another, and read both.
+// add another, and read both. What each is for is in `registry.ts` and `text/`.
+//
+// Only those that Ditto uses are here, as every page loads this file. The rest
+// of `definitions/` is for `planned.ts`.
 
 import { kindOf, standardKinds, type Definition, type KindLookup } from '@ankh/ref/kinds';
 

@@ -1,0 +1,58 @@
+{
+  "name": "badge",
+  "slot": { "type": "string", "max": 128, "pattern": "[A-Za-z0-9._~\\-]+" },
+  "types": {
+    "avatar": {
+      "type": "object",
+      "fields": {
+        "url": { "type": "url", "max": 2048 },
+        "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+        "cid": { "type": "cid" },
+        "size": { "type": "integer", "min": 1, "max": 131072 },
+        "width": { "type": "integer", "min": 1 },
+        "height": { "type": "integer", "min": 1 },
+        "thumbhash": { "type": "base64url", "min": 23, "max": 48 },
+        "alt": { "type": "string", "max": 4000 }
+      },
+      "required": ["url", "type", "cid", "size", "width", "height", "thumbhash"]
+    },
+    "image": {
+      "type": "object",
+      "fields": {
+        "url": { "type": "url", "max": 2048 },
+        "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+        "cid": { "type": "cid" },
+        "size": { "type": "integer", "min": 1, "max": 524288 },
+        "width": { "type": "integer", "min": 1 },
+        "height": { "type": "integer", "min": 1 },
+        "thumbhash": { "type": "base64url", "min": 23, "max": 48 },
+        "alt": { "type": "string", "max": 4000 },
+        "full": {
+          "type": "object",
+          "fields": {
+            "url": { "type": "url", "max": 2048 },
+            "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+            "cid": { "type": "cid" },
+            "size": { "type": "integer", "min": 1 },
+            "width": { "type": "integer", "min": 1 },
+            "height": { "type": "integer", "min": 1 }
+          },
+          "required": ["url", "type", "cid", "size", "width", "height"]
+        }
+      },
+      "required": ["url", "type", "cid", "size", "width", "height", "thumbhash"]
+    }
+  },
+  "body": {
+    "type": "object",
+    "fields": {
+      "name": { "type": "string", "min": 1, "max": 256, "index": ["autocomplete", "text"] },
+      "icon": { "type": "ref", "to": "avatar" },
+      "image": { "type": "ref", "to": "image" },
+      "summary": { "type": "string", "max": 1000, "index": ["text"] },
+      "content": { "type": "string", "max": 100000, "index": ["text"] },
+      "labels": { "type": "array", "of": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }, "max": 16, "unique": true, "index": ["exact"] }
+    },
+    "required": ["name", "icon"]
+  }
+}

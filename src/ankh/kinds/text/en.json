@@ -1,0 +1,600 @@
+{
+  "kinds": {
+    "post": {
+      "title": "Post",
+      "is": "Something said, starting a thread",
+      "about": ["What feeds are made of. An answer to one is a comment, so a post always stands on its own."],
+      "fields": {
+        "content": "The text, plain. Empty if it's only media",
+        "quote": "What it passes on with something to say: a record, a Nostr event or a web page",
+        "facets": "What parts of the text are: mentions, links, topics, custom emoji, or styles such as bold"
+      }
+    },
+    "article": {
+      "title": "Article",
+      "is": "A text with a title, in Markdown",
+      "fields": {
+        "title": "What it's called. The text doesn't repeat it",
+        "content": "The text, in Markdown",
+        "summary": "A sentence or two, to show where the text isn't",
+        "image": "The picture shown with its title"
+      }
+    },
+    "comment": {
+      "title": "Comment",
+      "is": "An answer to anything with an address",
+      "about": ["It can answer a record of any kind, a Nostr event or a web page. That's how Ankh accounts reply to Nostr posts in Ditto."]
+    },
+    "reaction": {
+      "title": "Reaction",
+      "is": "Someone's reactions to one thing",
+      "about": ["Each person has one record for each thing they react to, with all their reactions in it. So the number of records is the number of people."],
+      "fields": {
+        "subject": "What it's to",
+        "reactions": "Emoji, or the files of custom ones",
+        "emojis": "The custom emoji among the reactions"
+      }
+    },
+    "repost": {
+      "title": "Repost",
+      "is": "Something passed on to followers",
+      "about": ["To say something about it, quote it in a post instead."],
+      "fields": { "subject": "What it passes on" }
+    },
+    "poll": {
+      "title": "Poll",
+      "is": "A question, with answers to choose from",
+      "about": [
+        "To ask one, Ditto publishes the poll, then a post that quotes it. The post is what's in feeds: it can say more, and be answered and edited. The poll can't be edited, so nobody's vote comes to mean something else.",
+        "It's a poll, not an election. One person can have many accounts, and a relay can leave votes out."
+      ],
+      "fields": {
+        "content": "The question",
+        "options": "The answers. A vote names them by their places, from 0",
+        "maxChoices": "How many a vote may choose, if more than one",
+        "end": "When voting ends. Without it, never"
+      }
+    },
+    "poll-vote": {
+      "title": "Poll vote",
+      "is": "What someone chose in a poll",
+      "about": [
+        "Each person has one vote in a poll, and can change it until the poll ends. Votes are public, with who cast them.",
+        "A vote counts if it has no more choices than the poll allows, each is one of its options, and it was last changed before the poll's end."
+      ],
+      "fields": {
+        "subject": "The poll",
+        "choices": "The places of the options chosen, from 0"
+      }
+    },
+    "highlight": {
+      "title": "Highlight",
+      "is": "A passage picked out of an article, a book, a web page or an episode",
+      "about": [
+        "It has a passage, a time in a recording, or both.",
+        "It's only its author's word that someone wrote this. If the passage isn't in the text any more, nothing else is marked in its place."
+      ],
+      "fields": {
+        "quote": "What it's from",
+        "passage": "The words, as a reader sees them there",
+        "before": "What's right before the passage, to find it by",
+        "after": "What's right after the passage, to find it by",
+        "startMs": "Where it starts in a sound or a video, in milliseconds",
+        "endMs": "Where it ends in a sound or a video, in milliseconds",
+        "content": "What its author says about it"
+      }
+    },
+    "profile": {
+      "title": "Profile",
+      "is": "Who someone is",
+      "fields": {
+        "name": "What to call them",
+        "avatar": "Their picture",
+        "banner": "A wide picture for the top of their page",
+        "content": "Their bio",
+        "facets": "What parts of the bio are: mentions, links, topics, custom emoji, or styles such as bold",
+        "links": "Their web pages, the main one first",
+        "location": "Where they are, in their own words",
+        "labels": "What the account is, such as a bot"
+      }
+    },
+    "follow": {
+      "title": "Follow",
+      "is": "Whom or what someone follows, on Ankh or elsewhere",
+      "about": ["One record for each person followed, so following someone never overwrites a list. An Ankh account follows people on Nostr with these too."],
+      "fields": { "subject": "Who or what is followed" }
+    },
+    "mute": {
+      "title": "Mute",
+      "is": "A person or thread someone wants to see no more of",
+      "fields": { "subject": "Who or what is muted" }
+    },
+    "report": {
+      "title": "Report",
+      "is": "A request to look at a person, a record or anything else",
+      "about": ["It goes to whoever runs a relay. It's a request, not a verdict: what comes of it is up to them."],
+      "fields": {
+        "to": "Who is asked to act, and may read it",
+        "subject": "What is reported",
+        "reason": "What's wrong with it, in a word, such as spam or scam",
+        "content": "More, in its author's own words"
+      }
+    },
+    "app": {
+      "title": "App",
+      "is": "A program people use, and the kinds it opens",
+      "fields": {
+        "content": "All about it, in Markdown",
+        "media": "Screenshots and videos of it, the best first",
+        "url": "Its website, or the app itself if it runs in a browser",
+        "source": "Where its source code is",
+        "builds": "What it's made for: systems, processors and sorts of package",
+        "opens": "Which kinds it opens, and at what address"
+      }
+    },
+    "signing-key": {
+      "title": "Signing key",
+      "is": "A key that signs for an account, and what it may sign",
+      "about": ["Each device you log in on has a key of its own, which your secret vouches for. So a lost device can be cut off without a new account."],
+      "fields": {
+        "publicKey": "The public half of the key",
+        "allow": "What it may sign. Without it, anything that doesn't need the secret itself",
+        "until": "When it stops signing",
+        "revoked": "That it may have leaked, and nothing more from it counts. That can't be taken back",
+        "since": "When it leaked, if that's known. Relays undo what they received from it after that"
+      }
+    },
+    "homes": {
+      "title": "Homes",
+      "is": "The relays that hold all someone publishes",
+      "fields": { "relays": "Their relays, in the order to try them" }
+    },
+    "deletion": {
+      "title": "Deletion",
+      "is": "A deletion of records",
+      "about": ["Relays stop serving what it names, but someone may have a copy."],
+      "fields": {
+        "ids": "Records to delete that can't be edited, by id",
+        "addresses": "Records to delete that can be edited, with every version so far",
+        "content": "Why, for people"
+      }
+    },
+    "erasure": {
+      "title": "Erasure",
+      "is": "A deletion of all that an account published",
+      "about": ["What Ditto publishes when you delete your account. Only your secret can sign one, and it can't be undone."],
+      "fields": { "identity": "Whose records to delete: its author's own" }
+    },
+    "auth": {
+      "title": "Auth",
+      "is": "Who a request is from",
+      "about": ["It's sent along with a request, such as for your mutes, and never published."],
+      "fields": {
+        "url": "The service it's for",
+        "kinds": "What may be done with it. Without it, anything",
+        "request": "The one request it's for. Without it, any to that service"
+      }
+    },
+    "connection-request": {
+      "title": "Connection request",
+      "is": "What an app asks for when it shows a code to scan",
+      "about": ["Ditto leaves one when you log in with a signer, so the code itself can stay small."],
+      "fields": {
+        "locator": "Where to find it, made from the secret in the code",
+        "ciphertext": "The request, encrypted"
+      }
+    },
+    "connection-message": {
+      "title": "Connection message",
+      "is": "A request or answer between two programs",
+      "about": ["How Ditto asks a signer to sign for you, when your keys are kept there."],
+      "fields": {
+        "to": "The program it's for",
+        "key": "Which key it's encrypted to",
+        "ciphertext": "The message, encrypted"
+      }
+    },
+    "quiz": {
+      "title": "Quiz",
+      "is": "Questions whose answers add up to a result",
+      "about": [
+        "Each option adds to or takes from the score of some dimensions, such as fire and water. The scores then lead to one or more outcomes. That's enough for “which one are you?”, for a test on two axes, and for a quiz with right answers.",
+        "Scores never go below 0. A dimension that can go down starts higher."
+      ],
+      "fields": {
+        "title": "What it's called",
+        "dimensions": "What is scored, and what each score starts at",
+        "questions": "The questions, each with its options and the points they give",
+        "scoring": "How scores become a result: the highest one wins, whatever is in range applies, or the scores themselves are the result",
+        "outcomes": "The results there are, with the scores that lead to them",
+        "summary": "What it's about, in a sentence or two",
+        "content": "More about it, in Markdown"
+      }
+    },
+    "quiz-result": {
+      "title": "Quiz result",
+      "is": "What someone got in a quiz",
+      "about": ["Each person has one for each quiz, and taking it again replaces it. Nothing is published until they choose to share it, and their answers only if they say so."],
+      "fields": {
+        "subject": "The quiz",
+        "outcomes": "What they got",
+        "scores": "Their score in each dimension, and what was possible",
+        "answers": "The options they chose, by their places from 0. Only if they agreed to show them",
+        "content": "What they say about it"
+      }
+    },
+    "profile-badges": {
+      "title": "Profile badges",
+      "is": "The badges that someone shows on their profile",
+      "about": ["Anyone can give anyone a badge. Only those listed here are shown, so nobody has to wear one they don't want."],
+      "fields": { "awards": "The awards of the badges to show, the first one first" }
+    },
+    "profile-pins": {
+      "title": "Pinned posts",
+      "is": "What someone keeps at the top of their profile",
+      "fields": { "pins": "What is pinned, the top one first" }
+    },
+    "topic-follow": {
+      "title": "Followed topic",
+      "is": "A topic someone wants to read about",
+      "fields": { "topic": "The topic: lowercase, without the #" }
+    },
+    "people-list": {
+      "title": "People list",
+      "is": "People who belong together, for others to follow",
+      "about": ["A list can be followed as a whole, or read as a feed of its own."],
+      "fields": {
+        "name": "What it's called",
+        "people": "Who is on it",
+        "summary": "Who they are, in a sentence or two"
+      }
+    },
+    "top-8": {
+      "title": "Top 8",
+      "is": "Someone's eight favorite people, in order",
+      "about": ["Yes, like on MySpace. The order is the whole point, and so is the drama."],
+      "fields": { "people": "The people, the favorite first" }
+    },
+    "love-list": {
+      "title": "Love list",
+      "is": "The people someone truly loves",
+      "about": ["More than a follow, and much rarer. It's public, so be ready to explain who isn't on it."],
+      "fields": { "people": "The people, in the order they were added" }
+    },
+    "posting-streak": {
+      "title": "Posting streak",
+      "is": "How long someone has kept posting without a long break",
+      "about": ["It's over once 36 hours pass without a post. It's counted by its author's own app, so it's as honest as they are."],
+      "fields": {
+        "start": "When the first post of the streak was published",
+        "end": "When the latest one was"
+      }
+    },
+    "badge": {
+      "title": "Badge",
+      "is": "Something to give to people for what they did",
+      "about": ["This is the badge itself. Giving it to someone is a badge award."],
+      "fields": {
+        "summary": "What it's given for",
+        "content": "More about it, in Markdown",
+        "icon": "The badge, small",
+        "image": "The badge, large"
+      }
+    },
+    "badge-award": {
+      "title": "Badge award",
+      "is": "A badge given to someone",
+      "about": ["It counts only if whoever made the badge gave it. The person can show it on their profile, or not."],
+      "fields": {
+        "badge": "The badge",
+        "recipient": "Who gets it",
+        "content": "What it's for, in the giver's words"
+      }
+    },
+    "letter": {
+      "title": "Letter",
+      "is": "A letter on nice paper, for one person",
+      "about": [
+        "It's never published as it is. It goes in a wrap, which only its reader can open and which doesn't say who sent it. On Nostr, everyone can see who writes to whom.",
+        "Stickers and drawings are placed in thousandths of the letter's width and height, so it looks the same at any size."
+      ],
+      "fields": {
+        "to": "Who it's for",
+        "content": "The letter",
+        "closing": "The line before the name, such as “Warmly,”",
+        "signature": "The name under it",
+        "stickers": "Emoji, pictures and drawings, and where on the paper each one is",
+        "paper": "The paper: its colors, pattern, font and frame",
+        "seal": "The wax seal: its color, and the icon, emoji or initials pressed into it"
+      }
+    },
+    "review": {
+      "title": "Review",
+      "is": "What someone thinks of a book, an app or anything else",
+      "about": ["Each person has one review of each thing, and can change it. It has a rating, a text or both."],
+      "fields": {
+        "subject": "What is reviewed",
+        "rating": "From 1 to 10, which is five stars by halves",
+        "content": "What they think, in Markdown"
+      }
+    },
+    "rsvp": {
+      "title": "RSVP",
+      "is": "Whether someone comes to an event",
+      "about": ["It can answer an event on Nostr. That's how Ankh accounts can say that they're coming."],
+      "fields": {
+        "subject": "The event",
+        "status": "Whether they're coming: yes, maybe or no",
+        "start": "When the event started as they answered. If it has moved since, they may want to answer again",
+        "content": "A few words with it"
+      }
+    },
+    "payment-methods": {
+      "title": "Payment methods",
+      "is": "How to pay someone",
+      "fields": { "methods": "Addresses to pay to, the preferred one first" }
+    },
+    "tip": {
+      "title": "Tip",
+      "is": "That someone paid someone else, and for what",
+      "about": ["What Nostr calls a zap, by any way to pay. Its author says that they paid. A proof can show it."],
+      "fields": {
+        "subject": "What it's for: a post, or the person",
+        "recipient": "Who was paid",
+        "paid": "How much, and of what",
+        "method": "How it was paid, such as lightning",
+        "transaction": "The payment's id",
+        "proof": "What shows that it was paid",
+        "content": "A few words with it"
+      }
+    },
+    "theme": {
+      "title": "Theme",
+      "is": "A look for Ditto, for others to use",
+      "about": ["Trying one on only changes your own screen. Wearing one makes a copy of it in your profile theme."],
+      "fields": {
+        "title": "What it's called",
+        "colors": "The background, the text, and the color that stands out",
+        "fonts": "The font of the page, and that of titles",
+        "background": "A picture behind the page, how it fills it, and how solid the panels over it are",
+        "summary": "What it's like, in a sentence or two",
+        "image": "A picture of it in use"
+      }
+    },
+    "emoji-pack": {
+      "title": "Emoji pack",
+      "is": "Custom emoji to pick from",
+      "fields": {
+        "emojis": "The emoji: each one's name and picture",
+        "summary": "What they're like, in a sentence or two"
+      }
+    },
+    "ocarina-song": {
+      "title": "Ocarina song",
+      "is": "A short tune for a five-hole ocarina",
+      "about": ["Ditto can make one from any post, by reading its words as notes."],
+      "fields": {
+        "title": "What it's called",
+        "notes": "Three to sixteen notes: each one's MIDI number, and how many half beats it lasts",
+        "bpm": "How fast it is, in beats per minute. Without it, 100",
+        "quote": "The post it was made from"
+      }
+    },
+    "tarot-reading": {
+      "title": "Tarot reading",
+      "is": "The cards that someone drew",
+      "fields": {
+        "cards": "The cards in the order they were drawn, and which were upside down",
+        "spread": "What the places mean, such as past-present-future",
+        "cadence": "Whether it's the reading of a day or of a week",
+        "content": "What it might mean",
+        "image": "A picture of the cards"
+      }
+    },
+    "blobbi": {
+      "title": "Blobbi",
+      "is": "A small pet, and how it is doing",
+      "about": [
+        "It hatches from an egg, grows up, and needs food, play and sleep. Its numbers are those of the moment it was last tended: an app works out how hungry it is by now.",
+        "The seed makes each one look different. It's set once, and never changes."
+      ],
+      "fields": {
+        "name": "Its name",
+        "seed": "What its looks are made from",
+        "stage": "Whether it's an egg, a baby or grown up",
+        "state": "What it's doing",
+        "stats": "How it is, from 1 to 100: food, joy, health, cleanliness and energy",
+        "looks": "What it looks like: colors, pattern, mark, size, and the form it grew into",
+        "traits": "What it's like: its character, favorite food, voice and mood",
+        "tended": "When someone last took care of it",
+        "decayed": "The moment its numbers are of, if not that one",
+        "stateSince": "Since when it has been hatching or growing up",
+        "tasks": "What is left to do before it hatches or grows up",
+        "generation": "How many generations it is from the first",
+        "experience": "What it has learned, in points",
+        "careStreak": "Days in a row that it was cared for",
+        "canBreed": "True if it may have little ones"
+      }
+    },
+    "blobbi-keeper": {
+      "title": "Blobbi keeper",
+      "is": "Someone who has Blobbis, and the home they made for them",
+      "fields": {
+        "name": "What the Blobbis call them",
+        "companion": "The one that comes along",
+        "blobbis": "All of theirs",
+        "level": "How far they've come",
+        "experience": "The points that got them there",
+        "petting": "How much petting they've done",
+        "achievements": "What they've achieved, by name",
+        "missions": "What there is to do, and how far along each one is",
+        "missionsFrom": "The day that the daily ones are for",
+        "rerolls": "How many missions they can still swap today",
+        "rooms": "The rooms: walls, floors, and furniture, placed in hundredths of a tile",
+        "room": "The room they're in"
+      }
+    },
+    "blobbi-care": {
+      "title": "Blobbi care",
+      "is": "Something nice done for someone's Blobbi",
+      "about": ["Friends can help. Its keeper's app adds up what they did the next time it opens, if that's within six hours."],
+      "fields": {
+        "blobbi": "The Blobbi",
+        "action": "What was done",
+        "item": "What it was done with, such as an apple"
+      }
+    },
+    "memory-card-block": {
+      "title": "Memory card block",
+      "is": "One block of a PlayStation memory card",
+      "about": ["A card has 16 blocks, and each is a record. Together they make a file that an emulator can use, so a save from 1998 can still be continued."],
+      "fields": {
+        "card": "Which of its author's cards it's in",
+        "block": "Which block it is, from 0 to 15. Block 0 says what's in the others",
+        "state": "What the card says of it: the start of a save, more of one, or free",
+        "data": "The 8,192 bytes of the block",
+        "name": "What the card is called",
+        "title": "What the save is called, if the block doesn't say",
+        "filename": "The save's file name on the card",
+        "region": "The region of the game"
+      }
+    },
+    "webxdc-app": {
+      "title": "Webxdc app",
+      "is": "A small app or game to use together",
+      "about": ["It runs in a box of its own, with no way to the internet. What people do in it travels as updates."],
+      "fields": {
+        "file": "The app itself, an .xdc file",
+        "content": "More about it, in Markdown",
+        "source": "Where its source code is"
+      }
+    },
+    "webxdc-update": {
+      "title": "Webxdc update",
+      "is": "Something done in a shared app, such as a move in a game",
+      "about": ["Whoever opens the app later gets all of them in order, and is where everyone else is."],
+      "fields": {
+        "subject": "Where the app was shared, such as a post",
+        "payload": "What happened, as JSON that only the app understands",
+        "info": "What to tell the others, such as “Heidi moved”",
+        "document": "What is open in the app, such as a file's name",
+        "summary": "How things stand, such as “Ivy's turn”"
+      }
+    },
+    "webxdc-signal": {
+      "title": "Webxdc signal",
+      "is": "Something in a shared app that matters only right now",
+      "about": ["Such as where someone's pointer is. Relays pass it on and don't keep it."],
+      "fields": {
+        "subject": "Where the app was shared, such as a post",
+        "data": "Bytes that only the app understands"
+      }
+    },
+    "muted-words": {
+      "title": "Muted words",
+      "is": "Words and topics someone wants to see no more of",
+      "about": ["Only their author can open them. Nobody else gets to know what they'd rather not read."],
+      "fields": { "muted": "The words and topics, encrypted" }
+    },
+    "private-bookmark": {
+      "title": "Private bookmark",
+      "is": "Something someone wants to find again",
+      "about": ["Only its author can open it. Even their relays don't know what it is."],
+      "fields": { "bookmark": "What is kept, its folder and a note, encrypted" }
+    },
+    "draft": {
+      "title": "Draft",
+      "is": "A record of any kind that isn't finished",
+      "about": ["Only its author can open it, on any of their devices."],
+      "fields": { "draft": "What it's to be, encrypted" }
+    },
+    "quick-reactions": {
+      "title": "Quick reactions",
+      "is": "The reactions someone wants to have at hand",
+      "fields": { "quick": "The emoji, in order, encrypted" }
+    },
+    "ditto-settings": {
+      "title": "Ditto settings",
+      "is": "How someone has set up Ditto",
+      "about": ["So that it's the same on every device. Only its author can open it."],
+      "fields": { "settings": "The settings, encrypted" }
+    },
+    "encryption-key": {
+      "title": "Encryption key",
+      "is": "The key to encrypt to for someone",
+      "about": ["What only they should read, such as a letter or their own drafts, is encrypted to it."],
+      "fields": {
+        "publicKey": "The public half of the key",
+        "revoked": "That it's no longer in use, or may have leaked. That can't be taken back"
+      }
+    },
+    "wrap": {
+      "title": "Wrap",
+      "is": "An envelope that only one person can open",
+      "about": ["It's by nobody: relays see who it's for and what kind of record is inside, but not who sent it. Letters travel in these."],
+      "fields": {
+        "to": "Who can open it",
+        "kind": "The kind of the record inside",
+        "key": "Which of their encryption keys opens it",
+        "ciphertext": "The record, sealed"
+      }
+    }
+  },
+  "fields": {
+    "content": "The text",
+    "title": "What it's about, in a line",
+    "name": "What it's called",
+    "summary": "What it's for, in a sentence or two",
+    "image": "The one picture that stands for it",
+    "icon": "Its icon",
+    "url": "Its website",
+    "license": "Its license, as an SPDX expression",
+    "parent": "What it answers",
+    "ancestors": "Everything above it in its thread, the first post first and what it answers last",
+    "depth": "How far below the first post it is: 1 for a direct answer",
+    "quote": "What it quotes",
+    "mentions": "The people named, who are told of it",
+    "topics": "Hashtags: lowercase, without the #",
+    "media": "Images, videos, sounds and files, in order",
+    "emojis": "The custom emoji in the text",
+    "facets": "What parts of the text are: mentions, links, topics, custom emoji, or styles such as bold",
+    "refs": "What else is known of the things it names: the version seen, relays to find them on, previews",
+    "languages": "What it's in, the main one first, such as pt-BR",
+    "labels": "What to hide it for, or mark it as, such as spoiler",
+    "links": "Web pages, the main one first",
+    "key": "Which of its author's encryption keys opens it"
+  },
+  "queries": {
+    "theirs": "Someone's own",
+    "topic": "Those on a topic",
+    "words": "Those with these words",
+    "quoting": "Those that quote something",
+    "thread": "A whole thread",
+    "replies": "Direct replies to one thing",
+    "subject": "All about one thing",
+    "one": "Those that chose one answer",
+    "reaction.one": "Those with one emoji",
+    "open": "Polls that are still open",
+    "followers": "Someone's followers",
+    "received": "Those sent to someone",
+    "system": "Apps for Linux",
+    "opens": "Apps that open a kind",
+    "locator": "The one that a code leads to",
+    "people-list.naming": "Lists that someone is on",
+    "top-8.naming": "Those who have someone in their Top 8",
+    "love-list.naming": "Those who love someone",
+    "profile-badges.subject": "Whether an award is being shown",
+    "badge-award.subject": "Everyone who got one badge",
+    "badge-award.received": "Badges given to someone",
+    "review.good": "Only the good ones",
+    "rsvp.going": "Who is coming",
+    "tip.received": "Tips that someone got",
+    "emoji-pack.naming": "Packs with one emoji",
+    "ocarina-song.subject": "Songs made from one post",
+    "tarot-reading.daily": "Someone's daily readings",
+    "blobbi.stage": "All eggs",
+    "memory-card-block.whole": "A whole card",
+    "webxdc-update.subject": "Everything done in one shared app",
+    "webxdc-signal.subject": "What happens in one shared app right now"
+  }
+}

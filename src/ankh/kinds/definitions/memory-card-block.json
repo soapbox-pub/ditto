@@ -1,0 +1,18 @@
+{
+  "name": "memory-card-block",
+  "slot": { "type": "cid", "from": ["body.card", "body.block"] },
+  "body": {
+    "type": "object",
+    "fields": {
+      "card": { "type": "string", "min": 1, "max": 64, "index": ["exact"] },
+      "block": { "type": "integer", "max": 15, "index": ["exact", "sort"] },
+      "state": { "type": "string", "values": ["header", "first", "middle", "last", "free"] },
+      "data": { "type": "base64url", "min": 10923, "max": 10923 },
+      "name": { "type": "string", "min": 1, "max": 256, "index": ["autocomplete", "text"] },
+      "title": { "type": "string", "min": 1, "max": 256, "index": ["autocomplete", "text"] },
+      "filename": { "type": "string", "min": 1, "max": 64 },
+      "region": { "type": "string", "min": 1, "max": 16 }
+    },
+    "required": ["card", "block", "state", "data"]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "badge-award",
+  "slot": { "type": "cid", "from": ["body.badge", "body.recipient"] },
+  "body": {
+    "type": "object",
+    "fields": {
+      "badge": { "type": "address", "index": ["exact"] },
+      "recipient": { "type": "url", "max": 2048, "index": ["exact"] },
+      "content": { "type": "string", "max": 10000, "index": ["text"] },
+      "mentions": { "type": "array", "of": { "type": "url", "max": 2048 }, "max": 8, "unique": true, "index": ["exact"] },
+      "refs": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "uri": { "type": "url", "max": 2048 },
+            "id": { "type": "id" },
+            "relays": { "type": "array", "of": { "type": "url", "max": 2048 }, "min": 1, "max": 4, "unique": true },
+            "protocol": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }
+          },
+          "required": ["uri"]
+        },
+        "max": 64
+      }
+    },
+    "required": ["badge", "recipient"]
+  }
+}

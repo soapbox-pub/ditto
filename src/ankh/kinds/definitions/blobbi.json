@@ -1,0 +1,68 @@
+{
+  "name": "blobbi",
+  "slot": { "type": "string", "max": 128, "pattern": "[A-Za-z0-9._~\\-]+" },
+  "body": {
+    "type": "object",
+    "fields": {
+      "name": { "type": "string", "min": 1, "max": 256, "index": ["autocomplete", "text"] },
+      "seed": { "type": "string", "pattern": "[0-9a-f]{64}" },
+      "stage": { "type": "string", "values": ["egg", "baby", "adult"], "index": ["exact"] },
+      "state": { "type": "string", "values": ["active", "sleeping", "hibernating", "incubating", "evolving"], "index": ["exact"] },
+      "stats": {
+        "type": "object",
+        "fields": {
+          "hunger": { "type": "integer", "min": 1, "max": 100 },
+          "happiness": { "type": "integer", "min": 1, "max": 100 },
+          "health": { "type": "integer", "min": 1, "max": 100 },
+          "hygiene": { "type": "integer", "min": 1, "max": 100 },
+          "energy": { "type": "integer", "min": 1, "max": 100 }
+        },
+        "required": ["hunger", "happiness", "health", "hygiene", "energy"]
+      },
+      "looks": {
+        "type": "object",
+        "fields": {
+          "color": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+          "secondColor": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+          "eyeColor": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+          "pattern": { "type": "string", "values": ["solid", "spotted", "striped", "gradient"] },
+          "mark": { "type": "string", "values": ["star", "heart", "sparkle", "blush"] },
+          "size": { "type": "string", "values": ["small", "medium", "large"] },
+          "form": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" },
+          "theme": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }
+        }
+      },
+      "traits": {
+        "type": "object",
+        "fields": {
+          "personality": { "type": "string", "min": 1, "max": 64 },
+          "trait": { "type": "string", "min": 1, "max": 64 },
+          "favoriteFood": { "type": "string", "min": 1, "max": 64 },
+          "voice": { "type": "string", "min": 1, "max": 64 },
+          "mood": { "type": "string", "min": 1, "max": 64 }
+        }
+      },
+      "tended": { "type": "timestamp" },
+      "decayed": { "type": "timestamp" },
+      "stateSince": { "type": "timestamp" },
+      "tasks": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "name": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" },
+            "count": { "type": "integer" },
+            "done": { "type": "boolean" }
+          },
+          "required": ["name"]
+        },
+        "max": 32
+      },
+      "generation": { "type": "integer", "min": 1 },
+      "experience": { "type": "integer" },
+      "careStreak": { "type": "integer" },
+      "canBreed": { "type": "boolean", "index": ["exact"] }
+    },
+    "required": ["name", "seed", "stage", "state", "stats", "tended"]
+  }
+}

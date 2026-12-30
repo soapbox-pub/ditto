@@ -1,0 +1,25 @@
+{
+  "name": "profile-pins",
+  "slot": { "type": "string", "max": 0 },
+  "body": {
+    "type": "object",
+    "fields": {
+      "pins": { "type": "array", "of": { "type": "url", "max": 2048 }, "max": 32, "unique": true, "index": ["exact"] },
+      "refs": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "uri": { "type": "url", "max": 2048 },
+            "id": { "type": "id" },
+            "relays": { "type": "array", "of": { "type": "url", "max": 2048 }, "min": 1, "max": 4, "unique": true },
+            "protocol": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }
+          },
+          "required": ["uri"]
+        },
+        "max": 64
+      }
+    },
+    "required": ["pins"]
+  }
+}

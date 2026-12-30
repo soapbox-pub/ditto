@@ -49,6 +49,8 @@ const HomePage = lazy(() => import("./pages/HomePage").then(m => ({ default: m.H
 const AdvancedSettingsPage = lazy(() => import("./pages/AdvancedSettingsPage").then(m => ({ default: m.AdvancedSettingsPage })));
 const AIChatPage = lazy(() => import("./pages/AIChatPage").then(m => ({ default: m.AIChatPage })));
 const AnkhPage = lazyWithPreload(() => import("./ankh/pages/AnkhPage").then(m => ({ default: m.AnkhPage })));
+const AnkhKindsPage = lazy(() => import("./ankh/pages/AnkhKindsPage").then(m => ({ default: m.AnkhKindsPage })));
+const AnkhKindPage = lazy(() => import("./ankh/pages/AnkhKindsPage").then(m => ({ default: m.AnkhKindPage })));
 const AnkhSettingsPage = lazy(() => import("./ankh/pages/AnkhSettingsPage").then(m => ({ default: m.AnkhSettingsPage })));
 const ArchivePage = lazy(() => import("./pages/ArchivePage").then(m => ({ default: m.ArchivePage })));
 const ArticleEditorPage = lazy(() => import("./pages/ArticleEditorPage").then(m => ({ default: m.ArticleEditorPage })));
@@ -195,6 +197,8 @@ export function AppRouter() {
         <Route path="/settings/magic" element={<MagicSettingsPage />} />
         <Route path="/settings/ankh" element={<AnkhSettingsPage />} />
         {/* What's only about Ankh, and the old paths of its people and records, which are at the root now, below. */}
+        <Route path="/ankh/kinds" element={<AnkhKindsPage />} />
+        <Route path="/ankh/kinds/:name" element={<AnkhKindPage />} />
         <Route path="/ankh/*" element={<AnkhPage />} />
         <Route path="/settings/network" element={<NetworkSettingsPage />} />
         <Route path="/settings/data" element={<DataSettingsPage />} />

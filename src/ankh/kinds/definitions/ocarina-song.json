@@ -1,0 +1,38 @@
+{
+  "name": "ocarina-song",
+  "slot": { "type": "string", "max": 128, "pattern": "[A-Za-z0-9._~\\-]+" },
+  "body": {
+    "type": "object",
+    "fields": {
+      "title": { "type": "string", "min": 1, "max": 40, "index": ["autocomplete", "text"] },
+      "notes": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": { "midi": { "type": "integer", "min": 71, "max": 89 }, "halfBeats": { "type": "integer", "min": 1, "max": 8 } },
+          "required": ["midi", "halfBeats"]
+        },
+        "min": 3,
+        "max": 16
+      },
+      "bpm": { "type": "integer", "min": 40, "max": 220 },
+      "quote": { "type": "url", "max": 2048, "index": ["exact"] },
+      "mentions": { "type": "array", "of": { "type": "url", "max": 2048 }, "max": 8, "unique": true, "index": ["exact"] },
+      "refs": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "uri": { "type": "url", "max": 2048 },
+            "id": { "type": "id" },
+            "relays": { "type": "array", "of": { "type": "url", "max": 2048 }, "min": 1, "max": 4, "unique": true },
+            "protocol": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }
+          },
+          "required": ["uri"]
+        },
+        "max": 64
+      }
+    },
+    "required": ["notes"]
+  }
+}

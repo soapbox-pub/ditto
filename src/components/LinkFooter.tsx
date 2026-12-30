@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Info, BookOpen, Shield, Code, ScrollText, Bug } from 'lucide-react';
+import { Info, BookOpen, Braces, Shield, Code, ScrollText, Bug } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { BugReportDialog } from '@/components/BugReportDialog';
@@ -45,6 +45,11 @@ export function LinkFooter({ onNavigate }: LinkFooterProps) {
         <Link to="/privacy" className={chipClass} onClick={onNavigate}>
           <Shield className={iconClass} />
           <FormattedMessage id="linkFooter.privacy" defaultMessage="Privacy" />
+        </Link>
+
+        <Link to="/ankh/kinds" className={chipClass} onClick={onNavigate}>
+          <Braces className={iconClass} />
+          <FormattedMessage id="linkFooter.kinds" defaultMessage="Kinds" />
         </Link>
 
         <a

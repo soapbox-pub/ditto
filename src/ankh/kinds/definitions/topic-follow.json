@@ -1,0 +1,12 @@
+{
+  "name": "topic-follow",
+  "slot": { "type": "string", "max": 128, "pattern": "[A-Za-z0-9._~\\-]+" },
+  "readers": ["author"],
+  "body": {
+    "type": "object",
+    "fields": {
+      "topic": { "type": "string", "max": 64, "pattern": "[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}\\p{N}_\u00b7\u05be\u05f3\u05f4\u0f0b\u0f0c\u200c\u200d\u3003\u301c\u309b\u309c\u30a0\u30fb\ua67e\uff5e]+", "index": ["exact"] }
+    },
+    "required": ["topic"]
+  }
+}

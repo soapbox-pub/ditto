@@ -5,7 +5,7 @@ import { isAddressable, uriOf, type AnkhRecord } from '@ankh/ref/record';
 import { AtSign, Bell, BellOff, Copy, FileJson, Flag, Link, Pencil, Share2, StickyNote, Trash2, VolumeX } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 
 import { MenuAdvanced, MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
@@ -24,6 +24,7 @@ import { canShare, shareOrCopy } from '@/lib/share';
 import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useAnkhMutes } from '../hooks/useAnkhMutes';
+import { kindPath } from '../kinds/registry';
 import { asComment, asText } from '../lib/bodies';
 import { ankhLink, ankhPath } from '../lib/paths';
 import { useAnkhName } from './AnkhPerson';
@@ -62,6 +63,7 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
   const [personMutes, threadMutes] = [mutesOf(record.author), mutesOf(root)];
   const mine = me === record.author;
   const json = JSON.stringify(record, null, 2);
+  const aboutKind = kindPath(record.kind);
   const close = () => onOpenChange(false);
 
   // What the menu opened hands back to it when it's dismissed, unless it did its job.
@@ -218,6 +220,7 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
             </DialogTitle>
           </DialogHeader>
           <pre className="inset-well max-h-[60dvh] overflow-auto rounded-lg p-3 text-xs whitespace-pre-wrap break-all">{json}</pre>
+          {aboutKind && <RouterLink to={aboutKind} className="justify-self-start text-sm text-primary hover:underline"><FormattedMessage id="ankh.menu.aboutKind" defaultMessage="About this kind of record" /></RouterLink>}
         </DialogContent>
       </Dialog>
 

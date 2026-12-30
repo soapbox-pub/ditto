@@ -1,0 +1,29 @@
+{
+  "name": "rsvp",
+  "slot": { "type": "cid", "from": ["body.subject"] },
+  "body": {
+    "type": "object",
+    "fields": {
+      "subject": { "type": "url", "max": 2048, "index": ["exact"] },
+      "status": { "type": "string", "values": ["accepted", "tentative", "declined"], "index": ["exact"] },
+      "start": { "type": "timestamp", "index": ["exact"] },
+      "content": { "type": "string", "max": 10000, "index": ["text"] },
+      "mentions": { "type": "array", "of": { "type": "url", "max": 2048 }, "max": 8, "unique": true, "index": ["exact"] },
+      "refs": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "uri": { "type": "url", "max": 2048 },
+            "id": { "type": "id" },
+            "relays": { "type": "array", "of": { "type": "url", "max": 2048 }, "min": 1, "max": 4, "unique": true },
+            "protocol": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }
+          },
+          "required": ["uri"]
+        },
+        "max": 64
+      }
+    },
+    "required": ["subject", "status"]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "private-bookmark",
+  "slot": { "type": "string", "max": 128, "pattern": "[A-Za-z0-9._~\\-]+" },
+  "readers": ["author"],
+  "body": {
+    "type": "object",
+    "fields": {
+      "key": { "type": "cid" },
+      "bookmark": {
+        "type": "encrypted",
+        "key": "body.key",
+        "of": {
+          "type": "object",
+          "fields": {
+            "subject": { "type": "url", "max": 2048 },
+            "folder": { "type": "string", "min": 1, "max": 256 },
+            "title": { "type": "string", "min": 1, "max": 256 },
+            "content": { "type": "string", "max": 10000 }
+          },
+          "required": ["subject"]
+        }
+      }
+    },
+    "required": ["key", "bookmark"]
+  }
+}

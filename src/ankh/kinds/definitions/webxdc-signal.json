@@ -1,0 +1,11 @@
+{
+  "name": "webxdc-signal",
+  "publish": "pass",
+  "expires": "required",
+  "maxLifetime": 60,
+  "body": {
+    "type": "object",
+    "fields": { "subject": { "type": "url", "max": 2048, "index": ["exact"] }, "data": { "type": "base64url", "min": 1, "max": 60000 } },
+    "required": ["subject", "data"]
+  }
+}

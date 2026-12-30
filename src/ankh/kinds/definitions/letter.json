@@ -1,0 +1,114 @@
+{
+  "name": "letter",
+  "publish": "refuse",
+  "readers": ["author", "body.to"],
+  "types": {
+    "emoji": {
+      "type": "object",
+      "fields": {
+        "url": { "type": "url", "max": 2048 },
+        "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+        "cid": { "type": "cid" },
+        "size": { "type": "integer", "min": 1, "max": 131072 },
+        "width": { "type": "integer", "min": 1 },
+        "height": { "type": "integer", "min": 1 },
+        "name": { "type": "string", "min": 1, "max": 64, "pattern": "[\\p{L}\\p{M}\\p{N}_\\-]+" }
+      },
+      "required": ["url", "type", "cid", "size", "width", "height", "name"]
+    },
+    "paint": {
+      "type": "object",
+      "fields": {
+        "path": { "type": "string", "min": 1, "max": 10000, "pattern": "[MmLlHhVvCcSsQqTtAaZz0-9 .,\\-]+" },
+        "color": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+        "width": { "type": "integer", "min": 1, "max": 1000 }
+      },
+      "required": ["path", "color", "width"]
+    }
+  },
+  "body": {
+    "type": "object",
+    "fields": {
+      "to": { "type": "identity", "index": ["exact"] },
+      "content": { "type": "string", "max": 20000 },
+      "closing": { "type": "string", "min": 1, "max": 200 },
+      "signature": { "type": "string", "min": 1, "max": 200 },
+      "stickers": {
+        "type": "array",
+        "of": {
+          "type": "union",
+          "variants": {
+            "emoji": {
+              "type": "object",
+              "fields": {
+                "emoji": { "type": "string", "min": 1, "max": 64 },
+                "x": { "type": "integer", "max": 1000 },
+                "y": { "type": "integer", "max": 1000 },
+                "angle": { "type": "integer", "max": 359 },
+                "scalePercent": { "type": "integer", "min": 50, "max": 400 }
+              },
+              "required": ["emoji", "x", "y"]
+            },
+            "image": {
+              "type": "object",
+              "fields": {
+                "image": { "type": "ref", "to": "emoji" },
+                "x": { "type": "integer", "max": 1000 },
+                "y": { "type": "integer", "max": 1000 },
+                "angle": { "type": "integer", "max": 359 },
+                "scalePercent": { "type": "integer", "min": 50, "max": 400 }
+              },
+              "required": ["image", "x", "y"]
+            },
+            "drawing": {
+              "type": "object",
+              "fields": {
+                "paints": { "type": "array", "of": { "type": "ref", "to": "paint" }, "min": 1, "max": 200 },
+                "x": { "type": "integer", "max": 1000 },
+                "y": { "type": "integer", "max": 1000 },
+                "angle": { "type": "integer", "max": 359 },
+                "scalePercent": { "type": "integer", "min": 50, "max": 400 }
+              },
+              "required": ["paints", "x", "y"]
+            }
+          }
+        },
+        "max": 100
+      },
+      "paper": {
+        "type": "object",
+        "fields": {
+          "color": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+          "textColor": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+          "accentColor": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+          "colors": { "type": "array", "of": { "type": "string", "pattern": "#[0-9a-f]{6}" }, "min": 2, "max": 12 },
+          "layout": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" },
+          "emoji": { "type": "string", "min": 1, "max": 64 },
+          "emojiMode": { "type": "string", "values": ["tile", "emblem"] },
+          "font": { "type": "string", "min": 1, "max": 200 },
+          "frame": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" },
+          "tintFrame": { "type": "boolean" },
+          "theme": { "type": "url", "max": 2048 }
+        },
+        "required": ["color"]
+      },
+      "seal": {
+        "type": "object",
+        "fields": {
+          "color": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+          "emblem": {
+            "type": "union",
+            "variants": {
+              "icon": { "type": "object", "fields": { "name": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" } }, "required": ["name"] },
+              "emoji": { "type": "object", "fields": { "emoji": { "type": "string", "min": 1, "max": 64 } }, "required": ["emoji"] },
+              "initials": { "type": "object", "fields": { "text": { "type": "string", "min": 1, "max": 3 } }, "required": ["text"] }
+            }
+          }
+        },
+        "required": ["color", "emblem"]
+      }
+    },
+    "required": ["to"],
+    "requiredAny": [["content", "stickers"]]
+  }
+}

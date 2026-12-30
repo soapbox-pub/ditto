@@ -1,0 +1,9 @@
+{
+  "name": "profile-badges",
+  "slot": { "type": "string", "max": 0 },
+  "body": {
+    "type": "object",
+    "fields": { "awards": { "type": "array", "of": { "type": "address" }, "max": 200, "unique": true, "index": ["exact"] } },
+    "required": ["awards"]
+  }
+}
