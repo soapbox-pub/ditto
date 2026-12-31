@@ -10,6 +10,8 @@ export interface AnkhProfileDraft {
   content: string;
   avatar?: PreparedImage;
   banner?: PreparedImage;
+  /** The emoji that the avatar is cut out by, or `''` for none. It isn't part of the profile, but of how it looks. */
+  shape?: string;
 }
 
 /** Puts what was filled in into a profile, over what's there already, whose other fields stay. */

@@ -15,7 +15,7 @@ import type { FileRef } from '../engine/types';
 import type { PictureBody } from '../lib/bodies';
 
 /** The types of picture that a browser only ever draws: an SVG could hold more than that. */
-const DRAWN = /^image\/(?:webp|png|jpeg|gif|avif|bmp)$/;
+export const DRAWN = /^image\/(?:webp|png|jpeg|gif|avif|bmp)$/;
 
 /** A file's checked bytes, as a URL to show them from. */
 export function useAnkhFile(file: FileRef | undefined, enabled = true) {

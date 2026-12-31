@@ -2,7 +2,7 @@ import { defineMessage, type MessageDescriptor } from 'react-intl';
 
 import type { Theme } from '@/contexts/AppContext';
 import { deriveTokensFromCore } from '@/lib/colorUtils';
-import { sanitizeUrl } from '@/lib/sanitizeUrl';
+import { sanitizeCssUrl } from '@/lib/sanitizeUrl';
 
 /**
  * The 3 core colors that define a theme.
@@ -577,7 +577,7 @@ export function buildThemeCss(tokens: ThemeTokens): string {
  * drawn over the image read.
  */
 export function buildBackgroundCss(rawUrl: string, mode: ThemeBackground['mode'] = 'cover', surfaceOpacity?: number): string {
-  const url = sanitizeUrl(rawUrl);
+  const url = sanitizeCssUrl(rawUrl);
   if (!url) return '';
   const surface = surfaceOpacity !== undefined && Number.isFinite(surfaceOpacity)
     ? ` :root { --surface-opacity: ${Math.min(1, Math.max(MIN_SURFACE_OPACITY, surfaceOpacity))}; }`

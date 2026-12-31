@@ -4,7 +4,7 @@ import { FormattedMessage, defineMessage, useIntl, type MessageDescriptor } from
 
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/hooks/useTheme';
-import { useUploadFile } from '@/hooks/useUploadFile';
+import { useThemeUpload } from '@/hooks/useThemeUpload';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useToast } from '@/hooks/useToast';
 import { Button } from '@/components/ui/button';
@@ -76,7 +76,7 @@ function familyFromFilename(filename: string): string {
  *
  * Also supports uploading a custom font file via Blossom.
  */
-export function FontPicker({ value, onChange, placeholder, placeholderFont }: {
+export function FontPicker({ value, onChange, placeholder, placeholderFont, upload }: {
   /** Controlled value — overrides useTheme() when provided. */
   value?: ThemeFont | undefined;
   /** Controlled onChange — called instead of applyCustomTheme() when provided. */
@@ -85,11 +85,13 @@ export function FontPicker({ value, onChange, placeholder, placeholderFont }: {
   placeholder?: string;
   /** Font to render the placeholder text in (when no value is selected). */
   placeholderFont?: ThemeFont | undefined;
+  /** Uploads a font somewhere other than the Nostr account's servers, and gives its URL. */
+  upload?: (file: File) => Promise<string>;
 } = {}) {
   const intl = useIntl();
   const { theme, customTheme, applyCustomTheme } = useTheme();
   const { user } = useCurrentUser();
-  const { mutateAsync: uploadFile, isPending: isUploading } = useUploadFile();
+  const { mutateAsync: uploadFile, isPending: isUploading } = useThemeUpload(upload);
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -160,8 +162,7 @@ export function FontPicker({ value, onChange, placeholder, placeholderFont }: {
     }
 
     try {
-      const tags = await uploadFile(file);
-      const url = tags[0][1];
+      const url = await uploadFile(file);
       const family = familyFromFilename(file.name);
 
       // Load and inject the font so it's immediately visible
@@ -278,7 +279,7 @@ export function FontPicker({ value, onChange, placeholder, placeholderFont }: {
               ))}
 
               {/* Upload custom font option */}
-              {user && (
+              {(user || upload) && (
                 <>
                   <CommandSeparator />
                   <CommandGroup>
@@ -325,11 +326,12 @@ export function FontPicker({ value, onChange, placeholder, placeholderFont }: {
  * Shows a single "Fonts" header, two labeled rows (Body / Title),
  * and a combined preview showing both fonts in context.
  */
-export function FontSection({ bodyFont, onBodyFontChange, titleFont, onTitleFontChange }: {
+export function FontSection({ bodyFont, onBodyFontChange, titleFont, onTitleFontChange, upload }: {
   bodyFont?: ThemeFont | undefined;
   onBodyFontChange?: (font: ThemeFont | undefined) => void;
   titleFont?: ThemeFont | undefined;
   onTitleFontChange?: (font: ThemeFont | undefined) => void;
+  upload?: (file: File) => Promise<string>;
 }) {
   const intl = useIntl();
 
@@ -346,7 +348,7 @@ export function FontSection({ bodyFont, onBodyFontChange, titleFont, onTitleFont
             <FormattedMessage id="fontPicker.title" defaultMessage="Title" />
           </span>
           <div className="flex-1">
-            <FontPicker value={titleFont} onChange={onTitleFontChange} placeholder={bodyFont?.family ?? intl.formatMessage({ id: 'fontPicker.defaultInter', defaultMessage: 'Default (Inter)' })} placeholderFont={bodyFont} />
+            <FontPicker value={titleFont} onChange={onTitleFontChange} placeholder={bodyFont?.family ?? intl.formatMessage({ id: 'fontPicker.defaultInter', defaultMessage: 'Default (Inter)' })} placeholderFont={bodyFont} upload={upload} />
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -354,7 +356,7 @@ export function FontSection({ bodyFont, onBodyFontChange, titleFont, onTitleFont
             <FormattedMessage id="fontPicker.body" defaultMessage="Body" />
           </span>
           <div className="flex-1">
-            <FontPicker value={bodyFont} onChange={onBodyFontChange} />
+            <FontPicker value={bodyFont} onChange={onBodyFontChange} upload={upload} />
           </div>
         </div>
       </div>

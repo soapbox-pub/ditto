@@ -12,7 +12,10 @@ import {
   REPOST_DEFINITION, SIGNING_KEY_DEFINITION, type Definition,
 } from '@ankh/ref/kinds';
 
-import { APP_DEFINITION, ARTICLE_DEFINITION, HIGHLIGHT_DEFINITION, POLL_DEFINITION, POLL_VOTE_DEFINITION } from './definitions';
+import {
+  APP_DEFINITION, ARTICLE_DEFINITION, HIGHLIGHT_DEFINITION, POLL_DEFINITION, POLL_VOTE_DEFINITION, PROFILE_THEME_DEFINITION,
+} from './definitions';
+import theme from './definitions/theme.json';
 
 export type KindGroup = 'posts' | 'people' | 'places' | 'whimsy' | 'moderation' | 'private' | 'code' | 'core' | 'programs';
 
@@ -38,6 +41,8 @@ const LOCATOR = '53SizFze3LfV2QN8FBtb2LDSYvEUF2OiDqkUKSnDgaM';
 export const POST = kindOf(POST_DEFINITION);
 export const POST_URI = `ankh:${IVY}/${POST}/dl4h5ttapvxwb`;
 export const ARTICLE_URI = `ankh:${IVY}/${kindOf(ARTICLE_DEFINITION)}/why-ankh`;
+/** A theme on Ankh, which Ditto has yet to use. */
+const THEME_URI = `ankh:${IVY}/${kindOf(theme as Definition)}/moss`;
 export const COLORS = { background: '#14231b', text: '#e6f2ea', primary: '#5fc58a' };
 /** A poll has no slot, so its URI ends in its id. */
 const POLL_URI = `ankh:${IVY}/${FILE}`;
@@ -98,6 +103,13 @@ export const ENTRIES = {
     slot: '',
     body: { name: 'Heidi', content: 'Reads on trains.', links: [{ url: 'https://heidi.example/', title: 'Notes' }] },
     queries: { theirs: { author: HEIDI, slot: '' }, words: { $text: 'heidi' } },
+  },
+  'profile-theme': {
+    definition: PROFILE_THEME_DEFINITION,
+    group: 'people',
+    slot: '',
+    body: { shape: '🌸', title: 'Moss', colors: COLORS, theme: THEME_URI, mentions: [IVY] },
+    queries: { theirs: { author: HEIDI, slot: '' }, subject: { 'body.theme': THEME_URI } },
   },
   'follow': {
     definition: FOLLOW_DEFINITION,

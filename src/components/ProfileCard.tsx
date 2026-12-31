@@ -1,10 +1,11 @@
 import { profileName } from '@/lib/getDisplayName';
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { NostrMetadata } from '@nostrify/nostrify';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { type AvatarShape, isValidAvatarShape, isEmoji, getAvatarMaskUrlAsync, shapedAvatarBorderStyle } from '@/lib/avatarShape';
 import { CheckCircle2, Pencil, Plus, Trash2, ChevronDown, ImagePlus, SmilePlus, X as XIcon } from 'lucide-react';
+import { AvatarShapePicker } from '@/components/AvatarShapePicker';
 import { BioContent } from '@/components/BioContent';
 import { FallbackImage } from '@/components/FallbackImage';
 import { cn } from '@/lib/utils';
@@ -16,17 +17,12 @@ import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
-import type { EmojiSelection } from '@/components/EmojiPicker';
 import { useVerifiedProfileBadges } from '@/hooks/useVerifiedProfileBadges';
 import { useBadgeDefinitions } from '@/hooks/useBadgeDefinitions';
 import { BadgeShowcaseGrid } from '@/components/BadgeShowcaseGrid';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import type { ProfileImeta } from '@/lib/profileImeta';
-
-// The emoji picker (data + UI) is ~500 kB raw; lazy-load it so it only
-// downloads when the avatar-shape dialog is actually opened.
-const EmojiPicker = lazy(() => import('@/components/EmojiPicker').then(m => ({ default: m.EmojiPicker })));
 
 /** Shared classes for all editable fields — static muted bg when idle, border on hover/focus */
 const editableBase = [
@@ -318,28 +314,13 @@ export function ProfileCard({
                 // dismiss the popover — only Escape / click outside should.
                 onFocusOutside={(e) => e.preventDefault()}
               >
-                <Suspense fallback={<div className="h-[360px] flex items-center justify-center text-sm text-muted-foreground"><FormattedMessage id="paymentTargets.loading" defaultMessage="Loading…" /></div>}>
-                  <EmojiPicker height={360} onSelect={(selection: EmojiSelection) => {
-                    if (selection.type === 'native') {
-                      onAvatarShape?.(selection.emoji);
-                      setEmojiPickerOpen(false);
-                    }
-                  }} />
-                </Suspense>
-                {hasCustomShape && (
-                  <div className="p-2 border-t">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="w-full text-destructive can-hover:text-destructive"
-                      onClick={() => { onAvatarShape?.(''); setEmojiPickerOpen(false); }}
-                    >
-                      <XIcon className="size-3.5 mr-1.5" />
-                      <FormattedMessage id="profileCard.removeAvatarShape" defaultMessage="Remove avatar shape" />
-                    </Button>
-                  </div>
-                )}
+                <AvatarShapePicker
+                  hasShape={hasCustomShape}
+                  onShape={(shape) => {
+                    onAvatarShape?.(shape);
+                    setEmojiPickerOpen(false);
+                  }}
+                />
               </PopoverContent>
             </Popover>
           ) : (

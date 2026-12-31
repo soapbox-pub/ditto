@@ -9,7 +9,7 @@ import type { RegisteredKind } from '../../kinds/all';
 import type { PlannedName } from '../../kinds/planned';
 import { HEIDI, IVY, type UsedName } from '../../kinds/registry';
 import { shortIdentity } from '../../lib/paths';
-import { Deed, IvysArticle, IvysPost, Lantern, Name, Person, Poll, Portrait, Row, Sealed, Title, Today, Topics } from './drawing';
+import { Deed, IvysArticle, IvysPost, Lantern, Name, Person, Poll, Portrait, Row, Sealed, Themed, Title, Today, Topics, type Colors } from './drawing';
 import { list, text, type Drawing } from './drawingValues';
 import { KIND_ICONS } from './kindIcons';
 import { PlannedDrawing } from './PlannedDrawing';
@@ -83,6 +83,7 @@ const DRAWINGS: Record<UsedName, Drawing> = {
       </div>
     </div>
   ),
+  'profile-theme': ({ body }) => <Themed colors={body.colors as Colors} shape={text(body.shape)}><Title>Heidi</Title><p>Mountains, trains and signatures.</p></Themed>,
   'follow': () => <Deed icon={KIND_ICONS.follow} by={HEIDI}><FormattedMessage id="ankh.kinds.preview.follow" defaultMessage="{name} follows {other}" values={{ name: <Name of={HEIDI} />, other: <Name of={IVY} /> }} /></Deed>,
   'mute': () => (
     <>

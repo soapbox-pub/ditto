@@ -12,6 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useIntl } from 'react-intl';
 
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { toast } from '@/hooks/useToast';
 
 import { AnkhEngineError, engine } from '../engine';
@@ -22,11 +23,13 @@ import { asReaction, asRepost, type EmojiBody } from '../lib/bodies';
 import { commentBody, newSlot, peopleIn, postBody, type Written } from '../lib/compose';
 import { describeAnkhError } from '../lib/errors';
 import { homesNow } from '../lib/homes';
+import { publishLooks } from '../lib/publishLooks';
 import { subjectOf, type Subject, type SubjectSource } from '../lib/subject';
+import { uploadForTheme, type LooksChange } from '../lib/theme';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
 import { followsKey } from './useAnkhFollows';
 import { mutesKey } from './useAnkhMutes';
-import { mineKey, profileKey, recordKey, statsKey, type Mine, type Stats } from './useAnkhRecords';
+import { mineKey, profileKey, profileThemeKey, recordKey, statsKey, type Mine, type Stats } from './useAnkhRecords';
 
 /** The slot of a record that there's one of for each subject. */
 const slotOf = (definition: Definition, author: string, body: Body): string => slotFrom(definition, { author, body }) ?? cidOf(body);
@@ -36,6 +39,7 @@ export function useAnkhActions() {
   const intl = useIntl();
   const relays = useAnkhRelays();
   const { me } = useAnkhUser();
+  const nostrPubkey = useCurrentUser().user?.pubkey;
 
   return useMemo(() => {
     const send = async (draft: AnkhDraft, options: PublishOptions = {}): Promise<AnkhRecord> => {
@@ -215,6 +219,13 @@ export function useAnkhActions() {
         const record = await send({ kind: PROFILE_KIND, slot: '', ...(before ? { published: before.published } : {}), body }, before ? { replaces: before.id } : {});
         client.setQueryData(profileKey(me!), record);
       },
+      /** Changes the theme of one's profile, the shape of one's avatar, or both. */
+      async setLooks(change: LooksChange): Promise<void> {
+        if (!me) throw new Error('Nobody is logged in to Ankh');
+        client.setQueryData(profileThemeKey(me), await publishLooks(me, change, relays, nostrPubkey));
+      },
+      /** Uploads a font or picture for a theme, and gives its URL. */
+      attachToTheme: (file: File) => uploadForTheme(file, upload()),
     };
 
     /** Runs an action, and says why if it fails. */
@@ -229,5 +240,5 @@ export function useAnkhActions() {
     };
 
     return { ...actions, attempt };
-  }, [client, intl, relays, me]);
+  }, [client, intl, relays, me, nostrPubkey]);
 }

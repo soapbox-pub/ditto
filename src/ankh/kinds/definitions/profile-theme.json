@@ -1,0 +1,70 @@
+{
+  "name": "profile-theme",
+  "slot": { "type": "string", "max": 0 },
+  "types": {
+    "font": {
+      "type": "object",
+      "fields": {
+        "family": { "type": "string", "min": 1, "max": 128 },
+        "url": { "type": "url", "max": 2048 },
+        "type": { "type": "string", "max": 64, "pattern": "font/[a-z0-9.+\\-]+" },
+        "cid": { "type": "cid" },
+        "size": { "type": "integer", "min": 1, "max": 4194304 }
+      },
+      "required": ["family", "url", "type", "cid", "size"]
+    }
+  },
+  "body": {
+    "type": "object",
+    "fields": {
+      "shape": { "type": "string", "min": 1, "max": 64 },
+      "title": { "type": "string", "min": 1, "max": 256 },
+      "colors": {
+        "type": "object",
+        "fields": {
+          "background": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+          "text": { "type": "string", "pattern": "#[0-9a-f]{6}" },
+          "primary": { "type": "string", "pattern": "#[0-9a-f]{6}" }
+        },
+        "required": ["background", "text", "primary"]
+      },
+      "fonts": {
+        "type": "object",
+        "fields": { "body": { "type": "ref", "to": "font" }, "title": { "type": "ref", "to": "font" } },
+        "requiredAny": [["body", "title"]]
+      },
+      "background": {
+        "type": "object",
+        "fields": {
+          "url": { "type": "url", "max": 2048 },
+          "type": { "type": "string", "max": 64, "pattern": "image/[a-z0-9.+\\-]+" },
+          "cid": { "type": "cid" },
+          "size": { "type": "integer", "min": 1, "max": 524288 },
+          "width": { "type": "integer", "min": 1 },
+          "height": { "type": "integer", "min": 1 },
+          "thumbhash": { "type": "base64url", "min": 23, "max": 48 },
+          "mode": { "type": "string", "values": ["cover", "tile"] },
+          "surfacePercent": { "type": "integer", "max": 100 }
+        },
+        "required": ["url", "type", "cid", "size", "width", "height", "mode"]
+      },
+      "theme": { "type": "url", "max": 2048, "index": ["exact"] },
+      "mentions": { "type": "array", "of": { "type": "url", "max": 2048 }, "max": 8, "unique": true, "index": ["exact"] },
+      "refs": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "uri": { "type": "url", "max": 2048 },
+            "id": { "type": "id" },
+            "relays": { "type": "array", "of": { "type": "url", "max": 2048 }, "min": 1, "max": 4, "unique": true },
+            "protocol": { "type": "string", "max": 64, "pattern": "[a-z0-9]+(-[a-z0-9]+)*" }
+          },
+          "required": ["uri"]
+        },
+        "max": 64
+      }
+    },
+    "requiredAny": [["shape", "colors"]]
+  }
+}

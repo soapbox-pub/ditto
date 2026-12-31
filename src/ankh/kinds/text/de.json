@@ -223,6 +223,23 @@
         "content": "Eigene Worte dazu"
       }
     },
+    "profile-theme": {
+      "title": "Profil-Theme",
+      "is": "Wie jemandes Profil aussieht",
+      "about": [
+        "Farben, Schriften und Hintergrund sind eine Kopie. So behält ein Profil sein Aussehen, auch wenn das ursprüngliche Theme sich ändert oder verschwindet.",
+        "Auf Nostr steht die Form des Profilbilds im Profil selbst. Hier gehört sie zum Aussehen, und ein Eintrag kann auch nur sie enthalten."
+      ],
+      "fields": {
+        "shape": "Ein Emoji, dessen Umriss das Profilbild zuschneidet. Ohne Angabe ein Kreis",
+        "title": "Wie das Theme heißt",
+        "colors": "Hintergrund, Text und die Farbe, die heraussticht",
+        "fonts": "Die Schrift der Seite und die des Namens",
+        "background": "Ein Bild hinter der Seite, wie es sie füllt, und wie deckend die Flächen darüber sind",
+        "theme": "Das Theme, von dem es stammt",
+        "mentions": "Wer dieses Theme gemacht hat"
+      }
+    },
     "profile-badges": {
       "title": "Profil-Abzeichen",
       "is": "Die Abzeichen, die jemand im Profil zeigt",
@@ -583,6 +600,7 @@
     "people-list.naming": "Listen, auf denen jemand steht",
     "top-8.naming": "Alle, die jemanden in ihren Top 8 haben",
     "love-list.naming": "Alle, die jemanden lieben",
+    "profile-theme.subject": "Alle, die ein bestimmtes Theme tragen",
     "profile-badges.subject": "Ob eine Verleihung gezeigt wird",
     "badge-award.subject": "Alle, die ein Abzeichen bekommen haben",
     "badge-award.received": "Abzeichen, die jemand bekommen hat",

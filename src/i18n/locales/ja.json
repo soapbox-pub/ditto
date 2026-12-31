@@ -4447,6 +4447,7 @@
   "profile.tabs.remove": "{tab}を削除",
   "profile.tabs.saveOrder": "タブの順番を保存",
   "profile.theme.applyHint": "テーマをプロフィールに適用しよう",
+  "profile.theme.button": "プロフィールテーマ",
   "profile.theme.color.background": "背景",
   "profile.theme.color.primary": "メイン",
   "profile.theme.color.text": "テキスト",

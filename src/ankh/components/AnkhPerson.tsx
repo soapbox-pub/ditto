@@ -8,13 +8,14 @@ import { FollowButtonView } from '@/components/FollowButton';
 import { HoverCardTrigger } from '@/components/ProfileHoverCard';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { toast } from '@/hooks/useToast';
+import { isValidAvatarShape, shapedAvatarBorderStyle } from '@/lib/avatarShape';
 import { impactMedium } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 
 import { useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useMyAnkhFollows } from '../hooks/useAnkhFollows';
-import { useAnkhProfile } from '../hooks/useAnkhRecords';
+import { useAnkhProfile, useAnkhProfileTheme } from '../hooks/useAnkhRecords';
 import { asFollow } from '../lib/bodies';
 import { personPath, shortIdentity } from '../lib/paths';
 import { AnkhPicture } from './AnkhPicture';
@@ -25,17 +26,32 @@ export function useAnkhName(identity: string | undefined): string {
   return profile.name?.trim() || (identity ? shortIdentity(identity) : '');
 }
 
-export function AnkhAvatar({ identity, className }: { identity: string; className?: string }) {
+interface AnkhAvatarProps {
+  identity: string;
+  className?: string;
+  /** Whether it's set off from what's behind it, such as a banner. */
+  outlined?: boolean;
+}
+
+/** Someone's picture, cut out in the shape that they chose. */
+export function AnkhAvatar({ identity, className, outlined }: AnkhAvatarProps) {
   const { profile } = useAnkhProfile(identity);
+  const { theme } = useAnkhProfileTheme(identity);
   const name = useAnkhName(identity);
-  return (
-    <Avatar className={cn('text-sm', className)}>
+  const shape = isValidAvatarShape(theme?.shape) ? theme.shape : undefined;
+  const picture = (
+    <>
       {profile.avatar ? <AnkhPicture picture={profile.avatar} className="size-full" /> : (
         <AvatarFallback className="bg-primary/20 text-primary">{[...(profile.name?.trim() || '☥')][0]?.toUpperCase()}</AvatarFallback>
       )}
       <span className="sr-only">{name}</span>
-    </Avatar>
+    </>
   );
+  // A border would be cut off with the rest, so the outline follows the shape.
+  if (shape && outlined) {
+    return <div className={cn('shrink-0 p-1 text-sm', className)} style={shapedAvatarBorderStyle}><Avatar shape={shape} className="size-full">{picture}</Avatar></div>;
+  }
+  return <Avatar shape={shape} className={cn('text-sm', outlined && 'border-4 border-background', className)}>{picture}</Avatar>;
 }
 
 /** Who someone is, for a pointer that rests on their name or picture. */
@@ -50,7 +66,7 @@ function HoverCard({ identity }: { identity: string }) {
       </div>
       <div className="px-4 pb-4">
         <div className="relative -mt-8 mb-2">
-          <Link to={personPath(identity)}><AnkhAvatar identity={identity} className="size-16 border-3 border-background text-lg" /></Link>
+          <Link to={personPath(identity)}><AnkhAvatar identity={identity} outlined className="size-16 text-lg" /></Link>
         </div>
         <Link to={personPath(identity)} className="font-bold text-[15px] hover:underline block truncate"><bdi>{name}</bdi></Link>
         <p className="text-sm text-muted-foreground mt-0.5 truncate">{shortIdentity(identity)}</p>

@@ -1,3 +1,5 @@
+import { useFrontProtocol } from "@/ankh/hooks/useAnkh";
+import { useAnkhActions } from "@/ankh/hooks/useAnkhActions";
 import { type Theme } from "@/contexts/AppContext";
 import { type CoreThemeColors, type ThemeConfig } from "@/themes";
 import { useAppContext } from "@/hooks/useAppContext";
@@ -21,6 +23,8 @@ export function useTheme() {
   const { updateSettings } = useEncryptedSettings();
   const { setActiveTheme } = usePublishTheme();
   const { user } = useCurrentUser();
+  const isAnkhInFront = useFrontProtocol() === 'ankh';
+  const { setLooks } = useAnkhActions();
   const debounceTimer = useRef<NodeJS.Timeout | undefined>(undefined);
   const autoPublishTimer = useRef<NodeJS.Timeout | undefined>(undefined);
 
@@ -36,18 +40,21 @@ export function useTheme() {
     }, 1000);
   }, [user, updateSettings]);
 
-  /** Debounced auto-publish of the custom theme to profile (kind 16767). */
+  /**
+   * Debounced auto-publish of the custom theme to profile (kind 16767), and to
+   * that of the Ankh account if it's the one in front.
+   */
   const autoPublishTheme = useCallback((themeConfig: ThemeConfig) => {
-    if (!user || !config.autoShareTheme) return;
+    if (!(user || isAnkhInFront) || !config.autoShareTheme) return;
     if (autoPublishTimer.current) {
       clearTimeout(autoPublishTimer.current);
     }
     autoPublishTimer.current = setTimeout(() => {
-      setActiveTheme({ themeConfig }).catch((error) => {
-        console.error('Failed to auto-publish theme to profile:', error);
-      });
+      const failed = (error: unknown) => console.error('Failed to auto-publish theme to profile:', error);
+      if (user) setActiveTheme({ themeConfig }).catch(failed);
+      if (isAnkhInFront) setLooks({ theme: themeConfig }).catch(failed);
     }, 2000);
-  }, [user, config.autoShareTheme, setActiveTheme]);
+  }, [user, isAnkhInFront, config.autoShareTheme, setActiveTheme, setLooks]);
 
   /** Switch to a builtin theme (light, dark, system) or to "custom" (preserving existing customTheme). */
   const setTheme = useCallback((theme: Theme) => {

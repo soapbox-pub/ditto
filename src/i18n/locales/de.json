@@ -4447,6 +4447,7 @@
   "profile.tabs.remove": "{tab} entfernen",
   "profile.tabs.saveOrder": "Tab-Reihenfolge speichern",
   "profile.theme.applyHint": "Wende dein Theme auf dein Profil an",
+  "profile.theme.button": "Profil-Theme",
   "profile.theme.color.background": "Hintergrund",
   "profile.theme.color.primary": "Primär",
   "profile.theme.color.text": "Text",

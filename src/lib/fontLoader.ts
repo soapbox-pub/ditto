@@ -10,7 +10,7 @@
 
 import type { ThemeFont } from '@/themes';
 import { findBundledFont, loadBundledFont, resolveCssFamily } from '@/lib/fonts';
-import { sanitizeUrl } from '@/lib/sanitizeUrl';
+import { sanitizeCssUrl } from '@/lib/sanitizeUrl';
 
 // ─── CSS string sanitisation ──────────────────────────────────────────
 
@@ -58,7 +58,7 @@ function injectFontFace(url: string): string | undefined {
   // Sanitize it to a well-formed https: href before interpolating into CSS —
   // otherwise an embedded `"` could break out of the `url("...")` string and
   // inject arbitrary CSS rules.
-  const safeUrl = sanitizeUrl(url);
+  const safeUrl = sanitizeCssUrl(url);
   if (!safeUrl) return undefined;
 
   const existing = remoteFamilies.get(safeUrl);

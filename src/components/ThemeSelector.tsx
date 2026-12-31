@@ -3,6 +3,7 @@ import { Check, Palette, Pencil, Plus, Trash2, ChevronDown, ChevronUp, ChevronLe
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { builtinThemeLabels } from '@/lib/themeLabels';
 import { type Theme } from '@/contexts/AppContext';
+import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
 import { useTheme } from '@/hooks/useTheme';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { usePublishTheme } from '@/hooks/usePublishTheme';
@@ -560,6 +561,7 @@ interface ThemeSelectorProps {
 export function ThemeSelector({ builderOpen, onBuilderOpenChange, builderMode = 'new' }: ThemeSelectorProps = {}) {
   const intl = useIntl();
   const { theme, customTheme, themes, autoShareTheme, setTheme, applyCustomTheme, setAutoShareTheme } = useTheme();
+  const front = useFrontProtocol();
   const { user } = useCurrentUser();
   const { publishTheme, deleteTheme, isPending: isPublishing } = usePublishTheme();
   const { toast } = useToast();
@@ -1019,7 +1021,7 @@ export function ThemeSelector({ builderOpen, onBuilderOpenChange, builderMode = 
             <BackgroundPicker />
 
             {/* Auto-share toggle */}
-            {user && (
+            {front && (
               <div className="border-t border-border-subtle pt-5">
                 <div className="flex items-center justify-between gap-4">
                   <Label htmlFor="auto-share-theme-dialog" className="flex flex-col gap-1 cursor-pointer">

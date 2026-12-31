@@ -1,7 +1,6 @@
 // The conversation under a record, or under something of another protocol.
 
-import { COMMENT_KIND, PROFILE_KIND } from '@ankh/ref/kinds';
-import type { Filter } from '@ankh/ref/query';
+import { COMMENT_KIND } from '@ankh/ref/kinds';
 import type { AnkhRecord } from '@ankh/ref/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,7 +13,7 @@ import { engine } from '../engine';
 import { timeOf } from '../lib/bodies';
 import { tryUriOfEvent, uriOfExternal } from '../lib/subject';
 import { useAnkhMutes } from './useAnkhMutes';
-import { keepRecords } from './useAnkhRecords';
+import { AUTHORS, keepPage } from './useAnkhRecords';
 import { useAnkhRelays } from './useAnkh';
 
 const PAGE_SIZE = 200;
@@ -32,12 +31,13 @@ export function useAnkhThread(uri: string | undefined, hints: readonly string[] 
       const from = [...new Set([...relays, ...hints])].slice(0, relays.length + 2);
       let before: string | undefined;
       for (let i = 0; i < MOST_PAGES; i++) {
-        const { records, included, cursor } = await engine.query({
+        const page = await engine.query({
           where: { kind: COMMENT_KIND, 'body.ancestors': uri!, ...(before ? { published: { $lte: before } } : {}) },
           limit: PAGE_SIZE,
-          include: [{ where: { kind: PROFILE_KIND, slot: '', author: { $in: { $select: 'author' } } } as unknown as Filter }],
+          include: AUTHORS,
         }, from);
-        keepRecords(client, [...included, ...records]);
+        keepPage(client, page);
+        const { records, cursor } = page;
         for (const e of records) found.set(e.id, e);
         if (!cursor || cursor === before) break;
         before = cursor;

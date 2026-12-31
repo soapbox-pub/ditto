@@ -100,7 +100,7 @@ export async function attachFile(file: File, upload: Upload, { large = false, on
   return { variant: 'file', ...(await upload(await bytesOf(typed), type)), name: [...(file.name || 'file')].slice(0, MAX_NAME).join('') };
 }
 
-async function fetchFile(url: string): Promise<File> {
+export async function fetchFile(url: string): Promise<File> {
   const response = await fetch(url, { referrerPolicy: 'no-referrer', credentials: 'omit' });
   if (!response.ok) throw new Error('The file could not be fetched');
   const blob = await response.blob();

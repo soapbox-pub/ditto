@@ -1,6 +1,5 @@
 // Feeds of Ankh records, newest first, page by page.
 
-import { PROFILE_KIND } from '@ankh/ref/kinds';
 import type { Filter } from '@ankh/ref/query';
 import { uriOf, type AnkhRecord } from '@ankh/ref/record';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,7 +13,7 @@ import { asRepost, timeOf, warningOf } from '../lib/bodies';
 import { feedFilter } from '../lib/feedFilters';
 import { withHomes } from '../lib/homes';
 import { useAnkhMutes } from './useAnkhMutes';
-import { keepRecords } from './useAnkhRecords';
+import { AUTHORS, keepPage } from './useAnkhRecords';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
 
 const PAGE_SIZE = 20;
@@ -34,7 +33,7 @@ export interface AnkhFeedItem {
 const INCLUDE = [
   { where: { 'meta.uri': { $in: { $select: 'body.subject' } } } },
   { where: { 'meta.uri': { $in: { $select: 'body.quote' } } } },
-  { where: { kind: PROFILE_KIND, slot: '', author: { $in: { $select: 'author' } } } },
+  ...AUTHORS,
 ] as { where: Filter }[];
 
 interface Cursor {
@@ -68,7 +67,7 @@ export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated
         limit: PAGE_SIZE,
         include: INCLUDE,
       }, of ? await withHomes(of, relays) : relays);
-      keepRecords(client, [...page.included, ...page.records]);
+      keepPage(client, page);
       return page;
     },
     initialPageParam: undefined as Cursor | undefined,

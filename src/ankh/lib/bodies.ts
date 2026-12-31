@@ -8,7 +8,7 @@ import {
 import type { AnkhRecord } from '@ankh/ref/record';
 
 import type { FileRef } from '../engine/types';
-import { ARTICLE_KIND, knownKinds, POLL_KIND } from '../kinds/definitions';
+import { ARTICLE_KIND, knownKinds, POLL_KIND, PROFILE_THEME_KIND } from '../kinds/definitions';
 
 export interface PictureBody extends FileRef {
   width: number;
@@ -51,6 +51,23 @@ export interface ProfileBody {
   links?: { url: string; title?: string }[];
   location?: string;
   labels?: string[];
+}
+
+export interface ThemeFontBody extends FileRef {
+  family: string;
+}
+
+/** How a profile looks. It has a shape, colors or both, and the rest only with colors that it goes with. */
+export interface ProfileThemeBody {
+  /** An emoji that the avatar is cut out by. */
+  shape?: string;
+  title?: string;
+  /** As `#rrggbb`. */
+  colors?: Record<'background' | 'text' | 'primary', string>;
+  fonts?: { body?: ThemeFontBody; title?: ThemeFontBody };
+  background?: PictureBody & { mode: 'cover' | 'tile'; surfacePercent?: number };
+  theme?: string;
+  mentions?: string[];
 }
 
 /** What a post, a comment and an article have in common. */
@@ -99,6 +116,7 @@ const reader = <T>(...kinds: string[]) => (record: AnkhRecord): T | undefined =>
   kinds.includes(record.kind) ? (record.body as unknown as T) : undefined;
 
 export const asProfile = reader<ProfileBody>(PROFILE_KIND);
+export const asProfileTheme = reader<ProfileThemeBody>(PROFILE_THEME_KIND);
 export const asText = reader<TextBody>(POST_KIND, COMMENT_KIND);
 export const asComment = reader<CommentBody>(COMMENT_KIND);
 export const asArticle = reader<ArticleBody>(ARTICLE_KIND);

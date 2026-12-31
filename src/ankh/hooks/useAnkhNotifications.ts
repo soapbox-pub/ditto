@@ -1,7 +1,7 @@
 // What happened to the reader on Ankh (upstream's docs/feeds.md#notifications):
 // what mentions them, whatever its kind, and follows of them.
 
-import { FOLLOW_KIND, PROFILE_KIND } from '@ankh/ref/kinds';
+import { FOLLOW_KIND } from '@ankh/ref/kinds';
 import type { Filter } from '@ankh/ref/query';
 import { uriOf, type AnkhRecord } from '@ankh/ref/record';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +13,7 @@ import { engine } from '../engine';
 import type { AnkhPage } from '../engine/types';
 import { asComment, asReaction, asRepost, timeOf } from '../lib/bodies';
 import { useAnkhMutes } from './useAnkhMutes';
-import { keepRecords } from './useAnkhRecords';
+import { AUTHORS, keepPage } from './useAnkhRecords';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
 
 const PAGE_SIZE = 30;
@@ -81,10 +81,10 @@ export function useAnkhNotifications() {
         limit: PAGE_SIZE,
         include: [
           { where: { 'meta.uri': { $in: { $select: 'body.subject' } } } },
-          { where: { kind: PROFILE_KIND, slot: '', author: { $in: { $select: 'author' } } } },
+          ...AUTHORS,
         ] as unknown as { where: Filter }[],
       }, [...new Set([...(homes?.relays ?? []), ...relays])], me);
-      keepRecords(client, [...page.included, ...page.records]);
+      keepPage(client, page);
       return page;
     },
     initialPageParam: undefined as string | undefined,

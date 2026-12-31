@@ -1,5 +1,5 @@
 import { profileName } from '@/lib/getDisplayName';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { defineMessages, FormattedMessage, useIntl, type IntlShape } from 'react-intl';
@@ -8,7 +8,7 @@ import { useNostr } from '@nostrify/react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import * as nip19 from '@/lib/nip19';
-import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, X, QrCode, Check, Copy, Loader2, Download, Palette, Pencil, Trash2, Eye, EyeOff, RefreshCw, RotateCcw, MessageSquare, Heart, Mail, Plus, GripVertical, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
+import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, X, QrCode, Check, Loader2, Download, Pencil, Trash2, RotateCcw, MessageSquare, Heart, Mail, Plus, GripVertical, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
 
 import { LazyFeedItem } from '@/components/LazyFeedItem';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -22,10 +22,7 @@ import { getAvatarShape, isEmoji, emojiAvatarBorderStyle } from '@/lib/avatarSha
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Switch } from '@/components/ui/switch';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { ProfileRightSidebar } from '@/components/ProfileRightSidebar';
 import { ExternalIdentityLinks } from '@/components/ExternalIdentityLinks';
@@ -72,6 +69,7 @@ import { EmojifiedText } from '@/components/CustomEmoji';
 import { BioContent } from '@/components/BioContent';
 import { EmbeddedNote } from '@/components/EmbeddedNote';
 import { EmbeddedNaddr } from '@/components/EmbeddedNaddr';
+import { OwnProfileTheme, VisitedProfileTheme } from '@/components/ProfileTheme';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { ReportDialog } from '@/components/ReportDialog';
 import { BlockedProfileNotice } from '@/components/BlockedProfileNotice';
@@ -81,14 +79,12 @@ import { isAudioUrl, isImageUrl, isVideoUrl } from '@/lib/mediaTypeDetection';
 import { VideoPlayer } from '@/components/VideoPlayer';
 
 import { useActiveProfileTheme } from '@/hooks/useActiveProfileTheme';
+import { usePaintedProfileTheme } from '@/hooks/usePaintedProfileTheme';
 import { usePublishTheme } from '@/hooks/usePublishTheme';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
-import { useTheme } from '@/hooks/useTheme';
 import { useUserStatus } from '@/hooks/useUserStatus';
-import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useNip85UserStats } from '@/hooks/useNip85Stats';
 import { useFeedSettings } from '@/hooks/useFeedSettings';
-import { useEncryptedSettings } from '@/hooks/useEncryptedSettings';
 import { useBackDismiss } from '@/hooks/useBackDismiss';
 import { useProfileTabs } from '@/hooks/useProfileTabs';
 import { usePublishProfileTabs } from '@/hooks/usePublishProfileTabs';
@@ -110,15 +106,7 @@ import {
   CSS as DndCSS,
   type DragEndEvent,
 } from '@/lib/sortable';
-import { buildBackgroundCss, buildThemeCssFromCore, coreToTokens, buildThemeCss, resolveTheme, resolveThemeConfig, toThemeVar, type CoreThemeColors, type ThemeFont, type ThemeBackground } from '@/themes';
-import { loadAndApplyFont, loadAndApplyTitleFont, themeFontFamily } from '@/lib/fontLoader';
 import { loadBundledFont } from '@/lib/fonts';
-import { hslStringToHex, hexToHslString } from '@/lib/colorUtils';
-import { ColorPicker } from '@/components/ui/color-picker';
-import { FontSection } from '@/components/FontPicker';
-import { BackgroundPicker } from '@/components/BackgroundPicker';
-import { ThemeSectionLabel } from '@/components/ThemeSectionLabel';
-import { PortalContainerProvider } from '@/hooks/usePortalContainer';
 import { formatNumber } from '@/lib/formatNumber';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
 import { useActiveTabIndicator } from '@/components/SubHeaderBarContext';
@@ -133,11 +121,9 @@ import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import { parseWalletField } from '@/lib/walletFields';
 import { WalletField } from '@/components/WalletField';
 import { themeEventToConfig } from '@/lib/themeEvent';
-import { startThemePreview, usePageThemeOverride } from '@/lib/themePreview';
 import { PageUnderlayContext } from '@/contexts/PageUnderlayContext';
 import { parseAddr } from '@/lib/parseAddr';
 import { impactLight, impactMedium } from '@/lib/haptics';
-import { getStorageKey } from '@/lib/storageKey';
 import { cn } from '@/lib/utils';
 
 import { feedItemKey, type FeedItem } from '@/lib/feedUtils';
@@ -1318,12 +1304,6 @@ const CORE_TAB_MESSAGES = defineMessages({
   'Wall': { id: 'profile.tab.wall', defaultMessage: 'Wall' },
 });
 
-const THEME_COLOR_MESSAGES = defineMessages({
-  primary: { id: 'profile.theme.color.primary', defaultMessage: 'Primary' },
-  text: { id: 'profile.theme.color.text', defaultMessage: 'Text' },
-  background: { id: 'profile.theme.color.background', defaultMessage: 'Background' },
-});
-
 /** Localized display label for a profile tab (core tabs are translated, custom tabs shown as-is). */
 function tabDisplayLabel(intl: IntlShape, label: string): string {
   const message = CORE_TAB_MESSAGES[label as keyof typeof CORE_TAB_MESSAGES];
@@ -1846,201 +1826,11 @@ function ProfilePageInner() {
   const showCustomProfileThemes = feedSettings.showCustomProfileThemes !== false;
   const profileThemeQuery = useActiveProfileTheme(pubkey);
   const profileTheme = profileThemeQuery.data;
-  const profileHasTheme = !!profileTheme?.colors;
+  const profileThemeConfig = useMemo(() => (profileTheme && themeEventToConfig(profileTheme.event)) || undefined, [profileTheme]);
   const applyProfileTheme = !profileBlocked && (showCustomProfileThemes || isOwnProfile);
-  const profileThemeColors = applyProfileTheme ? profileTheme?.colors : undefined;
-
-  // First-time custom theme info modal
-  const [hasSeenThemeInfo, setHasSeenThemeInfo] = useLocalStorage(getStorageKey(config.appId, 'seen-profile-theme-info'), false);
-  const [themeInfoOpen, setThemeInfoOpen] = useState(false);
-  const { updateFeedSettings } = useFeedSettings();
-  const { updateSettings: encryptedUpdateSettings } = useEncryptedSettings();
-
-  // Own-profile share theme prompt
   const { setActiveTheme, clearActiveTheme, isPending: isPublishingTheme } = usePublishTheme();
-  const [shareThemeOpen, setShareThemeOpen] = useState(false);
-  const [removeThemeOpen, setRemoveThemeOpen] = useState(false);
-  const [editProfileThemeOpen, setEditProfileThemeOpen] = useState(false);
-  const [editThemePortalContainer, setEditThemePortalContainer] = useState<HTMLElement | undefined>(undefined);
-  const editThemeContentRef = useCallback((node: HTMLElement | null) => {
-    setEditThemePortalContainer(node ?? undefined);
-  }, []);
-  const [localProfileColors, setLocalProfileColors] = useState<CoreThemeColors>({
-    background: '228 20% 10%',
-    text: '210 40% 98%',
-    primary: '258 70% 60%',
-  });
-  const [localProfileFont, setLocalProfileFont] = useState<ThemeFont | undefined>();
-  const [localProfileTitleFont, setLocalProfileTitleFont] = useState<ThemeFont | undefined>();
-  const [localProfileBg, setLocalProfileBg] = useState<ThemeBackground | undefined>();
-
-  // Initialize local state from profile theme when dialog opens
-  useEffect(() => {
-    if (editProfileThemeOpen && profileTheme) {
-      setLocalProfileColors(profileTheme.colors);
-      setLocalProfileFont(profileTheme.font);
-      setLocalProfileTitleFont(profileTheme.titleFont);
-      setLocalProfileBg(profileTheme.background);
-    }
-  }, [editProfileThemeOpen, profileTheme]);
-  const [dismissedThemeSnapshot, setDismissedThemeSnapshot] = useLocalStorage<string | null>(getStorageKey(config.appId, 'dismissed-share-theme-snapshot'), null);
-
-  // Temporarily apply the visited user's theme globally while on their profile
-  const { theme: ownTheme, customTheme: ownCustomTheme, themes: configuredThemes } = useTheme();
-
-  // Keep a ref to the latest own theme values so the cleanup function reads
-  // the *current* values (e.g. after "Copy Theme" was used) instead of stale closure values.
-  const ownThemeRef = useRef({ ownTheme, ownCustomTheme, configuredThemes });
-  ownThemeRef.current = { ownTheme, ownCustomTheme, configuredThemes };
-  const profileThemeFont = applyProfileTheme ? profileTheme?.font : undefined;
-  const profileThemeTitleFont = applyProfileTheme ? profileTheme?.titleFont : undefined;
-  const profileThemeBackground = applyProfileTheme ? profileTheme?.background : undefined;
-
-  // Whether we need to override the custom theme on this profile.
-  // When the profile has no published theme and the user has a custom app theme,
-  // fall back to the system-resolved builtin theme (light/dark based on OS preference)
-  // so the profile doesn't appear with the user's custom colors.
-  // Only apply this fallback once the query has settled (not while loading),
-  // to avoid a jarring flash — especially on your own profile where the
-  // current custom theme is already correct. With profile themes turned off
-  // the visitor keeps their own theme everywhere, so there is nothing to fall back from.
-  const profileThemeSettled = profileThemeQuery.isFetched;
-  const needsSystemFallback = applyProfileTheme && profileThemeSettled && !profileThemeColors && ownTheme === 'custom';
-
-  // Detect whether the app custom theme differs from the published profile theme.
-  // Colors are compared via hex to avoid HSL precision issues from the hex round-trip.
-  // Fonts are compared by family name only, since the URL is resolved to a CDN URL at
-  // publish time and won't match the local config which omits it for bundled fonts.
-  const colorsToHex = (c: CoreThemeColors) =>
-    `${hslStringToHex(c.primary)}${hslStringToHex(c.text)}${hslStringToHex(c.background)}`;
-  const fontFamily = (f?: { family: string }) => f?.family ?? '';
-  const ownCustomThemeSnapshot = ownCustomTheme
-    ? colorsToHex(ownCustomTheme.colors) + fontFamily(ownCustomTheme.font) + fontFamily(ownCustomTheme.titleFont) + JSON.stringify(ownCustomTheme.background ?? '')
-    : null;
-  const profileThemeDiffers = profileHasTheme && ownCustomThemeSnapshot && profileTheme && ownCustomTheme
-    ? (colorsToHex(profileTheme.colors) !== colorsToHex(ownCustomTheme.colors)
-      || fontFamily(profileTheme.font) !== fontFamily(ownCustomTheme.font)
-      || fontFamily(profileTheme.titleFont) !== fontFamily(ownCustomTheme.titleFont)
-      || JSON.stringify(profileTheme.background ?? '') !== JSON.stringify(ownCustomTheme.background ?? ''))
-    : false;
-
-  // Show share-theme prompt on own profile when:
-  // 1. User has a custom theme but no published profile theme, OR
-  // 2. User's custom theme differs from their published profile theme
-  // Suppressed if the user dismissed the prompt for this exact custom theme snapshot.
-  const isDismissed = dismissedThemeSnapshot !== null && dismissedThemeSnapshot === ownCustomThemeSnapshot;
-  const showShareThemePrompt = isOwnProfile && ownTheme === 'custom' && ownCustomTheme && (!profileHasTheme || profileThemeDiffers) && !isDismissed;
-
-  // Show remove-theme button on own profile when the profile theme is in sync
-  // (custom theme matches published theme, or user is on a non-custom theme with a published theme)
-  const showRemoveThemeButton = isOwnProfile && profileHasTheme && !showShareThemePrompt;
-
-  // Determine the effective colors/font/background to apply on this profile:
-  // - If the profile has a theme, use it.
-  // - Otherwise, if the visitor has a custom theme, fall back to system builtin.
-  const effectiveProfileColors = profileThemeColors
-    ?? (needsSystemFallback ? resolveThemeConfig(resolveTheme('system') as 'light' | 'dark', configuredThemes).colors : undefined);
-  // When a profile has theme colors but no `f` tag, explicitly default to Inter
-  // so the visitor's custom font doesn't leak through.
-  const effectiveProfileFont = useMemo(
-    () => profileThemeColors ? (profileThemeFont ?? { family: 'Inter' }) : undefined,
-    [profileThemeColors, profileThemeFont],
-  );
-  // Title font falls back to the body font when not explicitly set,
-  // so the display name inherits the theme's body font rather than the default.
-  const effectiveProfileTitleFont = useMemo(
-    () => profileThemeColors ? (profileThemeTitleFont ?? effectiveProfileFont) : undefined,
-    [profileThemeColors, profileThemeTitleFont, effectiveProfileFont],
-  );
-  const effectiveProfileBackground = profileThemeColors ? profileThemeBackground : undefined;
-  // The copy of this page under the next one (see BackSwipe) paints in the
-  // theme captured when it was left, not over the page on screen.
+  usePaintedProfileTheme(profileThemeConfig, { enabled: applyProfileTheme, settled: profileThemeQuery.isFetched });
   const inUnderlay = useContext(PageUnderlayContext);
-  usePageThemeOverride(!!effectiveProfileColors && !inUnderlay);
-
-  useLayoutEffect(() => {
-    if (!effectiveProfileColors || inUnderlay) return;
-
-    // Inject the profile theme's CSS vars onto :root
-    const css = buildThemeCssFromCore(effectiveProfileColors);
-    let el = document.getElementById('theme-vars') as HTMLStyleElement | null;
-    if (!el) {
-      el = document.createElement('style');
-      el.id = 'theme-vars';
-      document.head.appendChild(el);
-    }
-    const _previousCss = el.textContent;
-    el.textContent = css;
-
-    // Apply profile font (if any)
-    loadAndApplyFont(effectiveProfileFont);
-
-    // Apply profile title font (if any)
-    loadAndApplyTitleFont(effectiveProfileTitleFont);
-
-    // Apply profile background image (if any)
-    const bgStyleId = 'theme-background';
-    const previousBgEl = document.getElementById(bgStyleId) as HTMLStyleElement | null;
-
-    if (effectiveProfileBackground?.url) {
-      let bgEl = previousBgEl;
-      if (!bgEl) {
-        bgEl = document.createElement('style');
-        bgEl.id = bgStyleId;
-        document.head.appendChild(bgEl);
-      }
-      bgEl.textContent = buildBackgroundCss(effectiveProfileBackground.url, effectiveProfileBackground.mode, effectiveProfileBackground.surfaceOpacity);
-    } else {
-      // No profile background — remove any existing background style
-      previousBgEl?.remove();
-    }
-
-    // Restore the user's own theme on cleanup.
-    // Read from ownThemeRef so we get the *latest* values (e.g. after "Copy Theme").
-    return () => {
-      const { ownTheme: curTheme, ownCustomTheme: curCustom, configuredThemes: curConfigured } = ownThemeRef.current;
-
-      const styleEl = document.getElementById('theme-vars') as HTMLStyleElement | null;
-      if (styleEl) {
-        // Always rebuild from the current theme setting so we never restore stale CSS
-        const resolved = resolveTheme(curTheme);
-        const colors = resolved === 'custom'
-          ? (curCustom?.colors ?? resolveThemeConfig('dark', curConfigured).colors)
-          : resolveThemeConfig(resolved, curConfigured).colors;
-        styleEl.textContent = buildThemeCss(coreToTokens(colors));
-      }
-      // Resolve the user's own active ThemeConfig (custom or configured light/dark)
-      const ownResolved = resolveTheme(curTheme);
-      const ownActiveConfig = ownResolved === 'custom'
-        ? curCustom
-        : resolveThemeConfig(ownResolved, curConfigured);
-
-      // Restore own font or clear override
-      loadAndApplyFont(ownActiveConfig?.font);
-
-      // Restore own title font or clear override
-      loadAndApplyTitleFont(ownActiveConfig?.titleFont);
-
-      // Restore own background or remove override
-      const bgEl = document.getElementById(bgStyleId) as HTMLStyleElement | null;
-      const ownBgUrl = ownActiveConfig?.background?.url;
-
-      if (ownBgUrl) {
-        // Always rebuild background CSS from the current own theme (via ref)
-        // so we never restore stale CSS captured before e.g. "Copy Theme".
-        const targetEl = bgEl ?? (() => {
-          const newBgEl = document.createElement('style');
-          newBgEl.id = bgStyleId;
-          document.head.appendChild(newBgEl);
-          return newBgEl;
-        })();
-        targetEl.textContent = buildBackgroundCss(ownBgUrl, ownActiveConfig?.background?.mode, ownActiveConfig?.background?.surfaceOpacity);
-      } else {
-        // Own theme has no background — remove the style element
-        bgEl?.remove();
-      }
-    };
-  }, [effectiveProfileColors, effectiveProfileFont, effectiveProfileTitleFont, effectiveProfileBackground, inUnderlay]);
 
   const pinnedIds = useMemo(() => supplementary?.pinnedIds ?? [], [supplementary?.pinnedIds]);
 
@@ -2466,175 +2256,15 @@ function ProfilePageInner() {
               </div>
             </div>
 
-            {/* Custom theme indicator — shown when profile has a theme (active or disabled) */}
-            {profileHasTheme && !isOwnProfile && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className={cn(
-                      'absolute top-3 right-3 z-10 size-9 rounded-full backdrop-blur-sm border flex items-center justify-center transition-colors',
-                      showCustomProfileThemes
-                        ? 'bg-background/60 border-border/50 hover:bg-background/80'
-                        : 'bg-background/40 border-border/30 hover:bg-background/60',
-                    )}
-                  >
-                    {/* 3-burst pulse ring */}
-                    <span className={cn(
-                      'absolute inset-0 rounded-full animate-ping-3',
-                      showCustomProfileThemes ? 'bg-accent/30' : 'bg-primary/30',
-                    )} />
-                    <Palette className={cn(
-                      'size-4 relative',
-                      showCustomProfileThemes ? 'text-accent' : 'text-muted-foreground',
-                    )} />
-                    {/* Red notification dot — first time only */}
-                    {!hasSeenThemeInfo && (
-                      <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-red-500 border-2 border-background" />
-                    )}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" side="bottom" className="w-48">
-                  <DropdownMenuItem
-                    onClick={async () => {
-                      if (!hasSeenThemeInfo) {
-                        setThemeInfoOpen(true);
-                        setHasSeenThemeInfo(true);
-                      } else {
-                        const newVal = !showCustomProfileThemes;
-                        updateFeedSettings({ showCustomProfileThemes: newVal });
-                        if (user) {
-                          const updated = { ...feedSettings, showCustomProfileThemes: newVal };
-                          await encryptedUpdateSettings.mutateAsync({ feedSettings: updated });
-                        }
-                      }
-                    }}
-                    className="cursor-pointer"
-                  >
-                    {showCustomProfileThemes ? (
-                      <EyeOff className="size-4 mr-2" />
-                    ) : (
-                      <Eye className="size-4 mr-2" />
-                    )}
-                    {showCustomProfileThemes ? (
-                      <FormattedMessage id="profile.theme.hide" defaultMessage="Hide Theme" />
-                    ) : (
-                      <FormattedMessage id="profile.theme.show" defaultMessage="Show Theme" />
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      if (!profileTheme) return;
-                      // The theme is already on screen here, so only ask for confirmation.
-                      const themeConfig = themeEventToConfig(profileTheme.event);
-                      if (themeConfig) startThemePreview(themeConfig, { live: false });
-                    }}
-                    className="cursor-pointer"
-                  >
-                    <Copy className="size-4 mr-2" />
-                    <FormattedMessage id="profile.theme.copy" defaultMessage="Copy Theme" />
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-
-            {/* Share theme prompt — own profile, custom theme not yet published */}
-            {showShareThemePrompt && ownCustomTheme && !profileThemeDiffers && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    className="absolute top-3 right-3 z-10 size-9 rounded-full border flex items-center justify-center transition-all hover:scale-110"
-                    style={{
-                      backgroundColor: hslStringToHex(ownCustomTheme.colors.primary),
-                      borderColor: hslStringToHex(ownCustomTheme.colors.primary),
-                    }}
-                    onClick={() => setShareThemeOpen(true)}
-                  >
-                    {/* Continuous pulse ring themed to custom primary */}
-                    <span
-                      className="absolute inset-0 rounded-full animate-pulse-slow"
-                      style={{ backgroundColor: hslStringToHex(ownCustomTheme.colors.primary) }}
-                    />
-                    <Palette className="size-4 relative" style={{ color: hslStringToHex(ownCustomTheme.colors.background) }} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="left">
-                  <FormattedMessage id="profile.theme.applyHint" defaultMessage="Apply your theme to your profile" />
-                </TooltipContent>
-              </Tooltip>
-            )}
-
-            {/* Update theme dropdown — own profile, custom theme differs from published */}
-            {showShareThemePrompt && ownCustomTheme && profileThemeDiffers && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className="absolute top-3 right-3 z-10 size-9 rounded-full border flex items-center justify-center transition-all hover:scale-110"
-                    style={{
-                      backgroundColor: hslStringToHex(ownCustomTheme.colors.primary),
-                      borderColor: hslStringToHex(ownCustomTheme.colors.primary),
-                    }}
-                  >
-                    {/* Continuous pulse ring themed to custom primary */}
-                    <span
-                      className="absolute inset-0 rounded-full animate-pulse-slow"
-                      style={{ backgroundColor: hslStringToHex(ownCustomTheme.colors.primary) }}
-                    />
-                    <Palette className="size-4 relative" style={{ color: hslStringToHex(ownCustomTheme.colors.background) }} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" side="bottom" className="w-52">
-                  <DropdownMenuItem
-                    onClick={() => setShareThemeOpen(true)}
-                    className="cursor-pointer"
-                  >
-                    <RefreshCw className="size-4 mr-2" />
-                    <FormattedMessage id="profile.theme.update" defaultMessage="Update Profile Theme" />
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setEditProfileThemeOpen(true)}
-                    className="cursor-pointer"
-                  >
-                    <Pencil className="size-4 mr-2" />
-                    <FormattedMessage id="profile.theme.edit" defaultMessage="Edit Profile Theme" />
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setRemoveThemeOpen(true)}
-                    className="cursor-pointer text-destructive focus:text-destructive"
-                  >
-                    <Trash2 className="size-4 mr-2" />
-                    <FormattedMessage id="profile.theme.delete" defaultMessage="Delete Profile Theme" />
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-
-            {/* Remove theme dropdown — own profile, profile theme is in sync or on non-custom theme */}
-            {showRemoveThemeButton && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className="absolute top-3 right-3 z-10 size-9 rounded-full backdrop-blur-sm border bg-background/60 border-border/50 hover:bg-background/80 flex items-center justify-center transition-colors"
-                  >
-                    <Palette className="size-4 text-accent" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" side="bottom" className="w-52">
-                  <DropdownMenuItem
-                    onClick={() => setEditProfileThemeOpen(true)}
-                    className="cursor-pointer"
-                  >
-                    <Pencil className="size-4 mr-2" />
-                    <FormattedMessage id="profile.theme.edit" defaultMessage="Edit Profile Theme" />
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => setRemoveThemeOpen(true)}
-                    className="cursor-pointer text-destructive focus:text-destructive"
-                  >
-                    <Trash2 className="size-4 mr-2" />
-                    <FormattedMessage id="profile.theme.delete" defaultMessage="Delete Profile Theme" />
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            {isOwnProfile ? (
+              <OwnProfileTheme
+                published={profileThemeConfig}
+                onPublish={(themeConfig) => setActiveTheme({ themeConfig }).then(() => true, () => false)}
+                onRemove={() => clearActiveTheme().then(() => true, () => false)}
+                isPending={isPublishingTheme}
+              />
+            ) : profileThemeConfig && (
+              <VisitedProfileTheme name={displayName} theme={profileThemeConfig} />
             )}
 
             {/* Wish happy birthday — top left of the banner (someone else's birthday only),
@@ -2791,7 +2421,7 @@ function ProfilePageInner() {
                 <h2
                   ref={setNameEl}
                   className="text-xl font-bold truncate"
-                  style={effectiveProfileTitleFont ? { fontFamily: 'var(--title-font-family)' } : undefined}
+                  style={applyProfileTheme && profileThemeConfig ? { fontFamily: 'var(--title-font-family)' } : undefined}
                 >
                   {metadataEvent ? (
                     <EmojifiedText tags={metadataEvent.tags}>{displayName}</EmojifiedText>
@@ -3443,269 +3073,6 @@ function ProfilePageInner() {
           />
         )}
 
-        {/* First-time custom theme info modal */}
-        <Dialog open={themeInfoOpen} onOpenChange={setThemeInfoOpen}>
-          <DialogContent className="sm:max-w-md rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="text-lg">
-                <FormattedMessage id="profile.themeInfo.title" defaultMessage="Custom Profile Theme" />
-              </DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
-                <FormattedMessage
-                  id="profile.themeInfo.description"
-                  defaultMessage="You're viewing <b>{name}</b>'s profile with their own custom theme applied. The colors you see are part of their personal style."
-                  values={{
-                    name: displayName,
-                    b: (chunks) => <span className="font-semibold text-foreground">{chunks}</span>,
-                  }}
-                />
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 pt-2">
-              <div className="flex items-center justify-between rounded-lg border border-border-subtle p-3">
-                <div className="space-y-0.5 flex-1">
-                  <span className="text-sm font-medium">
-                    <FormattedMessage id="settings.content.showCustomThemes" defaultMessage="Show custom profile themes" />
-                  </span>
-                  <p className="text-xs text-muted-foreground">
-                    <FormattedMessage id="profile.themeInfo.toggleDescription" defaultMessage="See other users' themes when visiting their profiles" />
-                  </p>
-                </div>
-                <Switch
-                  checked={showCustomProfileThemes}
-                  onCheckedChange={async (val) => {
-                    updateFeedSettings({ showCustomProfileThemes: val });
-                    if (user) {
-                      const updatedFeedSettings = { ...feedSettings, showCustomProfileThemes: val };
-                      await encryptedUpdateSettings.mutateAsync({ feedSettings: updatedFeedSettings });
-                    }
-                  }}
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                <FormattedMessage
-                  id="profile.themeInfo.changeLater"
-                  defaultMessage="You can change this anytime in <link>Personalize settings</link>."
-                  values={{
-                    link: (chunks) => (
-                      <Link to="/settings/personalize" className="text-primary hover:underline" onClick={() => setThemeInfoOpen(false)}>
-                        {chunks}
-                      </Link>
-                    ),
-                  }}
-                />
-              </p>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* Share theme to profile prompt — own profile, styled with the user's custom theme */}
-        <Dialog open={shareThemeOpen} onOpenChange={setShareThemeOpen}>
-          <DialogContent
-            className="sm:max-w-md rounded-2xl bg-background text-foreground border-border"
-            style={ownCustomTheme ? Object.fromEntries(
-              Object.entries(coreToTokens(ownCustomTheme.colors)).map(([k, v]) => [toThemeVar(k), v]),
-            ) : undefined}
-          >
-            <DialogHeader>
-              <DialogTitle className="text-lg">
-                {profileThemeDiffers ? (
-                  <FormattedMessage id="profile.shareTheme.updateTitle" defaultMessage="Update Your Profile Theme" />
-                ) : (
-                  <FormattedMessage id="profile.shareTheme.title" defaultMessage="Share Your Theme" />
-                )}
-              </DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
-                {profileThemeDiffers ? (
-                  <FormattedMessage
-                    id="profile.shareTheme.updateDescription"
-                    defaultMessage="Your app theme has changed since you last published it. Would you like to update your profile theme to match?"
-                  />
-                ) : (
-                  <FormattedMessage
-                    id="profile.shareTheme.description"
-                    defaultMessage="You have a custom theme, but it's not visible on your profile yet. Would you like to apply it so others can see it when they visit?"
-                  />
-                )}
-              </DialogDescription>
-            </DialogHeader>
-
-            {/* Theme preview swatches */}
-            {ownCustomTheme && (
-              <div className="flex items-center justify-center gap-3 py-2">
-                {(['primary', 'text', 'background'] as const).map((key) => (
-                  <div key={key} className="flex flex-col items-center gap-1.5">
-                    <div
-                      className="size-10 rounded-full border border-border/50 shadow-sm"
-                      style={{ backgroundColor: `hsl(${ownCustomTheme.colors[key]})` }}
-                    />
-                    <span className="text-[10px] text-muted-foreground">
-                      <FormattedMessage {...THEME_COLOR_MESSAGES[key]} />
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-col gap-2 pt-2">
-              <Button
-                onClick={async () => {
-                  if (!ownCustomTheme) return;
-                  try {
-                    await setActiveTheme({ themeConfig: ownCustomTheme });
-                    setShareThemeOpen(false);
-                  } catch {
-                    // Error is handled by the publish hook
-                  }
-                }}
-                disabled={isPublishingTheme}
-              >
-                {isPublishingTheme ? (
-                  <Loader2 className="size-4 animate-spin mr-2" />
-                ) : null}
-                {profileThemeDiffers ? (
-                  <FormattedMessage id="profile.shareTheme.confirmUpdate" defaultMessage="Yes, update my theme" />
-                ) : (
-                  <FormattedMessage id="profile.shareTheme.confirmApply" defaultMessage="Yes, apply my theme" />
-                )}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setDismissedThemeSnapshot(ownCustomThemeSnapshot);
-                  setShareThemeOpen(false);
-                }}
-              >
-                <FormattedMessage id="profile.shareTheme.dismiss" defaultMessage="No thanks" />
-              </Button>
-            </div>
-           </DialogContent>
-        </Dialog>
-
-        {/* Remove profile theme confirmation dialog */}
-        <Dialog open={removeThemeOpen} onOpenChange={setRemoveThemeOpen}>
-          <DialogContent className="sm:max-w-md rounded-2xl">
-            <DialogHeader>
-              <DialogTitle className="text-lg">
-                <FormattedMessage id="profile.removeTheme.title" defaultMessage="Remove Profile Theme" />
-              </DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
-                <FormattedMessage
-                  id="profile.removeTheme.description"
-                  defaultMessage="This will remove your custom theme from your profile. Visitors will no longer see it when they visit."
-                />
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex flex-col gap-2 pt-2">
-              <Button
-                variant="destructive"
-                onClick={async () => {
-                  try {
-                    await clearActiveTheme();
-                    setRemoveThemeOpen(false);
-                  } catch {
-                    // Error is handled by the publish hook
-                  }
-                }}
-                disabled={isPublishingTheme}
-              >
-                {isPublishingTheme ? (
-                  <Loader2 className="size-4 animate-spin mr-2" />
-                ) : null}
-                <FormattedMessage id="profile.removeTheme.confirm" defaultMessage="Yes, remove it" />
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => setRemoveThemeOpen(false)}
-              >
-                <FormattedMessage id="profile.removeTheme.keep" defaultMessage="Keep it" />
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* Edit profile theme dialog — independent from app theme */}
-        <Dialog open={editProfileThemeOpen} onOpenChange={setEditProfileThemeOpen}>
-          <DialogContent ref={editThemeContentRef} className="w-[calc(100%-2rem)] max-w-md max-h-[85vh] overflow-visible rounded-2xl p-0">
-            <PortalContainerProvider value={editThemePortalContainer}>
-            <div className="overflow-y-auto max-h-[85vh] p-6 space-y-4">
-            <DialogHeader>
-              <DialogTitle style={localProfileTitleFont?.family ? { fontFamily: `"${themeFontFamily(localProfileTitleFont)}", inherit` } : undefined}>
-                <FormattedMessage id="profile.theme.edit" defaultMessage="Edit Profile Theme" />
-              </DialogTitle>
-              <DialogDescription>
-                <FormattedMessage id="profile.editTheme.description" defaultMessage="Customize the theme visitors see on your profile" />
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-6 py-2">
-              {/* Colors */}
-              <div className="space-y-3">
-                <ThemeSectionLabel icon={Palette}>
-                  <FormattedMessage id="themeEditor.colors" defaultMessage="Colors" />
-                </ThemeSectionLabel>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['primary', 'text', 'background'] as const).map((key) => (
-                    <ColorPicker
-                      key={key}
-                      label={intl.formatMessage(THEME_COLOR_MESSAGES[key])}
-                      value={hslStringToHex(localProfileColors[key])}
-                      onChange={(hex) => {
-                        setLocalProfileColors((prev) => ({
-                          ...prev,
-                          [key]: hexToHslString(hex),
-                        }));
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Fonts (body + title) */}
-              <FontSection
-                bodyFont={localProfileFont}
-                onBodyFontChange={setLocalProfileFont}
-                titleFont={localProfileTitleFont}
-                onTitleFontChange={setLocalProfileTitleFont}
-              />
-
-              {/* Background */}
-              <BackgroundPicker
-                value={localProfileBg}
-                onChange={setLocalProfileBg}
-              />
-            </div>
-
-            <DialogFooter>
-              <Button
-                className="w-full"
-                onClick={async () => {
-                  try {
-                    await setActiveTheme({
-                      themeConfig: {
-                        colors: localProfileColors,
-                        font: localProfileFont,
-                        titleFont: localProfileTitleFont,
-                        background: localProfileBg,
-                      },
-                    });
-                    setEditProfileThemeOpen(false);
-                  } catch {
-                    // Error is handled by the publish hook
-                  }
-                }}
-                disabled={isPublishingTheme}
-              >
-                {isPublishingTheme ? (
-                  <Loader2 className="size-4 animate-spin mr-2" />
-                ) : null}
-                <FormattedMessage id="profile.editTheme.save" defaultMessage="Save Profile Theme" />
-              </Button>
-            </DialogFooter>
-            </div>
-            </PortalContainerProvider>
-          </DialogContent>
-        </Dialog>
         </div>
       </PullToRefresh>
       </main>

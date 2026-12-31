@@ -3,12 +3,15 @@
 
 import { isIdentity } from '@ankh/ref/algs';
 import { COMMENT_KIND, PROFILE_KIND, REACTION_KIND, REPOST_KIND } from '@ankh/ref/kinds';
+import type { Filter } from '@ankh/ref/query';
 import { uriOf, type AnkhRecord } from '@ankh/ref/record';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { engine } from '../engine';
+import type { AnkhPage } from '../engine/types';
+import { PROFILE_THEME_KIND } from '../kinds/definitions';
 import { batches } from '@/lib/batch';
-import { asProfile, asReaction, asRepost, type ProfileBody } from '../lib/bodies';
+import { asProfile, asProfileTheme, asReaction, asRepost, type ProfileBody, type ProfileThemeBody } from '../lib/bodies';
 import { withHomes } from '../lib/homes';
 import { isRelayForAll } from '../lib/relayUrls';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
@@ -16,13 +19,27 @@ import { useAnkhRelays, useAnkhUser } from './useAnkh';
 const PROFILE_STALE_MS = 5 * 60_000;
 
 export const profileKey = (identity: string) => ['ankh', 'profile', identity];
+export const profileThemeKey = (identity: string) => ['ankh', 'profile-theme', identity];
 export const recordKey = (uri: string) => ['ankh', 'record', uri];
 export const mineKey = (me: string | undefined, uri: string) => ['ankh', 'mine', me ?? '', uri];
 export const statsKey = (uri: string) => ['ankh', 'stats', uri];
 
-const profiles = batches(async (identities: string[], relays: string[]) => {
-  const { records } = await engine.query({ where: { kind: PROFILE_KIND, slot: '', author: { $in: identities } }, limit: identities.length }, relays);
-  return new Map(records.map((e) => [e.author, e]));
+/** What tells who someone is: their profile, and how it looks. */
+const PEOPLE = { kind: { $in: [PROFILE_KIND, PROFILE_THEME_KIND] }, slot: '' };
+
+/** For a query's `include`: that of each record's author. Relays want one kind in each. */
+export const AUTHORS = [PROFILE_KIND, PROFILE_THEME_KIND].map((kind) => ({ where: { kind, slot: '', author: { $in: { $select: 'author' } } } })) as unknown as { where: Filter }[];
+
+interface Person {
+  profile?: AnkhRecord;
+  theme?: AnkhRecord;
+}
+
+const people = batches(async (identities: string[], relays: string[]) => {
+  const { records } = await engine.query({ where: { ...PEOPLE, author: { $in: identities } }, limit: 2 * identities.length }, relays);
+  const found = new Map<string, Person>();
+  for (const e of records) found.set(e.author, { ...found.get(e.author), [asProfile(e) ? 'profile' : 'theme']: e });
+  return found;
 });
 
 const records = batches(async (uris: string[], relays: string[]) => {
@@ -51,8 +68,15 @@ const mine = batches(async (uris: string[], me: string, relays: string[]) => {
 export function keepRecords(client: QueryClient, list: readonly AnkhRecord[]): void {
   for (const e of list) {
     if (asProfile(e)) client.setQueryData(profileKey(e.author), e);
+    if (asProfileTheme(e)) client.setQueryData(profileThemeKey(e.author), e);
     client.setQueryData(recordKey(uriOf(e)), e);
   }
+}
+
+/** The same for a page that came with its `AUTHORS`. Those without a theme needn't be asked about again. */
+export function keepPage(client: QueryClient, { records, included }: AnkhPage): void {
+  keepRecords(client, [...included, ...records]);
+  for (const e of included) if (asProfile(e)) client.setQueryData<AnkhRecord | null>(profileThemeKey(e.author), (theme) => theme ?? null);
 }
 
 /** Someone's profile. Without one, `profile` is empty: a DID needs no profile to be someone. */
@@ -61,14 +85,26 @@ export function useAnkhProfile(identity: string | undefined): { profile: Profile
   const valid = !!identity && isIdentity(identity);
   const { data, isLoading } = useQuery<AnkhRecord | null>({
     queryKey: profileKey(identity ?? ''),
-    queryFn: async () => (await profiles(relays).get(identity!)) ?? null,
+    queryFn: async () => (await people(relays).get(identity!))?.profile ?? null,
     enabled: valid,
     staleTime: PROFILE_STALE_MS,
   });
   return { profile: (data && asProfile(data)) || {}, record: data ?? undefined, isLoading };
 }
 
-/** The same for someone's own page, which is worth asking their homes for one that Ditto's relays lack. */
+/** How someone's profile looks, if they chose that. */
+export function useAnkhProfileTheme(identity: string | undefined): { theme: ProfileThemeBody | undefined; isFetched: boolean } {
+  const relays = useAnkhRelays();
+  const { data, isFetched } = useQuery<AnkhRecord | null>({
+    queryKey: profileThemeKey(identity ?? ''),
+    queryFn: async () => (await people(relays).get(identity!))?.theme ?? null,
+    enabled: !!identity && isIdentity(identity),
+    staleTime: PROFILE_STALE_MS,
+  });
+  return { theme: data ? asProfileTheme(data) : undefined, isFetched };
+}
+
+/** The same as `useAnkhProfile` for someone's own page, which is worth asking their homes for one that Ditto's relays lack. */
 export function useAnkhProfileFromHomes(identity: string) {
   const relays = useAnkhRelays();
   const client = useQueryClient();
@@ -76,7 +112,7 @@ export function useAnkhProfileFromHomes(identity: string) {
   const elsewhere = useQuery({
     queryKey: ['ankh', 'profile-from-homes', identity],
     queryFn: async () => {
-      const { records } = await engine.query({ where: { kind: PROFILE_KIND, slot: '', author: identity }, limit: 1 }, await withHomes(identity, relays));
+      const { records } = await engine.query({ where: { ...PEOPLE, author: identity }, limit: 2 }, await withHomes(identity, relays));
       keepRecords(client, records);
       return records.length > 0;
     },

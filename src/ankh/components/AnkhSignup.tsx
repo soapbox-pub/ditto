@@ -3,21 +3,24 @@
 import { PROFILE_KIND } from '@ankh/ref/kinds';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { DittoLogo } from '@/components/DittoLogo';
 import { ThemePicker } from '@/components/onboarding/ThemePicker';
 import { Button } from '@/components/ui/button';
+import { useAppContext } from '@/hooks/useAppContext';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { toast } from '@/hooks/useToast';
+import { beginSignupThemeCapture, endSignupThemeCapture, takeSignupThemeDraft } from '@/lib/signupTheme';
 
 import { addAnkhAccount, useAnkhAccounts } from '../accounts';
 import { engine } from '../engine';
 import type { LocalAccount } from '../engine/types';
 import { useAnkhRelays } from '../hooks/useAnkh';
-import { profileKey } from '../hooks/useAnkhRecords';
+import { profileKey, profileThemeKey } from '../hooks/useAnkhRecords';
 import { describeAnkhError } from '../lib/errors';
+import { publishLooks } from '../lib/publishLooks';
 import { profileBody, type AnkhProfileDraft } from '../lib/profile';
 import { AnkhProfileFields } from './AnkhProfileForm';
 import { AnkhSecret } from './AnkhSecret';
@@ -35,6 +38,7 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
   const relays = useAnkhRelays();
   const client = useQueryClient();
   const { user } = useCurrentUser();
+  const { config } = useAppContext();
   const { accounts } = useAnkhAccounts();
   // The theme belongs to the Nostr account that's logged in, if one is.
   const [steps] = useState<Step[]>(user ? ['profile', 'secret'] : ['theme', 'profile', 'secret']);
@@ -43,6 +47,15 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
   const [made, setMade] = useState<LocalAccount>();
   const [busy, setBusy] = useState(false);
   const account = accounts.find((a): a is LocalAccount => a.via === 'here' && a.identity === made?.identity);
+
+  // A theme picked here is the new account's, not that of one that's logged in already.
+  useEffect(() => {
+    beginSignupThemeCapture();
+    return () => {
+      endSignupThemeCapture();
+      takeSignupThemeDraft();
+    };
+  }, []);
 
   const create = async () => {
     setBusy(true);
@@ -57,6 +70,12 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
       const body = await profileBody(mine.identity, draft, {}, relays);
       if (Object.keys(body).length > 0) {
         client.setQueryData(profileKey(mine.identity), await engine.publish(mine.identity, { kind: PROFILE_KIND, slot: '', body }, relays));
+      }
+      const theme = steps[0] === 'theme' && config.autoShareTheme && config.theme === 'custom' ? config.customTheme : undefined;
+      if (draft.shape || theme) {
+        // The account is fine without it, and it can be set later.
+        const looks = await publishLooks(mine.identity, { shape: draft.shape || null, theme }, relays).catch((e) => console.error('Failed to publish the look of a new profile:', e));
+        if (looks) client.setQueryData(profileThemeKey(mine.identity), looks);
       }
       setStep('secret');
     } catch (e) {

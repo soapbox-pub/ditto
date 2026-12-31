@@ -223,6 +223,23 @@
         "content": "What they say about it"
       }
     },
+    "profile-theme": {
+      "title": "Profile theme",
+      "is": "How someone's profile looks",
+      "about": [
+        "Its colors, fonts and background are a copy, so a profile keeps its look when the theme it came from changes or goes away.",
+        "On Nostr, the avatar's shape is in the profile itself. Here it's part of the look, and a record can have only that."
+      ],
+      "fields": {
+        "shape": "An emoji whose outline cuts the avatar. Without it, a circle",
+        "title": "What the theme is called",
+        "colors": "The background, the text, and the color that stands out",
+        "fonts": "The font of the page, and that of the name",
+        "background": "A picture behind the page, how it fills it, and how solid the panels over it are",
+        "theme": "The theme it was taken from",
+        "mentions": "Whoever made that theme"
+      }
+    },
     "profile-badges": {
       "title": "Profile badges",
       "is": "The badges that someone shows on their profile",
@@ -583,6 +600,7 @@
     "people-list.naming": "Lists that someone is on",
     "top-8.naming": "Those who have someone in their Top 8",
     "love-list.naming": "Those who love someone",
+    "profile-theme.subject": "Everyone who wears one theme",
     "profile-badges.subject": "Whether an award is being shown",
     "badge-award.subject": "Everyone who got one badge",
     "badge-award.received": "Badges given to someone",

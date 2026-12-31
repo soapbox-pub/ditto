@@ -12,6 +12,7 @@ import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/co
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { FollowButton } from '@/components/FollowButton';
+import { OwnProfileTheme, VisitedProfileTheme } from '@/components/ProfileTheme';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
 import { TabButton } from '@/components/TabButton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -21,6 +22,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useAppContext } from '@/hooks/useAppContext';
+import { useFeedSettings } from '@/hooks/useFeedSettings';
+import { usePaintedProfileTheme } from '@/hooks/usePaintedProfileTheme';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { toast } from '@/hooks/useToast';
@@ -41,6 +44,7 @@ import { useAnkhFeed } from '../hooks/useAnkhFeed';
 import { useAnkhFollows } from '../hooks/useAnkhFollows';
 import { useAnkhMutes } from '../hooks/useAnkhMutes';
 import { useAnkhProfileFromHomes } from '../hooks/useAnkhRecords';
+import { useAnkhTheme, useThemeFiles } from '../hooks/useAnkhTheme';
 import { ARTICLE_KIND } from '../kinds/definitions';
 import { withHomes } from '../lib/homes';
 import { personPath, shortIdentity } from '../lib/paths';
@@ -129,7 +133,17 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
   const following = identities.length + pubkeys.length;
   const { count: followers } = useFollowers(identity);
   const { mutesOf } = useAnkhMutes();
-  const { mute, unmute, attempt } = useAnkhActions();
+  const { mute, unmute, setLooks, attachToTheme, attempt } = useAnkhActions();
+  const { theme, isFetched } = useAnkhTheme(identity);
+  const { feedSettings } = useFeedSettings();
+  usePaintedProfileTheme(useThemeFiles(theme, identity), { enabled: identity === me || feedSettings.showCustomProfileThemes !== false, settled: isFetched });
+  const [isChanging, setChanging] = useState(false);
+  const change = async (act: () => Promise<void>) => {
+    setChanging(true);
+    const ok = await attempt(act);
+    setChanging(false);
+    return ok;
+  };
   const mutes = mutesOf(identity);
   const [tab, setTab] = useState<Tab>('posts');
   const [people, setPeople] = useState<'followers' | 'following'>();
@@ -151,10 +165,20 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
     <main className="flex-1 min-w-0 min-h-dvh">
       <div className="planet-horizon-banner relative h-36 md:h-48">
         <div className="planet-horizon bg-secondary">{profile.banner && <AnkhPicture picture={profile.banner} className="size-full" />}</div>
+        {identity === me ? (
+          <OwnProfileTheme
+            published={theme}
+            onPublish={(chosen) => change(() => setLooks({ theme: chosen }))}
+            onRemove={() => change(() => setLooks({ theme: null }))}
+            isPending={isChanging}
+            copiesFiles
+            upload={attachToTheme}
+          />
+        ) : theme && <VisitedProfileTheme name={name} theme={theme} />}
       </div>
       <div className="px-4 pb-4">
         <div className="relative -mt-12 mb-3 flex items-end justify-between md:-mt-16">
-          <AnkhAvatar identity={identity} className="size-24 border-4 border-background text-3xl md:size-32" />
+          <AnkhAvatar identity={identity} outlined className="size-24 text-3xl md:size-32" />
           <div className="flex items-center gap-2 pb-1">
             <Button variant="outline" size="icon" className="rounded-full size-9" onClick={() => setOpen('menu')} aria-label={intl.formatMessage({ id: 'postActionBar.more', defaultMessage: 'More' })}><MoreHorizontal className="size-5" /></Button>
             {identity === me
@@ -163,7 +187,7 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
           </div>
         </div>
 
-        {isLoading ? <Skeleton className="h-7 w-40" /> : <h1 className="flex items-center gap-2 text-2xl font-bold"><bdi className="truncate">{name}</bdi></h1>}
+        {isLoading ? <Skeleton className="h-7 w-40" /> : <h1 className="flex items-center gap-2 text-2xl font-bold"><bdi className="truncate" style={theme ? { fontFamily: 'var(--title-font-family)' } : undefined}>{name}</bdi></h1>}
         <button type="button" onClick={() => void copy()} className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           {shortIdentity(identity)}<Copy className="size-3" />
         </button>

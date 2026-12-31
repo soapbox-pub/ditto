@@ -3,7 +3,7 @@ import { ImageIcon, ImagePlus, Loader2, Trash2 } from 'lucide-react';
 import { FormattedMessage, FormattedNumber, useIntl } from 'react-intl';
 
 import { useTheme } from '@/hooks/useTheme';
-import { useUploadFile } from '@/hooks/useUploadFile';
+import { useThemeUpload } from '@/hooks/useThemeUpload';
 import { useToast } from '@/hooks/useToast';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
@@ -22,15 +22,17 @@ import { DEFAULT_SURFACE_OPACITY, MIN_SURFACE_OPACITY, type ThemeBackground } fr
  * - **Uncontrolled** (default): reads/writes via `useTheme().applyCustomTheme()`
  * - **Controlled**: pass `value` and `onChange` props to manage state externally
  */
-export function BackgroundPicker({ value, onChange }: {
+export function BackgroundPicker({ value, onChange, upload }: {
   /** Controlled value — overrides useTheme() when provided. */
   value?: ThemeBackground | undefined;
   /** Controlled onChange — called instead of applyCustomTheme() when provided. */
   onChange?: (bg: ThemeBackground | undefined) => void;
+  /** Uploads the picture somewhere other than the Nostr account's servers, and gives its URL. */
+  upload?: (file: File) => Promise<string>;
 } = {}) {
   const intl = useIntl();
   const { theme, customTheme, applyCustomTheme } = useTheme();
-  const { mutateAsync: uploadFile, isPending: isUploading } = useUploadFile();
+  const { mutateAsync: uploadFile, isPending: isUploading } = useThemeUpload(upload);
   const { toast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const fitLabelId = useId();
@@ -59,8 +61,7 @@ export function BackgroundPicker({ value, onChange }: {
       // Resize & convert to JPEG before uploading for better performance.
       const { file: optimized, dimensions } = await resizeImage(file);
 
-      const tags = await uploadFile(optimized);
-      const url = tags[0][1];
+      const url = await uploadFile(optimized);
 
       const bg: ThemeBackground = {
         url,
