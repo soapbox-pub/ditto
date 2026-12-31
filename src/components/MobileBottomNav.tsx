@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Bell, Home, Search, User } from 'lucide-react';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { NAV_ROOT_STATE } from '@/lib/navRoot';
@@ -180,7 +181,7 @@ export function MobileBottomNav() {
               >
                 <AvatarImage src={metadata?.picture} imeta={imeta?.picture} alt={displayName} />
                 <AvatarFallback className="bg-primary/20 text-primary text-[8px]">
-                  {displayName?.[0]?.toUpperCase() || <User className="size-3" />}
+                  <AvatarInitial name={displayName} id={user?.pubkey} />
                 </AvatarFallback>
               </Avatar>
               )}

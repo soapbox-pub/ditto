@@ -29,6 +29,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { AmountField } from '@/components/AmountField';
 import { ZapSuccessScreen } from '@/components/ZapSuccessScreen';
@@ -1403,7 +1404,7 @@ function SelectedRecipientChip({
         <Avatar shape={getAvatarShape(metadata)} className="size-9 shrink-0">
           <AvatarImage src={metadata?.picture} imeta={parseProfileImeta(tags, metadata)?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0]?.toUpperCase() || '?'}
+            <AvatarInitial name={displayName} id={pubkey} />
           </AvatarFallback>
         </Avatar>
       ) : kind === 'sp' ? (
@@ -1473,7 +1474,7 @@ function ProfileRow({
         <Avatar shape={getAvatarShape(metadata)} className="size-9">
           <AvatarImage src={metadata.picture} imeta={parseProfileImeta(profile.event.tags, metadata)?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0]?.toUpperCase() || '?'}
+            <AvatarInitial name={displayName} id={profile.pubkey} />
           </AvatarFallback>
         </Avatar>
         {isFollowed && (
@@ -1578,7 +1579,7 @@ function IdentifierRow({
       <Avatar shape={getAvatarShape(metadata)} className="size-9 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0]?.toUpperCase() || '?'}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">

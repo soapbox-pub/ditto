@@ -8,6 +8,7 @@ import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useAppContext } from '@/hooks/useAppContext';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Badge } from '@/components/ui/badge';
@@ -223,7 +224,7 @@ function StreamCardAuthor({ pubkey }: { pubkey: string }) {
       <Avatar shape={avatarShape} className="size-9">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-xs">
-          {displayName[0]?.toUpperCase()}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
     </Link>

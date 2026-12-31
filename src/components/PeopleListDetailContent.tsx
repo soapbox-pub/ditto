@@ -34,6 +34,7 @@ import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { NostrEvent, NostrFilter, NostrMetadata } from '@nostrify/nostrify';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import type { ProfileImeta } from '@/lib/profileImeta';
@@ -499,7 +500,7 @@ export function PeopleListDetailContent({ event }: { event: NostrEvent }) {
             <Avatar shape={authorAvatarShape} className="size-11">
               <AvatarImage src={authorMetadata?.picture} imeta={author.data?.imeta?.picture} alt={authorName} />
               <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                {authorName[0]?.toUpperCase()}
+                <AvatarInitial name={authorName} id={event.pubkey} />
               </AvatarFallback>
             </Avatar>
           </Link>
@@ -816,7 +817,7 @@ export function MemberCard({
         <Avatar shape={avatarShape} className="size-11">
           <AvatarImage src={metadata?.picture} imeta={imeta?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0]?.toUpperCase()}
+            <AvatarInitial name={displayName} id={pubkey} />
           </AvatarFallback>
         </Avatar>
       </Link>

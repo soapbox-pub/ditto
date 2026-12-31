@@ -3,6 +3,7 @@ import { useState, useId, useMemo, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronUp, LogOut, UserPlus, QrCode } from 'lucide-react';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -175,7 +176,7 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                 <Avatar shape={currentUserAvatarShape} className="size-7 shrink-0">
                   <AvatarImage src={metadata?.picture} imeta={imeta?.picture} alt={displayName} />
                   <AvatarFallback className="bg-primary/20 text-primary text-xs">
-                    {displayName[0].toUpperCase()}
+                    <AvatarInitial name={displayName} id={user?.pubkey} />
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col min-w-0 flex-1">
@@ -216,7 +217,7 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                       <Avatar shape={getAvatarShape(account.metadata)} className="size-7 shrink-0">
                         <AvatarImage src={account.metadata.picture} imeta={account.imeta?.picture} alt={getDisplayName(account)} />
                         <AvatarFallback className="bg-primary/20 text-primary text-xs">
-                          {getDisplayName(account).charAt(0).toUpperCase()}
+                          <AvatarInitial name={profileName(account.metadata)} id={account.pubkey} />
                         </AvatarFallback>
                       </Avatar>
                       <div className="flex flex-col min-w-0">

@@ -11,6 +11,7 @@ import * as nip19 from '@/lib/nip19';
 import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, X, QrCode, Loader2, Download, Trash2, RotateCcw, MessageSquare, Heart, Mail, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
 
 import { LazyFeedItem } from '@/components/LazyFeedItem';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { FallbackImage } from '@/components/FallbackImage';
 import { BlurhashPlaceholder } from '@/components/BlurhashPlaceholder';
@@ -575,7 +576,7 @@ function ProfileMenuHeader({ pubkey, displayName }: { pubkey: string; displayNam
         ) : (
           <Avatar shape={getAvatarShape(metadata)} className="size-16 border-4 border-background">
             <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt="" />
-            <AvatarFallback className="bg-primary/20 text-lg text-primary">{displayName.charAt(0).toUpperCase()}</AvatarFallback>
+            <AvatarFallback className="bg-primary/20 text-lg text-primary"><AvatarInitial name={displayName} id={pubkey} /></AvatarFallback>
           </Avatar>
         )}
         <div className="mt-2 flex min-w-0 flex-col gap-0.5">
@@ -620,7 +621,7 @@ function FollowingUserRow({ pubkey, onNavigate }: { pubkey: string; onNavigate?:
           <Avatar shape={avatarShape} className="size-10 shrink-0">
             <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
             <AvatarFallback className="bg-primary/20 text-primary text-sm">
-              {displayName[0]?.toUpperCase()}
+              <AvatarInitial name={displayName} id={pubkey} />
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
@@ -2097,7 +2098,7 @@ function ProfilePageInner() {
                         <Avatar shape={avatarShape} className={cn(isEmojiShape ? 'size-[88px] md:size-[120px]' : 'size-24 md:size-32 border-4 border-background', metadata?.picture && 'cursor-pointer')}>
                           <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} loading="eager" />
                           <AvatarFallback className="bg-primary/20 text-primary text-2xl md:text-3xl">
-                            {displayName[0].toUpperCase()}
+                            <AvatarInitial name={displayName} id={pubkey} />
                           </AvatarFallback>
                         </Avatar>
                       </div>

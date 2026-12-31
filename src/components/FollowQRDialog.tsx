@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { Copy, Check } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -75,7 +76,7 @@ export function FollowQRDialog({ open, onOpenChange }: FollowQRDialogProps) {
           <Avatar shape={getAvatarShape(metadata)} className="size-16 ring-2 ring-secondary">
             <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
             <AvatarFallback className="text-xl font-semibold">
-              {displayName.charAt(0).toUpperCase()}
+              <AvatarInitial name={displayName} id={user?.pubkey} />
             </AvatarFallback>
           </Avatar>
           <p className="text-sm text-muted-foreground text-center">

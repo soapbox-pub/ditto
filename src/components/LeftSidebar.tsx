@@ -7,6 +7,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -160,7 +161,7 @@ export function LeftSidebar() {
                   <Avatar shape={currentUserAvatarShape} className="size-10 shrink-0">
                     <AvatarImage src={metadata?.picture} imeta={imeta?.picture} alt={metadata?.name} />
                     <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                      {(profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: "Anonymous" }))[0]?.toUpperCase() ?? '?'}
+                      <AvatarInitial name={profileName(metadata)} id={user.pubkey} />
                     </AvatarFallback>
                   </Avatar>
                 )}
@@ -188,7 +189,7 @@ export function LeftSidebar() {
                 <div className="flex items-center gap-3">
                   <Avatar shape={currentUserAvatarShape} className="size-11 shrink-0">
                     <AvatarImage src={currentUser.metadata.picture} imeta={currentUser.imeta?.picture} alt={getDisplayName(currentUser)} />
-                    <AvatarFallback className="bg-primary/20 text-primary text-sm">{getDisplayName(currentUser).charAt(0).toUpperCase()}</AvatarFallback>
+                    <AvatarFallback className="bg-primary/20 text-primary text-sm"><AvatarInitial name={profileName(currentUser.metadata)} id={currentUser.pubkey} /></AvatarFallback>
                   </Avatar>
                   <div className="flex flex-col min-w-0">
                     <span className="font-bold text-sm truncate">
@@ -215,7 +216,7 @@ export function LeftSidebar() {
                     <button key={account.id} onClick={() => { setLogin(account.id); setAccountPopoverOpen(false); }} className="mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-3 rounded-full px-2.5 py-3 hover:bg-secondary/60 transition-colors">
                       <Avatar shape={getAvatarShape(account.metadata)} className="size-9 shrink-0">
                         <AvatarImage src={account.metadata.picture} imeta={account.imeta?.picture} alt={getDisplayName(account)} />
-                        <AvatarFallback className="bg-primary/20 text-primary text-xs">{getDisplayName(account).charAt(0).toUpperCase()}</AvatarFallback>
+                        <AvatarFallback className="bg-primary/20 text-primary text-xs"><AvatarInitial name={profileName(account.metadata)} id={account.pubkey} /></AvatarFallback>
                       </Avatar>
                       <div className="flex flex-col min-w-0">
                         <span className="text-sm font-medium truncate">

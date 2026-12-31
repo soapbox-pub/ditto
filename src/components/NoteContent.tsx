@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState, useCallback, type ReactNode } from 'react'
 import { type NostrEvent, type NostrMetadata } from '@nostrify/nostrify';
 import { Link } from 'react-router-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import * as nip19 from '@/lib/nip19';
 import { useAuthor } from '@/hooks/useAuthor';
 import { getDisplayName } from '@/lib/getDisplayName';
@@ -1112,6 +1113,7 @@ export function NoteContent({
                   authorMetadata={authorMetadata}
                   authorPictureImeta={author.data?.imeta?.picture}
                   authorDisplayName={authorDisplayName}
+                  authorPubkey={event.pubkey}
                 />
               </MediaGate>
             );
@@ -1225,7 +1227,7 @@ export function NoteContent({
                   artist={authorDisplayName}
                   avatarUrl={authorMetadata?.picture}
                   avatarImeta={author.data?.imeta?.picture}
-                  avatarFallback={authorDisplayName[0]?.toUpperCase() ?? '?'}
+                  avatarFallback={<AvatarInitial name={authorDisplayName} id={event.pubkey} />}
                   avatarShape={getAvatarShape(authorMetadata)}
                 />
               </MediaGate>
@@ -1303,13 +1305,14 @@ function InlineImage({ url, encryption, onClick }: {
  * object URL first — including the poster, which the sender encrypts under the
  * same key as the file itself.
  */
-function MediaEmbed({ url, imeta, isAudio, authorMetadata, authorPictureImeta, authorDisplayName }: {
+function MediaEmbed({ url, imeta, isAudio, authorMetadata, authorPictureImeta, authorDisplayName, authorPubkey }: {
   url: string;
   imeta?: ImetaEntry;
   isAudio: boolean;
   authorMetadata?: NostrMetadata;
   authorPictureImeta?: ImetaEntry;
   authorDisplayName: string;
+  authorPubkey: string;
 }) {
   if (isAudio) {
     return (
@@ -1319,7 +1322,7 @@ function MediaEmbed({ url, imeta, isAudio, authorMetadata, authorPictureImeta, a
         encryption={imeta?.encryption}
         avatarUrl={authorMetadata?.picture}
         avatarImeta={authorPictureImeta}
-        avatarFallback={authorDisplayName[0]?.toUpperCase() ?? '?'}
+        avatarFallback={<AvatarInitial name={authorDisplayName} id={authorPubkey} />}
         avatarShape={getAvatarShape(authorMetadata)}
       />
     );
@@ -1351,7 +1354,7 @@ interface BlossomEmbedProps {
   artist?: string;
   avatarUrl?: string;
   avatarImeta?: ImetaEntry;
-  avatarFallback?: string;
+  avatarFallback?: ReactNode;
   avatarShape?: ReturnType<typeof getAvatarShape>;
 }
 

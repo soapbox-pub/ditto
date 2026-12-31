@@ -2,6 +2,7 @@ import { profileName } from '@/lib/getDisplayName';
 import { type ReactNode } from 'react';
 import { useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -70,7 +71,7 @@ export function EmbeddedCardShell({
               <Avatar shape={avatarShape} className="size-5">
                 <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                 <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                  {displayName[0]?.toUpperCase()}
+                  <AvatarInitial name={displayName} id={pubkey} />
                 </AvatarFallback>
               </Avatar>
             </Link>

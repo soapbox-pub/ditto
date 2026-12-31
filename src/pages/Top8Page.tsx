@@ -21,6 +21,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { ProfileSearchDropdown } from '@/components/ProfileSearchDropdown';
 import { Top8Grid } from '@/components/Top8Grid';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -115,7 +116,7 @@ function Top8Row({ pubkey, rank, onRemove }: Top8RowProps) {
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <Avatar shape={avatarShape} className="size-10 shrink-0">
               <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-              <AvatarFallback>{displayName[0]?.toUpperCase()}</AvatarFallback>
+              <AvatarFallback><AvatarInitial name={displayName} id={pubkey} /></AvatarFallback>
             </Avatar>
             <span className="truncate font-medium">{displayName}</span>
           </div>

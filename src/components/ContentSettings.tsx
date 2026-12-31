@@ -17,6 +17,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Link } from 'react-router-dom';
@@ -1336,7 +1337,7 @@ function MutedUserProfile({ pubkey }: { pubkey: string }) {
       <Avatar shape={avatarShape} className="size-7 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-          {displayName[0]?.toUpperCase() ?? '?'}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <span className="text-sm truncate">{displayName}</span>

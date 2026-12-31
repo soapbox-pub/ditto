@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { MentionDropdown, MentionRow, type MentionAutocompleteProps } from '@/components/MentionDropdown';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useNip05Verify } from '@/hooks/useNip05Verify';
 import { useSearchProfiles, type SearchProfile } from '@/hooks/useSearchProfiles';
@@ -52,7 +53,7 @@ export function NostrMentionRow({
         <Avatar shape={getAvatarShape(metadata)} className="size-8">
           <AvatarImage src={metadata.picture} imeta={parseProfileImeta(profile.event.tags, metadata)?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-xs">
-            {displayName[0]?.toUpperCase() || '?'}
+            <AvatarInitial name={displayName} id={profile.pubkey} />
           </AvatarFallback>
         </Avatar>
       )}

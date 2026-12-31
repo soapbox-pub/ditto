@@ -10,6 +10,7 @@ import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { PageHeader } from '@/components/PageHeader';
 import { LiveStreamPlayer } from '@/components/LiveStreamPlayer';
 import { LiveStreamChat } from '@/components/LiveStreamChat';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Badge } from '@/components/ui/badge';
@@ -318,7 +319,7 @@ export function StreamAuthorRow({ event, participants }: { event: NostrEvent; pa
           <Avatar shape={avatarShape} className="size-10">
             <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
             <AvatarFallback className="bg-primary/20 text-primary text-sm">
-              {displayName[0]?.toUpperCase()}
+              <AvatarInitial name={displayName} id={event.pubkey} />
             </AvatarFallback>
           </Avatar>
         </Link>
@@ -394,7 +395,7 @@ function ParticipantRow({ pubkey, role }: { pubkey: string; role?: string }) {
           <Avatar shape={avatarShape} className="size-7">
             <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
             <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-              {displayName[0]?.toUpperCase()}
+              <AvatarInitial name={displayName} id={pubkey} />
             </AvatarFallback>
           </Avatar>
         </Link>

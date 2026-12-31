@@ -5,6 +5,7 @@ import { Mail } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as nip19 from '@/lib/nip19';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { useAuthor } from '@/hooks/useAuthor';
@@ -46,7 +47,7 @@ function Participant({ pubkey }: { pubkey: string }) {
           <Avatar shape={avatarShape} className="size-10 ring-2 ring-background shadow-md">
             <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
             <AvatarFallback className="bg-primary/20 text-primary text-xs font-semibold">
-              {displayName[0]?.toUpperCase()}
+              <AvatarInitial name={displayName} id={pubkey} />
             </AvatarFallback>
           </Avatar>
         </Link>
@@ -194,7 +195,7 @@ export function EncryptedMessageCompact({ event, className }: EncryptedMessageCo
                   <Avatar shape={avatarShape} className="size-5">
                     <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                     <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                      {displayName[0]?.toUpperCase()}
+                      <AvatarInitial name={displayName} id={event.pubkey} />
                     </AvatarFallback>
                   </Avatar>
                 </Link>

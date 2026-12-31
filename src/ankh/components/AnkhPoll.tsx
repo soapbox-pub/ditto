@@ -6,6 +6,7 @@ import { useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 
 import { PollView, type PollVote, type VoterAvatarProps } from '@/components/PollView';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { timeAgo } from '@/lib/timeAgo';
 import { cn } from '@/lib/utils';
@@ -79,7 +80,7 @@ function VoterAvatar({ voter, className, style, fallbackClassName, fallbackStyle
     <Avatar className={cn('overflow-hidden', className)} style={style} title={name}>
       {profile.avatar
         ? <AnkhPicture picture={profile.avatar} className="size-full" />
-        : <AvatarFallback className={fallbackClassName} style={fallbackStyle}>{[...(profile.name?.trim() || '☥')][0]?.toUpperCase()}</AvatarFallback>}
+        : <AvatarFallback className={fallbackClassName} style={fallbackStyle}><AvatarInitial name={profile.name} id={voter} /></AvatarFallback>}
       {children}
     </Avatar>
   );

@@ -23,15 +23,16 @@ import { stripTrackingParamsInText } from '@/lib/trackingParams';
 
 import { useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
+import { useAnkhProfile } from '../hooks/useAnkhRecords';
 import { useNostrCopying, type Posted } from '../hooks/useNostrAccount';
 import { asText, type EmojiBody, type MediaBody, type RefBody } from '../lib/bodies';
 import { firstLink, postBody, type Written } from '../lib/compose';
 import { describeAnkhError } from '../lib/errors';
-import { ankhPath, personPath } from '../lib/paths';
+import { ankhPath, personPath, shortIdentity } from '../lib/paths';
 import { isRecord, type SubjectSource } from '../lib/subject';
 import { AnkhMedia } from './AnkhMedia';
 import { AnkhMentionAutocomplete } from './AnkhMentionAutocomplete';
-import { AnkhAvatar, useAnkhName } from './AnkhPerson';
+import { AnkhAvatar } from './AnkhPerson';
 import { AnkhQuote } from './AnkhRecordCard';
 import { AnkhText } from './AnkhText';
 
@@ -110,7 +111,9 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
   const { about, attach, attachCopy, customEmoji, post, comment, poll, edit: change } = useAnkhActions();
   const { copies, copy } = useNostrCopying();
   const [isPending, setIsPending] = useState(false);
-  const mentionText = `@${useAnkhName(mention)}`;
+  // A post keeps its text, so someone without a name is called by their identity in it.
+  const { profile: mentioned } = useAnkhProfile(mention);
+  const mentionText = `@${mentioned.name?.trim() || (mention ? shortIdentity(mention) : '')}`;
 
   // The same as Nostr's for the same thing, so that switching networks keeps the text.
   const draftKey = edit ? `compose-draft:edit:${uriOf(edit)}`

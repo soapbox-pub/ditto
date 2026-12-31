@@ -5,6 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { Search, UserRoundCheck, MessageSquare, FileText, Hash, Archive } from 'lucide-react';
 import * as nip19 from '@/lib/nip19';
 import { Input } from '@/components/ui/input';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { parseProfileImeta } from '@/lib/profileImeta';
@@ -688,7 +689,7 @@ function Nip05IdentifierItem({
       <Avatar shape={getAvatarShape(metadata)} className="size-10 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0]?.toUpperCase() || '?'}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">
@@ -733,7 +734,7 @@ function PubkeyIdentifierItem({
       <Avatar shape={getAvatarShape(metadata)} className="size-10 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0]?.toUpperCase() || '?'}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">
@@ -1045,7 +1046,7 @@ function ProfileItem({
         <Avatar shape={getAvatarShape(metadata)} className="size-10">
           <AvatarImage src={metadata.picture} imeta={parseProfileImeta(profile.event.tags, metadata)?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0]?.toUpperCase() || '?'}
+            <AvatarInitial name={displayName} id={profile.pubkey} />
           </AvatarFallback>
         </Avatar>
         {isFollowed && (

@@ -23,6 +23,7 @@ import { AudioPlayerProvider } from '@/contexts/AudioPlayerContext';
 import { AudioPlayerContext } from '@/contexts/audioPlayerContextDef';
 import { DittoLogo } from '@/components/DittoLogo';
 import { ThumbnailImage } from '@/components/ThumbnailImage';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -564,7 +565,7 @@ function PersonCard({ pubkey, variant = 'card', className, renderArt, subtitle, 
       >
         <Avatar className={cn('shrink-0', compact ? 'size-5' : lead ? 'size-9' : 'size-7')} shape={getAvatarShape(metadata)}>
           <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} alt="" />
-          <AvatarFallback className="bg-primary/15 text-xs text-primary">{name[0]?.toUpperCase()}</AvatarFallback>
+          <AvatarFallback className="bg-primary/15 text-xs text-primary"><AvatarInitial name={name} id={pubkey} /></AvatarFallback>
         </Avatar>
         <span className="min-w-0">
           <span className={cn('block truncate font-medium leading-tight', compact ? 'text-xs' : lead ? 'text-base font-semibold' : 'text-sm')}>{name}</span>
@@ -638,7 +639,7 @@ function Headline({ person, lead, selected, onToggle, onOpen }: {
     <div className="mt-2 flex items-center gap-2">
       <Avatar className="size-5 shrink-0" shape={getAvatarShape(metadata)}>
         <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} alt="" />
-        <AvatarFallback className="bg-primary/15 text-[10px] text-primary">{name[0]?.toUpperCase()}</AvatarFallback>
+        <AvatarFallback className="bg-primary/15 text-[10px] text-primary"><AvatarInitial name={name} id={person.pubkey} /></AvatarFallback>
       </Avatar>
       <button type="button" onClick={onOpen} className="min-w-0 truncate text-xs text-muted-foreground hover:text-foreground">{name}</button>
       <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -705,7 +706,7 @@ function ArticleSheet({ event, open, onClose, selected, onToggle }: {
           <div className="flex items-center gap-2 border-b border-border-subtle px-4 py-3 sidebar:pr-12">
             <Avatar className="size-8 shrink-0" shape={getAvatarShape(metadata)}>
               <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} alt="" />
-              <AvatarFallback className="bg-primary/15 text-xs text-primary">{name[0]?.toUpperCase()}</AvatarFallback>
+              <AvatarFallback className="bg-primary/15 text-xs text-primary"><AvatarInitial name={name} id={event.pubkey} /></AvatarFallback>
             </Avatar>
             <AdaptiveDialogTitle className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</AdaptiveDialogTitle>
             <AdaptiveDialogDescription className="sr-only">{event.tags.find(([n]) => n === 'title')?.[1]}</AdaptiveDialogDescription>
@@ -741,7 +742,7 @@ function PersonRow({ person, audio, selected, onToggle, onOpen }: {
         {words ? (
           <Avatar className="size-10 shrink-0" shape={getAvatarShape(metadata)}>
             <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} alt="" />
-            <AvatarFallback className="bg-primary/15 text-primary">{name[0]?.toUpperCase()}</AvatarFallback>
+            <AvatarFallback className="bg-primary/15 text-primary"><AvatarInitial name={name} id={person.pubkey} /></AvatarFallback>
           </Avatar>
         ) : (
           <div className="w-16 shrink-0">
@@ -755,7 +756,7 @@ function PersonRow({ person, audio, selected, onToggle, onOpen }: {
             {!words && (
               <Avatar className="size-5 shrink-0" shape={getAvatarShape(metadata)}>
                 <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} alt="" />
-                <AvatarFallback className="bg-primary/15 text-[10px] text-primary">{name[0]?.toUpperCase()}</AvatarFallback>
+                <AvatarFallback className="bg-primary/15 text-[10px] text-primary"><AvatarInitial name={name} id={person.pubkey} /></AvatarFallback>
               </Avatar>
             )}
             <span className="truncate text-sm font-semibold">{name}</span>
@@ -944,7 +945,7 @@ function PersonSheetBody({ pubkey, selected, onToggle }: { pubkey: string; selec
           <div className="relative mb-3 -mt-12 flex items-start justify-between">
             <Avatar shape={getAvatarShape(metadata)} className="size-24 border-4 border-background">
               <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} alt={name} />
-              <AvatarFallback className="bg-primary/20 text-2xl text-primary">{name[0]?.toUpperCase()}</AvatarFallback>
+              <AvatarFallback className="bg-primary/20 text-2xl text-primary"><AvatarInitial name={name} id={pubkey} /></AvatarFallback>
             </Avatar>
             <Button
               className={cn('mt-14 rounded-full font-bold motion-safe:active:scale-95', selected && 'border border-border bg-transparent text-foreground')}

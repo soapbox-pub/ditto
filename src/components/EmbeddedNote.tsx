@@ -5,6 +5,7 @@ import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Award, BarChart3, MessageSquareOff, Quote, Zap, Clock, ClipboardCheck } from 'lucide-react';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BrokenEventFallback } from '@/components/BrokenEventFallback';
@@ -808,7 +809,7 @@ function EmbeddedZapCard({ event, className, disableHoverCards }: { event: Nostr
               <Avatar shape={senderShape} className="size-5">
                 <AvatarImage src={senderMeta?.picture} imeta={sender.data?.imeta?.picture} alt={senderName} />
                 <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                  {senderName[0]?.toUpperCase()}
+                  <AvatarInitial name={senderName} id={senderPubkey} />
                 </AvatarFallback>
               </Avatar>
             </Link>
@@ -963,7 +964,7 @@ function EmbeddedOnchainZapCard({ event, className, disableHoverCards }: { event
             <Avatar shape={senderShape} className="size-5">
               <AvatarImage src={senderMeta?.picture} imeta={sender.data?.imeta?.picture} alt={senderName} />
               <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                {senderName[0]?.toUpperCase()}
+                <AvatarInitial name={senderName} id={senderPubkey} />
               </AvatarFallback>
             </Avatar>
           </Link>

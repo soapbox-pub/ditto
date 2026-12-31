@@ -6,6 +6,7 @@ import { useCloseOnBack } from '@/hooks/useCloseOnBack';
 import { usePresence } from '@/hooks/usePresence';
 import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { EmojifiedText } from '@/components/CustomEmoji';
@@ -534,7 +535,7 @@ function MobileNip05Item({
       <Avatar shape={getAvatarShape(metadata)} className="size-9 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0]?.toUpperCase() || '?'}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">
@@ -579,7 +580,7 @@ function MobilePubkeyItem({
       <Avatar shape={getAvatarShape(metadata)} className="size-9 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0]?.toUpperCase() || '?'}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">
@@ -869,7 +870,7 @@ function SearchProfileItem({
         <Avatar shape={getAvatarShape(metadata)} className="size-9">
           <AvatarImage src={metadata.picture} imeta={parseProfileImeta(profile.event.tags, metadata)?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0]?.toUpperCase() || '?'}
+            <AvatarInitial name={displayName} id={profile.pubkey} />
           </AvatarFallback>
         </Avatar>
         {isFollowed && (

@@ -5,18 +5,17 @@ import { FormattedMessage } from 'react-intl';
 import { cn } from '@/lib/utils';
 
 import type { AnkhSuggestion } from '../hooks/useAnkhSuggestions';
-import { useAnkhProfile } from '../hooks/useAnkhRecords';
 import { shortIdentity } from '../lib/paths';
-import { AnkhAvatar } from './AnkhPerson';
+import { AnkhAvatar, useAnkhName } from './AnkhPerson';
 import { AnkhIcon } from './AnkhIcon';
 
 function Person({ identity }: { identity: string }) {
-  const { profile } = useAnkhProfile(identity);
+  const name = useAnkhName(identity);
   return (
     <>
       <AnkhAvatar identity={identity} className="size-10" />
       <span className="min-w-0 flex-1">
-        <bdi className="block truncate text-sm font-semibold">{profile.name?.trim() || shortIdentity(identity)}</bdi>
+        <bdi className="block truncate text-sm font-semibold">{name}</bdi>
         <span className="block truncate text-xs text-muted-foreground">Ankh · {shortIdentity(identity)}</span>
       </span>
     </>

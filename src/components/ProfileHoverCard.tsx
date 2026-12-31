@@ -6,6 +6,7 @@ import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnchoredPopover } from '@/components/AnchoredPopover';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { FallbackImage } from '@/components/FallbackImage';
 import { getAvatarShape } from '@/lib/avatarShape';
@@ -82,7 +83,7 @@ function ProfileHoverCardBody({ pubkey }: { pubkey: string }) {
             <Avatar shape={avatarShape} className="size-16 border-3 border-background">
               <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
               <AvatarFallback className="bg-primary/20 text-primary text-lg">
-                {displayName[0]?.toUpperCase()}
+                <AvatarInitial name={displayName} id={pubkey} />
               </AvatarFallback>
             </Avatar>
           </Link>

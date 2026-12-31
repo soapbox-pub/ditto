@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { FormattedMessage, useIntl, type MessageDescriptor } from 'react-intl';
 import { Link } from 'react-router-dom';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,7 +40,7 @@ function CuratorAvatar({ pubkey }: { pubkey: string }) {
   return (
     <Avatar shape={getAvatarShape(metadata)} className="size-8 shrink-0">
       <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={name} />
-      <AvatarFallback className="bg-primary/20 text-primary text-xs">{name[0]?.toUpperCase() ?? '?'}</AvatarFallback>
+      <AvatarFallback className="bg-primary/20 text-primary text-xs"><AvatarInitial name={profileName(metadata)} id={pubkey} /></AvatarFallback>
     </Avatar>
   );
 }

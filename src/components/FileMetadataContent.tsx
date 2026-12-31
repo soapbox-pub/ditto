@@ -3,6 +3,7 @@ import { Download, FileIcon, Loader2 } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { NostrEvent } from '@nostrify/nostrify';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Button } from '@/components/ui/button';
 import { ImageGallery } from '@/components/ImageGallery';
 import { VideoPlayer } from '@/components/VideoPlayer';
@@ -79,7 +80,7 @@ function AudioFileContent({
         encryption={encryption}
         avatarUrl={metadata?.picture}
         avatarImeta={author.data?.imeta?.picture}
-        avatarFallback={displayName[0]?.toUpperCase() ?? '?'}
+        avatarFallback={<AvatarInitial name={displayName} id={event.pubkey} />}
         avatarShape={getAvatarShape(metadata)}
       />
       {description && <DescriptionCard text={description} />}

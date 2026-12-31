@@ -7,6 +7,7 @@ import { ActivityCard } from '@/components/ActivityCard';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { FollowUpdateBody } from '@/components/FollowUpdateBody';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthor } from '@/hooks/useAuthor';
@@ -66,7 +67,7 @@ export function FollowUpdateCard({
         <Avatar shape={avatarShape} className={iconSize}>
           <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0]?.toUpperCase()}
+            <AvatarInitial name={displayName} id={event.pubkey} />
           </AvatarFallback>
         </Avatar>
       </Link>

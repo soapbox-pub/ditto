@@ -4,6 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { LinkFooter } from '@/components/LinkFooter';
 import { useOpenPost } from '@/hooks/useOpenPost';
 import { X } from 'lucide-react';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -219,7 +220,7 @@ function HotPostCard({ event }: { event: NostrEvent }) {
         <Avatar shape={avatarShape} className="size-4">
           <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-[8px]">
-            {displayName[0]?.toUpperCase()}
+            <AvatarInitial name={displayName} id={event.pubkey} />
           </AvatarFallback>
         </Avatar>
         <span className="text-xs font-semibold truncate">
@@ -253,7 +254,7 @@ function LatestAccountCard({ event, onDismiss }: { event: NostrEvent; onDismiss:
         <Avatar shape={latestAvatarShape} className="size-10">
           <AvatarImage src={metadata.picture} imeta={parseProfileImeta(event.tags, metadata)?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0].toUpperCase()}
+            <AvatarInitial name={displayName} id={event.pubkey} />
           </AvatarFallback>
         </Avatar>
       </Link>

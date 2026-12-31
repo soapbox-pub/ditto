@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthor } from '@/hooks/useAuthor';
@@ -86,7 +87,7 @@ export function QuickLoginDialog({
               <Avatar shape={getAvatarShape(metadata)} className="size-20">
                 <AvatarImage src={picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                 <AvatarFallback className="text-xl">
-                  {displayName.slice(0, 2).toUpperCase()}
+                  <AvatarInitial name={profileName(metadata)} id={pubkey} letters={2} />
                 </AvatarFallback>
               </Avatar>
               <p className="text-lg font-semibold leading-none">{displayName}</p>

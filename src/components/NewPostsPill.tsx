@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { ArrowUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useNavHidden } from '@/contexts/LayoutContext';
 import { PageUnderlayContext } from '@/contexts/PageUnderlayContext';
@@ -107,7 +108,7 @@ export function NewPostsPill({ count: liveCount, authors: liveAuthors = [], onCl
                   >
                     <AvatarImage src={author?.metadata?.picture} imeta={author?.imeta?.picture} alt="" />
                     <AvatarFallback className="bg-primary-foreground/20 text-primary-foreground text-[10px]">
-                      {name[0]?.toUpperCase()}
+                      <AvatarInitial name={name} id={pk} />
                     </AvatarFallback>
                   </Avatar>
                 );

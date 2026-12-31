@@ -6,6 +6,7 @@ import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { NostrEvent } from '@nostrify/nostrify';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Button } from '@/components/ui/button';
@@ -114,7 +115,7 @@ export function TeamSoapboxCard({ className }: { className?: string }) {
                     <Avatar key={pk} shape={shape} className="size-8 ring-2 ring-background">
                       <AvatarImage src={member?.metadata?.picture} imeta={member?.imeta?.picture} alt={name} />
                       <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                        {name[0]?.toUpperCase()}
+                        <AvatarInitial name={name} id={pk} />
                       </AvatarFallback>
                     </Avatar>
                   );

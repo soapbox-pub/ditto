@@ -13,6 +13,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { isValidBlurhash } from '@/lib/blurhash';
 import { BLANK_POSTER } from '@/lib/blankPoster';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Lightbox, LOADING_SENTINEL } from '@/components/ImageGallery';
@@ -133,7 +134,7 @@ function AudioThumb({ pubkey }: { pubkey: string }) {
       </div>
       <Avatar shape={avatarShape} className="size-12 relative ring-2 ring-primary/40">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={name} />
-        <AvatarFallback className="text-base">{name[0]?.toUpperCase()}</AvatarFallback>
+        <AvatarFallback className="text-base"><AvatarInitial name={name} id={pubkey} /></AvatarFallback>
       </Avatar>
     </div>
   );

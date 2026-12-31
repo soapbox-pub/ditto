@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 import { Check, ExternalLink } from 'lucide-react';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { getAvatarShape } from '@/lib/avatarShape';
@@ -153,7 +154,7 @@ export function ZapSuccessScreen({
         <Avatar shape={avatarShape} className="size-8 shrink-0">
           <AvatarImage src={metadata?.picture} imeta={author?.imeta?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-xs">
-            {displayName[0]?.toUpperCase()}
+            <AvatarInitial name={displayName} id={recipientPubkey} />
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0 text-left">

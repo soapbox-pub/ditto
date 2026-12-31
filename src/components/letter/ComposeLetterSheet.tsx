@@ -35,6 +35,7 @@ import { LetterStickers } from './LetterStickers';
 import { StickerPicker } from './StickerPicker';
 import { DrawingCanvas } from './DrawingCanvas';
 import { ProfileSearchDropdown } from '@/components/ProfileSearchDropdown';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { StationeryBackground } from './StationeryBackground';
 import { SendAnimation } from './SendAnimation';
@@ -105,7 +106,7 @@ function SelectedRecipient({ pubkey, onClear }: { pubkey: string; onClear?: () =
       <Avatar className="size-6 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/15 text-[10px] font-bold text-primary">
-          {displayName[0]?.toUpperCase() || '?'}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <span className="text-base font-medium truncate">{displayName}</span>

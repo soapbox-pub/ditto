@@ -25,6 +25,7 @@ import { NoteCard } from '@/components/NoteCard';
 import { containsBlockedTerm } from '@/lib/blockedTerms';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { NewPostsPill } from '@/components/NewPostsPill';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { parseProfileImeta } from '@/lib/profileImeta';
@@ -1051,7 +1052,7 @@ function AccountItem({ profile, isFollowed }: { profile: { pubkey: string; metad
         <Avatar shape={profileAvatarShape} className="size-11">
           <AvatarImage src={metadata?.picture} imeta={parseProfileImeta(tags, metadata)?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0]?.toUpperCase() || '?'}
+            <AvatarInitial name={displayName} id={profile.pubkey} />
           </AvatarFallback>
         </Avatar>
         {isFollowed && (
@@ -1142,7 +1143,7 @@ function FollowItem({ pubkey }: { pubkey: string }) {
         <Avatar shape={avatarShape} className="size-11">
           <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0]?.toUpperCase() || '?'}
+            <AvatarInitial name={displayName} id={pubkey} />
           </AvatarFallback>
         </Avatar>
         <span

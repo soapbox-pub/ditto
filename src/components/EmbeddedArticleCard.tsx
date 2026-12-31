@@ -5,6 +5,7 @@ import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { FileText, Clock } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
@@ -138,7 +139,7 @@ export function EmbeddedArticleCard({ event, className, disableHoverCards, hideA
                   <Avatar shape={avatarShape} className="size-5 shrink-0">
                     <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                     <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                      {displayName[0]?.toUpperCase()}
+                      <AvatarInitial name={displayName} id={event.pubkey} />
                     </AvatarFallback>
                   </Avatar>
                   <span className="font-medium text-muted-foreground truncate">

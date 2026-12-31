@@ -23,6 +23,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { Lock, Mail } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { useAuthor } from '@/hooks/useAuthor';
@@ -116,7 +117,7 @@ function SealAvatar({ pubkey }: { pubkey: string }) {
         <Avatar shape={avatarShape} className="size-12 ring-2 ring-amber-900/30 shadow-lg">
           <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
           <AvatarFallback className="bg-amber-900/20 text-amber-900 text-sm font-bold">
-            {displayName[0]?.toUpperCase()}
+            <AvatarInitial name={displayName} id={pubkey} />
           </AvatarFallback>
         </Avatar>
       </Link>
@@ -513,7 +514,7 @@ export function EncryptedLetterCompact({ event, className }: EncryptedLetterComp
                   <Avatar shape={avatarShape} className="size-5">
                     <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                     <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                      {displayName[0]?.toUpperCase()}
+                      <AvatarInitial name={displayName} id={event.pubkey} />
                     </AvatarFallback>
                   </Avatar>
                 </Link>

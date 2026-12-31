@@ -1,5 +1,6 @@
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -30,7 +31,7 @@ export function ZapRecipientRow({ pubkey, className }: { pubkey: string; classNa
       ) : (
         <Avatar shape={getAvatarShape(metadata)} className="size-9 shrink-0">
           <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={name} />
-          <AvatarFallback className="bg-primary/20 text-primary text-sm">{name[0]?.toUpperCase() || '?'}</AvatarFallback>
+          <AvatarFallback className="bg-primary/20 text-primary text-sm"><AvatarInitial name={name} id={pubkey} /></AvatarFallback>
         </Avatar>
       )}
       <div className="min-w-0 flex-1">

@@ -15,6 +15,7 @@ import { NoTabsEmptyState } from '@/components/NoTabsEmptyState';
 import { ProfileTabBar, type ProfileTabItem } from '@/components/ProfileTabBar';
 import { OwnProfileTheme, VisitedProfileTheme } from '@/components/ProfileTheme';
 import { StatusBubble } from '@/components/UserStatus';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -80,7 +81,7 @@ function NostrPersonRow({ pubkey, onSelect }: { pubkey: string; onSelect: () => 
     <Link to={`/${nip19.npubEncode(pubkey)}`} onClick={onSelect} className="flex items-center gap-3 px-4 py-3 border-b border-border-subtle hover:bg-secondary/30 transition-colors focus-visible:outline-none focus-visible:bg-secondary/60">
       <Avatar shape={getAvatarShape(data?.metadata)} className="size-11">
         <AvatarImage src={data?.metadata?.picture} imeta={data?.imeta?.picture} alt={name} />
-        <AvatarFallback className="bg-primary/20 text-primary text-sm">{name[0]?.toUpperCase()}</AvatarFallback>
+        <AvatarFallback className="bg-primary/20 text-primary text-sm"><AvatarInitial name={name} id={pubkey} /></AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
         <p className="font-bold text-[15px] truncate"><EmojifiedText tags={data?.event?.tags ?? []}>{name}</EmojifiedText></p>

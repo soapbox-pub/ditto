@@ -168,6 +168,7 @@ import { VanishCardCompact } from "@/components/VanishEventContent";
 import { SoftwareAppContent } from "@/components/SoftwareAppContent";
 import { SoftwareReleaseContent, SoftwareAssetContent } from "@/components/SoftwareReleaseContent";
 import { AppHandlerContent } from "@/components/AppHandlerContent";
+import { AvatarInitial } from "@/components/AvatarInitial";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getAvatarShape } from "@/lib/avatarShape";
 import { isBadgeSetEvent, isProfileBadgesEvent } from "@/lib/badgeUtils";
@@ -1033,7 +1034,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
         <Avatar shape={avatarShape} className={threaded || threadedLast ? "size-10" : "size-11"}>
           <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
           <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            {displayName[0]?.toUpperCase()}
+            <AvatarInitial name={displayName} id={event.pubkey} />
           </AvatarFallback>
         </Avatar>
         {/* Birthday party hat — perched on the author's avatar all day.
@@ -1340,7 +1341,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
                 <Avatar shape={zapSenderShape} className="size-11">
                   <AvatarImage src={zapSenderMeta?.picture} imeta={zapSender.data?.imeta?.picture} alt={zapSenderName} />
                   <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                    {zapSenderName[0]?.toUpperCase()}
+                    <AvatarInitial name={zapSenderName} id={zapSenderPubkey} />
                   </AvatarFallback>
                 </Avatar>
               </Link>
@@ -1456,7 +1457,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
                 <Avatar shape={recipientShape} className="size-11">
                   <AvatarImage src={recipientMeta?.picture} imeta={recipient.data?.imeta?.picture} alt={recipientName} />
                   <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                    {recipientName[0]?.toUpperCase()}
+                    <AvatarInitial name={recipientName} id={profileZapRecipient} />
                   </AvatarFallback>
                 </Avatar>
               </Link>
@@ -1654,7 +1655,7 @@ const NoteCardImpl = memo(function NoteCardImpl({
             <Link to={profileUrl} className="shrink-0" onClick={(e) => e.stopPropagation()}>
               <Avatar shape={avatarShape} className={iconSize}>
                 <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-                <AvatarFallback className="bg-primary/20 text-primary text-sm">{displayName[0]?.toUpperCase()}</AvatarFallback>
+                <AvatarFallback className="bg-primary/20 text-primary text-sm"><AvatarInitial name={displayName} id={event.pubkey} /></AvatarFallback>
               </Avatar>
             </Link>
           </ProfileHoverCard>

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getAvatarShape } from '@/lib/avatarShape';
@@ -41,7 +42,7 @@ export function ProfileCard({ pubkey, subtitle, className }: ProfileCardProps) {
       <Avatar shape={avatarShape} className="size-20 border-2 border-border group-hover:border-primary/40 transition-colors">
         <AvatarImage src={sanitizeUrl(metadata?.picture)} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-lg font-semibold">
-          {displayName[0]?.toUpperCase()}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <p className="text-sm font-medium truncate mt-2 text-center w-full group-hover:text-primary transition-colors">

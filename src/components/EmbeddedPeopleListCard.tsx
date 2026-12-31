@@ -4,6 +4,7 @@ import { Users, PartyPopper, UserCheck } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useIntl } from 'react-intl';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { EmbeddedCardShell } from '@/components/EmbeddedCardShell';
@@ -118,7 +119,7 @@ export function EmbeddedPeopleListCard({ event, className, disableHoverCards }: 
                 >
                   <AvatarImage src={member?.metadata?.picture} imeta={member?.imeta?.picture} alt={name} />
                   <AvatarFallback className="bg-primary/20 text-primary text-[9px]">
-                    {name[0]?.toUpperCase()}
+                    <AvatarInitial name={name} id={pk} />
                   </AvatarFallback>
                 </Avatar>
               );

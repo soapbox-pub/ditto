@@ -25,6 +25,7 @@ import { RepostIcon } from "@/components/icons/RepostIcon";
 import { KindInfoButton } from "@/components/KindInfoButton";
 import { NoteMoreMenu } from "@/components/NoteMoreMenu";
 import { ProfileHoverCard } from "@/components/ProfileHoverCard";
+import { AvatarInitial } from "@/components/AvatarInitial";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -588,7 +589,7 @@ export function VineCard({
 								>
 									<AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
 									<AvatarFallback className="bg-primary/80 text-white text-sm font-bold">
-										{displayName[0]?.toUpperCase()}
+										<AvatarInitial name={displayName} id={event.pubkey} />
 									</AvatarFallback>
 								</Avatar>
 							)}

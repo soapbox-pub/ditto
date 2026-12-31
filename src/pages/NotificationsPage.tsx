@@ -12,6 +12,7 @@ import { PullToRefresh } from '@/components/PullToRefresh';
 import { useAppContext } from '@/hooks/useAppContext';
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { NoteCard } from '@/components/NoteCard';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
@@ -729,7 +730,7 @@ function ActorAvatar({ pubkey }: { pubkey: string }) {
       >
         <Avatar className={cn("size-7", !isEmojiShape && "ring-2 ring-background")} shape={shape}>
           {metadata?.picture && <AvatarImage src={metadata.picture} imeta={author.data?.imeta?.picture} alt={name} />}
-          <AvatarFallback className="text-[10px]">{name.slice(0, 2).toUpperCase()}</AvatarFallback>
+          <AvatarFallback className="text-[10px]"><AvatarInitial name={name} id={pubkey} letters={2} /></AvatarFallback>
         </Avatar>
       </Link>
     </ProfileHoverCard>
@@ -990,7 +991,7 @@ function ZapRecipientCard({
               <Avatar shape={recipientShape} className="size-11">
                 <AvatarImage src={recipientMeta?.picture} imeta={recipient.data?.imeta?.picture} alt={recipientName} />
                 <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                  {recipientName[0]?.toUpperCase()}
+                  <AvatarInitial name={recipientName} id={recipientPubkey} />
                 </AvatarFallback>
               </Avatar>
             </Link>

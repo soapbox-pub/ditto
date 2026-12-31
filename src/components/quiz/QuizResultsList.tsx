@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Users } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthor } from '@/hooks/useAuthor';
@@ -139,7 +140,7 @@ function ResultRow({ event }: { event: NostrEvent }) {
       <Avatar shape={getAvatarShape(metadata)} className="size-8 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-xs text-primary">
-          {displayName.slice(0, 2).toUpperCase()}
+          <AvatarInitial name={displayName} id={event.pubkey} letters={2} />
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">

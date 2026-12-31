@@ -12,6 +12,7 @@ import { useAuthor } from '@/hooks/useAuthor';
 import { useBlossomServers } from '@/hooks/useBlossomFallback';
 import { NoteContent } from '@/components/NoteContent';
 import { PollView, type PollVote, type VoterAvatarProps } from '@/components/PollView';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { VerifiedNip05Text } from '@/components/Nip05Badge';
@@ -146,7 +147,7 @@ function VoterAvatar({ voter, className, style, fallbackClassName, fallbackStyle
   return (
     <Avatar shape={getAvatarShape(metadata)} className={className} style={style} title={name}>
       <AvatarImage src={metadata?.picture} imeta={author?.imeta?.picture} alt={name} />
-      <AvatarFallback className={fallbackClassName} style={fallbackStyle}>{name[0]?.toUpperCase()}</AvatarFallback>
+      <AvatarFallback className={fallbackClassName} style={fallbackStyle}><AvatarInitial name={name} id={voter} /></AvatarFallback>
       {children}
     </Avatar>
   );
@@ -176,7 +177,7 @@ function VoterRow({ vote, labels }: { vote: PollVote; labels: string[] }) {
       <Avatar shape={avatarShape} className="size-10 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={authorData?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0].toUpperCase()}
+          <AvatarInitial name={displayName} id={vote.voter} />
         </AvatarFallback>
       </Avatar>
 

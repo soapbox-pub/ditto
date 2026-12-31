@@ -23,6 +23,7 @@ import { formatTime } from '@/lib/formatTime';
 import { formatNumber } from '@/lib/formatNumber';
 import { useFormatMoney } from '@/hooks/useFormatMoney';
 import { cn } from '@/lib/utils';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 
@@ -145,7 +146,7 @@ function TrackDetail({ event }: { event: NostrEvent }) {
             <Link to={profileUrl} className="flex items-center gap-2 group" onClick={(e) => e.stopPropagation()}>
               <Avatar shape={avatarShape} className="size-6">
                 <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-                <AvatarFallback className="bg-primary/20 text-primary text-[10px]">{displayName[0]?.toUpperCase()}</AvatarFallback>
+                <AvatarFallback className="bg-primary/20 text-primary text-[10px]"><AvatarInitial name={displayName} id={event.pubkey} /></AvatarFallback>
               </Avatar>
               <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">{displayName}</span>
             </Link>
@@ -451,7 +452,7 @@ function PlaylistDetail({ event }: { event: NostrEvent }) {
           <Link to={profileUrl} className="flex items-center gap-2 group">
             <Avatar shape={avatarShape} className="size-6">
               <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-              <AvatarFallback className="bg-primary/20 text-primary text-[10px]">{displayName[0]?.toUpperCase()}</AvatarFallback>
+              <AvatarFallback className="bg-primary/20 text-primary text-[10px]"><AvatarInitial name={displayName} id={event.pubkey} /></AvatarFallback>
             </Avatar>
             <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">{displayName}</span>
           </Link>

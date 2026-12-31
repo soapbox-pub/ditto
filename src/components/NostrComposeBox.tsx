@@ -10,6 +10,7 @@ import { uriOf, type AnkhRecord } from '@ankh/ref/record';
 import { useFindNostrCopy } from '@/ankh/hooks/useNostrCopies';
 import { isRecord } from '@/ankh/lib/subject';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { PartyHat } from '@/components/BirthdayRain';
 import { isBirthdayToday, parseBirthdayFromContent } from '@/lib/birthday';
@@ -567,7 +568,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
               <Avatar shape={avatarShape} className="size-12">
                 <AvatarImage src={metadata?.picture} imeta={userImeta?.picture} alt={metadata?.name} />
                 <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                  {(profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' }))[0]?.toUpperCase() ?? '?'}
+                  <AvatarInitial name={profileName(metadata)} id={user?.pubkey} />
                 </AvatarFallback>
               </Avatar>
               {/* Birthday party hat — perched on the current user's avatar

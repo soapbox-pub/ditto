@@ -9,6 +9,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 const BlobbiStateCard = lazy(() => import('@/components/BlobbiStateCard').then(m => ({ default: m.BlobbiStateCard })));
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -489,7 +490,7 @@ export function EmbeddedProfileBadgesCard({ event, className }: { event: NostrEv
                 <Avatar shape={avatarShape} className="size-5">
                   <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                   <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                    {displayName[0]?.toUpperCase()}
+                    <AvatarInitial name={displayName} id={event.pubkey} />
                   </AvatarFallback>
                 </Avatar>
               </Link>

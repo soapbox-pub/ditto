@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { Play, Pause, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -26,8 +26,8 @@ interface AudioVisualizerProps {
   avatarUrl?: string;
   /** The kind 0's imeta for `avatarUrl` (`author.data?.imeta?.picture`). */
   avatarImeta?: ImetaEntry;
-  /** Fallback display letter for the avatar */
-  avatarFallback?: string;
+  /** What the avatar shows without a picture, such as an `AvatarInitial`. */
+  avatarFallback?: ReactNode;
   /** Avatar mask shape, forwarded from the author's profile metadata */
   avatarShape?: AvatarShape;
   className?: string;
@@ -365,7 +365,7 @@ function AudioVisualizerInner({
               />
             ) : (
               <Avatar className="size-20 border-2 border-white/20" shape={avatarShape}>
-                <AvatarImage src={avatarUrl} imeta={avatarImeta} alt={avatarFallback} />
+                <AvatarImage src={avatarUrl} imeta={avatarImeta} alt="" />
                 <AvatarFallback className="bg-primary/20 text-primary text-2xl font-semibold">
                   {avatarFallback}
                 </AvatarFallback>

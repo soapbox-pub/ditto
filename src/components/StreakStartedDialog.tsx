@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { FallbackImage } from '@/components/FallbackImage';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -82,7 +83,7 @@ function StreakStartedBody({ pubkey, onClose }: { pubkey: string; onClose: () =>
               <Avatar shape={getAvatarShape(metadata)} className="size-20 border-3 border-card">
                 <AvatarImage src={metadata?.picture} imeta={imeta?.picture} alt={displayName} />
                 <AvatarFallback className="bg-primary/20 text-2xl text-primary">
-                  {displayName[0]?.toUpperCase()}
+                  <AvatarInitial name={displayName} id={pubkey} />
                 </AvatarFallback>
               </Avatar>
             </Link>

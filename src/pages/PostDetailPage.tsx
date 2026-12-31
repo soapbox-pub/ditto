@@ -96,6 +96,7 @@ import { ThreadedReplyList, FlatThreadedReplyList, CollapsedFloodReplies } from 
 import { useThreadFocus } from "@/hooks/useThreadFocus";
 import { formatFullDate } from "@/lib/formatFullDate";
 import { nostrAnswersToAnkh, withAnkhReplies, type NostrReplyNode, type ReplyNode } from "@/lib/replyTree";
+import { AvatarInitial } from "@/components/AvatarInitial";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PartyHat } from "@/components/BirthdayRain";
 import { isBirthdayToday, parseBirthdayFromContent } from "@/lib/birthday";
@@ -683,7 +684,7 @@ function AuthorHintRow({ pubkey }: { pubkey: string }) {
             <Avatar shape={avatarShape} className="size-6 shrink-0">
               <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
               <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                {displayName[0]?.toUpperCase()}
+                <AvatarInitial name={displayName} id={pubkey} />
               </AvatarFallback>
             </Avatar>
             <span className="text-xs font-medium group-hover:underline truncate">
@@ -2160,7 +2161,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
                           alt={displayName}
                         />
                         <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                          {displayName[0]?.toUpperCase()}
+                          <AvatarInitial name={displayName} id={event.pubkey} />
                         </AvatarFallback>
                       </Avatar>
                     </Link>
@@ -2260,7 +2261,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
                           alt={displayName}
                         />
                         <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                          {displayName[0]?.toUpperCase()}
+                          <AvatarInitial name={displayName} id={event.pubkey} />
                         </AvatarFallback>
                       </Avatar>
                     </Link>
@@ -2344,7 +2345,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
                           <Avatar shape={zapSenderShape} className="size-6">
                             <AvatarImage src={zapSenderMeta?.picture} imeta={zapSenderAuthor.data?.imeta?.picture} alt={zapSenderDisplayName} />
                             <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                              {zapSenderDisplayName[0]?.toUpperCase()}
+                              <AvatarInitial name={zapSenderDisplayName} id={zapSenderPubkeyRaw} />
                             </AvatarFallback>
                           </Avatar>
                         </Link>
@@ -2427,7 +2428,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
                     <Avatar shape={avatarShape} className="size-6">
                       <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                       <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                        {displayName[0]?.toUpperCase()}
+                        <AvatarInitial name={displayName} id={event.pubkey} />
                       </AvatarFallback>
                     </Avatar>
                   </Link>
@@ -2647,7 +2648,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
                 <Link to={profileUrl} className="shrink-0">
                   <Avatar shape={avatarShape} className="size-10">
                     <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-                    <AvatarFallback className="bg-primary/20 text-primary text-sm">{displayName[0]?.toUpperCase()}</AvatarFallback>
+                    <AvatarFallback className="bg-primary/20 text-primary text-sm"><AvatarInitial name={displayName} id={event.pubkey} /></AvatarFallback>
                   </Avatar>
                 </Link>
               </ProfileHoverCard>
@@ -2772,7 +2773,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
                     <Avatar shape={avatarShape} className="size-11">
                       <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                       <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                        {displayName[0].toUpperCase()}
+                        <AvatarInitial name={displayName} id={event.pubkey} />
                       </AvatarFallback>
                     </Avatar>
                     {/* Birthday party hat — perched on the author's avatar all day. */}

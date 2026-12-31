@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { NostrEvent, NostrMetadata } from '@nostrify/nostrify';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Badge } from '@/components/ui/badge';
@@ -143,7 +144,7 @@ function PersonRow({ pubkey, label, size = 'md' }: { pubkey: string; label?: str
       <Avatar shape={avatarShape} className={cn(avatarCls, 'ring-2 ring-background')}>
         <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} />
         <AvatarFallback className={cn('bg-muted text-muted-foreground', fallbackCls)}>
-          {name.charAt(0).toUpperCase()}
+          <AvatarInitial name={name} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">

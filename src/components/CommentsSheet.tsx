@@ -16,6 +16,7 @@ import { useAuthor } from '@/hooks/useAuthor';
 import { useProfileUrl } from '@/hooks/useProfileUrl';
 import { getDisplayName } from '@/lib/getDisplayName';
 import { timeAgo } from '@/lib/timeAgo';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -82,7 +83,7 @@ function CommentRow({ event }: { event: NostrEvent }) {
             <Avatar shape={avatarShape} className="size-7">
               <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
               <AvatarFallback className="text-[10px] bg-primary/20 text-primary">
-                {displayName[0]?.toUpperCase()}
+                <AvatarInitial name={displayName} id={event.pubkey} />
               </AvatarFallback>
             </Avatar>
           )}

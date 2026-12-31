@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { ChevronRight, Users } from 'lucide-react';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthor } from '@/hooks/useAuthor';
@@ -114,7 +115,7 @@ function MiniAvatar({ pubkey }: { pubkey: string }) {
     <Avatar shape={getAvatarShape(metadata)} className="size-5 border-2 border-background shrink-0">
       <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
       <AvatarFallback className="bg-primary/20 text-primary text-[8px]">
-        {displayName[0]?.toUpperCase()}
+        <AvatarInitial name={displayName} id={pubkey} />
       </AvatarFallback>
     </Avatar>
   );

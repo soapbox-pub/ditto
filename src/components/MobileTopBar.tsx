@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import { DittoLogo } from '@/components/DittoLogo';
 import { EmojifiedText } from '@/components/CustomEmoji';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { BarsStaggeredIcon } from '@/components/icons/BarsStaggeredIcon';
 import { useAuthor } from '@/hooks/useAuthor';
@@ -108,7 +109,7 @@ function TopBarTitle({ pubkey, visible }: { pubkey: string; visible: boolean }) 
       <Avatar shape={getAvatarShape(metadata)} className="size-6 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt="" />
         <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-          {name[0]?.toUpperCase()}
+          <AvatarInitial name={name} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <span className="text-sm font-bold truncate">

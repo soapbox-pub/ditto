@@ -16,6 +16,7 @@ import { Search, Loader2, Plus, UserPlus, Users, Check, X } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Button } from '@/components/ui/button';
@@ -311,7 +312,7 @@ function MemberRow({ pubkey, metadata, pictureImeta, isMember, isPending, isSele
       <Avatar shape={getAvatarShape(metadata)} className="size-9 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={pictureImeta} alt={name} />
         <AvatarFallback className="bg-primary/20 text-primary text-xs">
-          {name[0]?.toUpperCase()}
+          <AvatarInitial name={name} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Palette, Copy, Pencil } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Button } from '@/components/ui/button';
@@ -65,7 +66,7 @@ export function ThemeUpdateCard({ event }: ThemeUpdateCardProps) {
           <Avatar shape={avatarShape} className="size-10">
             <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
             <AvatarFallback className="bg-primary/20 text-primary text-sm">
-              {displayName[0]?.toUpperCase()}
+              <AvatarInitial name={displayName} id={event.pubkey} />
             </AvatarFallback>
           </Avatar>
         </Link>
@@ -117,7 +118,7 @@ export function ThemeUpdateCard({ event }: ThemeUpdateCardProps) {
               className="size-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
               style={{ backgroundColor: hexColors.primary, color: hexColors.background }}
             >
-              {displayName[0]?.toUpperCase()}
+              <AvatarInitial name={displayName} />
             </div>
             <div className="min-w-0">
               <span className="text-xs font-semibold block truncate" style={{ color: hexColors.foreground }}>

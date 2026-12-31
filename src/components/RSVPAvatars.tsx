@@ -1,6 +1,7 @@
 import { profileName } from '@/lib/getDisplayName';
 import type { NostrMetadata } from '@nostrify/nostrify';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -26,7 +27,6 @@ function RSVPAvatar({ pubkey, size = 'sm' }: { pubkey: string; size?: AvatarSize
   const avatarShape = getAvatarShape(metadata);
 
   const displayName = profileName(metadata) || 'Anonymous';
-  const initial = displayName.charAt(0).toUpperCase();
 
   return (
     <Tooltip>
@@ -34,7 +34,7 @@ function RSVPAvatar({ pubkey, size = 'sm' }: { pubkey: string; size?: AvatarSize
         <Avatar shape={avatarShape} className={cn(sizeClasses[size], 'ring-2 ring-background')}>
           <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} />
           <AvatarFallback className="bg-muted text-muted-foreground">
-            {initial}
+            <AvatarInitial name={displayName} id={pubkey} />
           </AvatarFallback>
         </Avatar>
       </TooltipTrigger>

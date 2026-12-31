@@ -9,6 +9,7 @@ import { EmojifiedText } from "@/components/CustomEmoji";
 import { EmbeddedNote } from "@/components/EmbeddedNote";
 import { NoteContent } from "@/components/NoteContent";
 import { ProfileHoverCard } from "@/components/ProfileHoverCard";
+import { AvatarInitial } from "@/components/AvatarInitial";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthor } from "@/hooks/useAuthor";
@@ -119,7 +120,7 @@ function PersonChip({ pubkey }: { pubkey: string }) {
         <Avatar shape={getAvatarShape(meta)} className="size-6 shrink-0">
           <AvatarImage src={meta?.picture} imeta={author.data?.imeta?.picture} alt={name} />
           <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-            {name[0]?.toUpperCase()}
+            <AvatarInitial name={name} id={pubkey} />
           </AvatarFallback>
         </Avatar>
         <span className="truncate">

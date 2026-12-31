@@ -18,6 +18,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { Heart } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -162,7 +163,7 @@ function LovedNameRow({ pubkey, compact }: { pubkey: string; compact?: boolean }
               >
                 <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                 <AvatarFallback className="bg-[#E74C3C]/15 text-[#A93226] text-xs font-bold">
-                  {displayName[0]?.toUpperCase()}
+                  <AvatarInitial name={displayName} id={pubkey} />
                 </AvatarFallback>
               </Avatar>
             </Link>
@@ -448,7 +449,7 @@ export function LoveListCompact({ event, className }: LoveListCompactProps) {
                   <Avatar shape={avatarShape} className="size-5">
                     <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                     <AvatarFallback className="bg-[#E74C3C]/15 text-[#A93226] text-[10px]">
-                      {displayName[0]?.toUpperCase()}
+                      <AvatarInitial name={displayName} id={event.pubkey} />
                     </AvatarFallback>
                   </Avatar>
                 </Link>

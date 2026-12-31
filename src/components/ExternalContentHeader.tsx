@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { BookOpen, Bird, Droplets, ExternalLink, FileText, Globe, MapPin, MessageCircle, Package, Play, Repeat2, Share2, Stars, User, Users, Wind } from 'lucide-react';
 import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { FallbackImage } from '@/components/FallbackImage';
 import { getAvatarShape } from '@/lib/avatarShape';
@@ -1255,7 +1256,7 @@ export function ProfilePreview({ pubkey }: { pubkey: string }) {
       <Avatar shape={avatarShape} className="size-12 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary">
-          <User className="size-5" />
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
 

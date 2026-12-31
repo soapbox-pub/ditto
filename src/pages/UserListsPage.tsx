@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { cn } from '@/lib/utils';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Button } from '@/components/ui/button';
@@ -52,7 +53,7 @@ function MiniAvatar({ pubkey }: { pubkey: string }) {
     <Avatar shape={avatarShape} className="size-7 border-2 border-background shrink-0">
       <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
       <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-        {displayName[0]?.toUpperCase()}
+        <AvatarInitial name={displayName} id={pubkey} />
       </AvatarFallback>
     </Avatar>
   );

@@ -7,6 +7,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 
 import { MenuDivider } from '@/components/ActionMenu';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useLoggedInAccounts } from '@/hooks/useLoggedInAccounts';
 import { getAvatarShape } from '@/lib/avatarShape';
@@ -71,7 +72,7 @@ function NostrAccountRows({ onDone }: { onDone: () => void }) {
           >
             <Avatar shape={getAvatarShape(account.metadata)} className="size-9 shrink-0">
               <AvatarImage src={account.metadata.picture} imeta={account.imeta?.picture} alt={name} />
-              <AvatarFallback className="bg-primary/20 text-primary text-xs">{name.charAt(0).toUpperCase()}</AvatarFallback>
+              <AvatarFallback className="bg-primary/20 text-primary text-xs"><AvatarInitial name={name} id={account.pubkey} /></AvatarFallback>
             </Avatar>
             <span className="flex min-w-0 flex-col">
               <bdi className="truncate font-medium">{name}</bdi>

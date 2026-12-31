@@ -8,6 +8,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmojifiedText } from '@/components/CustomEmoji';
@@ -170,7 +171,7 @@ function MusicCard({ event }: { event: NostrEvent }) {
           <Avatar shape={avatarShape} className="size-4">
             <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
             <AvatarFallback className="bg-primary/20 text-primary text-[8px]">
-              {displayName[0]?.toUpperCase()}
+              <AvatarInitial name={displayName} id={event.pubkey} />
             </AvatarFallback>
           </Avatar>
           <span className="text-xs font-semibold truncate">

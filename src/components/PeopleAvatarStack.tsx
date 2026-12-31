@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getAvatarShape } from '@/lib/avatarShape';
@@ -92,7 +93,7 @@ export function PeopleAvatarStack({
                   >
                     <AvatarImage src={member?.metadata?.picture} imeta={member?.imeta?.picture} alt={displayName} />
                     <AvatarFallback className={cn('bg-primary/20 text-primary', fallbackTextClasses[size])}>
-                      {displayName[0]?.toUpperCase()}
+                      <AvatarInitial name={displayName} id={pk} />
                     </AvatarFallback>
                   </Avatar>
                 </Link>

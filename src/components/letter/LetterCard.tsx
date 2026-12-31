@@ -2,6 +2,7 @@ import { profileName } from '@/lib/getDisplayName';
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import * as nip19 from '@/lib/nip19';
 import { Mail, MailOpen, Loader2, Lock, MoreHorizontal, Link2, Trash2, Braces } from 'lucide-react';
 import { useAuthor } from '@/hooks/useAuthor';
@@ -189,8 +190,8 @@ export function LetterCard({ letter, mode }: LetterCardProps) {
               {avatar ? (
                 <FallbackImage src={avatar} imeta={author.data?.imeta?.picture} alt="" className="w-9 h-9 rounded-full object-cover ring-2 ring-background shrink-0" decoding="async" />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold text-secondary-foreground shrink-0">
-                  {displayName.charAt(0).toUpperCase()}
+                <div className="relative overflow-hidden w-9 h-9 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold text-secondary-foreground shrink-0">
+                  <AvatarInitial name={displayName} id={otherPubkey} />
                 </div>
               )}
               <div className="flex-1 min-w-0 leading-none pt-1">

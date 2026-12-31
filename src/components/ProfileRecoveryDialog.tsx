@@ -6,6 +6,7 @@ import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import type { NostrEvent, NostrFilter, NostrMetadata } from '@nostrify/nostrify';
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { parseProfileImeta } from '@/lib/profileImeta';
@@ -74,7 +75,7 @@ function ProfileAvatar({ event }: { event: NostrEvent }) {
         <AvatarImage src={metadata.picture} imeta={parseProfileImeta(event.tags, metadata)?.picture} alt={displayName} />
       ) : null}
       <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-        {displayName[0]?.toUpperCase()}
+        <AvatarInitial name={displayName} id={event.pubkey} />
       </AvatarFallback>
     </Avatar>
   );

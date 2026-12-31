@@ -1,6 +1,8 @@
 import { memo, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X, Download, Loader2, Share2 } from 'lucide-react';
+import { AvatarInitial } from '@/components/AvatarInitial';
+import { profileName } from '@/lib/getDisplayName';
 import { BlurhashPlaceholder } from '@/components/BlurhashPlaceholder';
 import { useIntl } from 'react-intl';
 import { Capacitor } from '@capacitor/core';
@@ -1237,10 +1239,8 @@ function LightboxSlot({
   onSwipeBlocked?: () => void;
   onZoomChange?: (zoomed: boolean) => void;
 }) {
-  const intl = useIntl();
   const author = useAuthor(type === 'audio' ? meta?.pubkey : undefined);
   const authorMeta = author.data?.metadata;
-  const fallback = meta?.pubkey ? intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' }) : '?';
 
   if (url === LOADING_SENTINEL) {
     return <div className="size-10 border-2 border-white/20 border-t-white/80 rounded-full animate-spin" />;
@@ -1278,7 +1278,7 @@ function LightboxSlot({
           encryption={meta?.encryption}
           avatarUrl={authorMeta?.picture}
           avatarImeta={author.data?.imeta?.picture}
-          avatarFallback={fallback[0]?.toUpperCase()}
+          avatarFallback={<AvatarInitial name={profileName(authorMeta)} id={meta?.pubkey} />}
           avatarShape={getAvatarShape(authorMeta)}
           className="w-full max-w-lg"
         />

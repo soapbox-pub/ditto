@@ -4,7 +4,7 @@
 import { profileName } from '@/lib/getDisplayName';
 import { useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { ChevronDown, LogOut, UserIcon, UserPlus } from 'lucide-react';
+import { ChevronDown, LogOut, UserPlus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu.tsx';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Skeleton } from '@/components/ui/skeleton.tsx';
@@ -51,7 +52,7 @@ export function AccountSwitcher({ onAddAccountClick }: AccountSwitcherProps) {
           ) : (
             <Avatar shape={getAvatarShape(currentUser.metadata)} className='w-10 h-10'>
               <AvatarImage src={currentUser.metadata.picture} imeta={currentUser.imeta?.picture} alt={getDisplayName(currentUser)} />
-              <AvatarFallback>{getDisplayName(currentUser).charAt(0)}</AvatarFallback>
+              <AvatarFallback><AvatarInitial name={profileName(currentUser.metadata)} id={currentUser.pubkey} /></AvatarFallback>
             </Avatar>
           )}
           <div className='flex-1 text-left hidden md:block truncate'>
@@ -76,7 +77,7 @@ export function AccountSwitcher({ onAddAccountClick }: AccountSwitcherProps) {
           >
             <Avatar shape={getAvatarShape(user.metadata)} className='w-8 h-8'>
               <AvatarImage src={user.metadata.picture} imeta={user.imeta?.picture} alt={getDisplayName(user)} />
-              <AvatarFallback>{getDisplayName(user)?.charAt(0) || <UserIcon />}</AvatarFallback>
+              <AvatarFallback><AvatarInitial name={profileName(user.metadata)} id={user.pubkey} /></AvatarFallback>
             </Avatar>
             <div className='flex-1 truncate'>
               <p className='text-sm font-medium'>{getDisplayName(user)}</p>

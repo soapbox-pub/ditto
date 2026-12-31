@@ -2,6 +2,7 @@ import { profileName } from '@/lib/getDisplayName';
 import React, { useEffect, useMemo, useState } from 'react';
 import type { NostrMetadata } from '@nostrify/nostrify';
 import { FormattedMessage, useIntl } from 'react-intl';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { type AvatarShape, isValidAvatarShape, isEmoji, getAvatarMaskUrlAsync, shapedAvatarBorderStyle } from '@/lib/avatarShape';
 import { CheckCircle2, Pencil, Plus, Trash2, ChevronDown, ImagePlus, SmilePlus, X as XIcon } from 'lucide-react';
@@ -138,7 +139,6 @@ export function ProfileCard({
   const { badgeMap, isLoading: defsLoading } = useBadgeDefinitions(badgeRefs);
 
   const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const initial = displayName[0]?.toUpperCase() ?? '?';
   const patch = (key: keyof NostrMetadata) => (v: string) => onChange?.({ [key]: v });
 
   // Sanitize banner URL from untrusted metadata before CSS url() interpolation
@@ -253,7 +253,7 @@ export function ProfileCard({
                           <Avatar shape={shape} className={cn("shadow-sm", hasCustomShape ? "size-[88px]" : "size-24 border-4 border-background")}>
                             <AvatarImage src={metadata.picture} imeta={imeta?.picture} alt={displayName} className="object-cover" />
                             <AvatarFallback className="bg-primary/20 text-primary text-2xl font-bold">
-                              {metadata.picture ? initial : <Plus className="size-8 text-muted-foreground" strokeWidth={4} />}
+                              {metadata.picture ? <AvatarInitial name={displayName} id={pubkey} /> : <Plus className="size-8 text-muted-foreground" strokeWidth={4} />}
                             </AvatarFallback>
                           </Avatar>
                         </div>
@@ -328,7 +328,7 @@ export function ProfileCard({
               <Avatar shape={shape} className={cn("shadow-sm", hasCustomShape ? "size-[88px]" : "size-24 border-4 border-background")}>
                 <AvatarImage src={metadata.picture} imeta={imeta?.picture} alt={displayName} className="object-cover" />
                 <AvatarFallback className="bg-primary/20 text-primary text-2xl font-bold">
-                  {initial}
+                  <AvatarInitial name={displayName} id={pubkey} />
                 </AvatarFallback>
               </Avatar>
             </div>

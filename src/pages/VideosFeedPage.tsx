@@ -36,6 +36,7 @@ import { PullToRefresh } from "@/components/PullToRefresh";
 import { SubHeaderBar } from "@/components/SubHeaderBar";
 import { TabButton } from "@/components/TabButton";
 import { FOLLOWS_TAB_ICON } from "@/lib/tabIcons";
+import { AvatarInitial } from "@/components/AvatarInitial";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useVideoThumbnail } from "@/hooks/useVideoThumbnail";
@@ -309,7 +310,7 @@ function VideoGridCard({ event }: { event: NostrEvent }) {
               <Avatar shape={avatarShape} className="size-8">
                 <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                 <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-                  {displayName[0]?.toUpperCase()}
+                  <AvatarInitial name={displayName} id={event.pubkey} />
                 </AvatarFallback>
               </Avatar>
             )}

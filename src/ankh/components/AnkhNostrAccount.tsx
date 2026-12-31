@@ -6,6 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { NostrLoginFlow } from '@/components/auth/NostrLoginFlow';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,7 +32,7 @@ function Row({ pubkey, note, children }: { pubkey: string; note?: ReactNode; chi
     <li className="inset-well flex items-center gap-3 py-2 pl-3 pr-2">
       <Avatar shape={getAvatarShape(data?.metadata)} className="size-9">
         <AvatarImage src={data?.metadata?.picture} alt="" />
-        <AvatarFallback className="bg-primary/20 text-primary text-sm">{name.charAt(0)}</AvatarFallback>
+        <AvatarFallback className="bg-primary/20 text-primary text-sm"><AvatarInitial name={profileName(data?.metadata)} id={pubkey} /></AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
         <bdi className="block truncate text-sm font-medium">{name}</bdi>

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { BookOpen, MessageCircle, MessageSquare, MoreHorizontal, Star, Zap, AlertTriangle } from 'lucide-react';
 import * as nip19 from '@/lib/nip19';
 import { RepostIcon } from '@/components/icons/RepostIcon';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Badge } from '@/components/ui/badge';
@@ -133,7 +134,7 @@ export function BookFeedItem({ event, className }: BookFeedItemProps) {
               <Avatar shape={avatarShape} className="size-11">
                 <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                 <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                  {displayName[0]?.toUpperCase()}
+                  <AvatarInitial name={displayName} id={event.pubkey} />
                 </AvatarFallback>
               </Avatar>
             </Link>

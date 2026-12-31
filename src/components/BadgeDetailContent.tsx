@@ -9,6 +9,7 @@ import { useNostr } from '@nostrify/react';
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
 import { useInView } from '@/hooks/useInView';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Button } from '@/components/ui/button';
@@ -158,7 +159,7 @@ export function BadgeDetailContent({ event }: { event: NostrEvent }) {
             <Avatar shape={avatarShape} className="size-11">
               <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
               <AvatarFallback className="bg-primary/20 text-primary text-sm">
-                {displayName[0]?.toUpperCase()}
+                <AvatarInitial name={displayName} id={event.pubkey} />
               </AvatarFallback>
             </Avatar>
           </Link>
@@ -506,7 +507,7 @@ function AwardeeCard({ pubkey, metadata, pictureImeta }: { pubkey: string; metad
       <Avatar shape={avatarShape} className="size-11 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={pictureImeta} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0]?.toUpperCase()}
+          <AvatarInitial name={displayName} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">

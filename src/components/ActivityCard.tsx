@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { NostrEvent } from "@nostrify/nostrify";
 
+import { AvatarInitial } from "@/components/AvatarInitial";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmojifiedText } from "@/components/CustomEmoji";
@@ -105,7 +106,7 @@ export function ActorRow({ pubkey, profileUrl, avatarShape, picture, pictureImet
         <Link to={profileUrl} className="shrink-0" onClick={(e) => e.stopPropagation()}>
           <Avatar shape={avatarShape} className="size-6">
             <AvatarImage src={picture} imeta={pictureImeta} alt={displayName} />
-            <AvatarFallback className="bg-primary/20 text-primary text-[8px]">{displayName[0]?.toUpperCase()}</AvatarFallback>
+            <AvatarFallback className="bg-primary/20 text-primary text-[8px]"><AvatarInitial name={displayName} id={pubkey} /></AvatarFallback>
           </Avatar>
         </Link>
       </ProfileHoverCard>

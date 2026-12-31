@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { FollowButtonView } from '@/components/FollowButton';
 import { HoverCardTrigger } from '@/components/ProfileHoverCard';
 import { StatusLine } from '@/components/UserStatus';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { toast } from '@/hooks/useToast';
 import { isValidAvatarShape, shapedAvatarBorderStyle } from '@/lib/avatarShape';
@@ -22,10 +23,11 @@ import { personPath, shortIdentity } from '../lib/paths';
 import { AnkhPicture } from './AnkhPicture';
 import { AnkhStatus } from './AnkhStatus';
 
-/** What to call someone: the name they gave, or the ends of their identity. */
+/** What to call someone: the name they gave, or "Anonymous". */
 export function useAnkhName(identity: string | undefined): string {
+  const intl = useIntl();
   const { profile } = useAnkhProfile(identity);
-  return profile.name?.trim() || (identity ? shortIdentity(identity) : '');
+  return profile.name?.trim() || (identity ? intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' }) : '');
 }
 
 interface AnkhAvatarProps {
@@ -44,7 +46,7 @@ export function AnkhAvatar({ identity, className, outlined }: AnkhAvatarProps) {
   const picture = (
     <>
       {profile.avatar ? <AnkhPicture picture={profile.avatar} className="size-full" /> : (
-        <AvatarFallback className="bg-primary/20 text-primary">{[...(profile.name?.trim() || '☥')][0]?.toUpperCase()}</AvatarFallback>
+        <AvatarFallback className="bg-primary/20 text-primary"><AvatarInitial name={profile.name} id={identity} /></AvatarFallback>
       )}
       <span className="sr-only">{name}</span>
     </>
@@ -138,11 +140,12 @@ export function AnkhFollowButton({ identity, className }: { identity: string; cl
 /** A person in a list: who they are, what they say of themselves, and a button to follow them. */
 export function AnkhPersonRow({ identity, onSelect }: { identity: string; onSelect?: () => void }) {
   const { profile } = useAnkhProfile(identity);
+  const name = useAnkhName(identity);
   return (
     <Link to={personPath(identity)} onClick={onSelect} className="flex items-center gap-3 px-4 py-3 border-b border-border-subtle hover:bg-secondary/30 transition-colors focus-visible:outline-none focus-visible:bg-secondary/60">
       <AnkhAvatar identity={identity} className="size-11" />
       <div className="min-w-0 flex-1">
-        <p className="font-bold text-[15px] truncate"><bdi>{profile.name?.trim() || shortIdentity(identity)}</bdi></p>
+        <p className="font-bold text-[15px] truncate"><bdi>{name}</bdi></p>
         <p className="text-sm text-muted-foreground truncate">{profile.content?.trim() || shortIdentity(identity)}</p>
       </div>
       <AnkhFollowButton identity={identity} />

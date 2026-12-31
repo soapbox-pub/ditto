@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import { MessageCircle, Zap, MoreHorizontal } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { ReactionButton } from '@/components/ReactionButton';
@@ -59,7 +60,7 @@ export function PhotoBottomBar({ event }: PhotoBottomBarProps) {
               <Avatar shape={avatarShape} className="size-7">
                 <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
                 <AvatarFallback className="bg-white/20 text-white text-xs">
-                  {displayName[0]?.toUpperCase()}
+                  <AvatarInitial name={displayName} id={event.pubkey} />
                 </AvatarFallback>
               </Avatar>
             </Link>

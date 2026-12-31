@@ -3,6 +3,7 @@ import { FormattedMessage } from 'react-intl';
 import * as nip19 from '@/lib/nip19';
 import type { NostrMetadata } from '@nostrify/nostrify';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getAvatarShape } from '@/lib/avatarShape';
@@ -164,7 +165,7 @@ function PersonRow({
         <Avatar shape={getAvatarShape(metadata)} className={cn('size-12', !isFollow && 'grayscale opacity-70')}>
           <AvatarImage src={metadata?.picture} imeta={imeta?.picture} alt={name} />
           <AvatarFallback className="bg-primary/20 text-primary text-base">
-            {name[0]?.toUpperCase()}
+            <AvatarInitial name={name} id={pubkey} />
           </AvatarFallback>
         </Avatar>
       </Link>

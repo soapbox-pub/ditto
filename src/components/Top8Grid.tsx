@@ -14,6 +14,7 @@
 import { Link } from 'react-router-dom';
 import { FormattedMessage } from 'react-intl';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -55,7 +56,7 @@ export function Top8Tile({ pubkey, rank, size, static: isStatic }: Top8TileProps
         >
           <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} className="object-cover" />
           <AvatarFallback className="rounded-lg text-lg font-bold">
-            {displayName[0]?.toUpperCase()}
+            <AvatarInitial name={displayName} id={pubkey} />
           </AvatarFallback>
         </Avatar>
         {/* Rank badge — the number is the point of a Top 8 */}

@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useSearchProfiles, type SearchProfile } from '@/hooks/useSearchProfiles';
@@ -139,7 +140,7 @@ export function AwardBadgeDialog({ open, onOpenChange, badgeATag, badgeName }: A
                     <Avatar className="size-5">
                       <AvatarImage src={profile.metadata.picture} imeta={parseProfileImeta(profile.event.tags, profile.metadata)?.picture} alt={name} />
                       <AvatarFallback className="bg-primary/20 text-[9px] text-primary">
-                        {name[0]?.toUpperCase()}
+                        <AvatarInitial name={name} id={profile.pubkey} />
                       </AvatarFallback>
                     </Avatar>
                     <span className="max-w-[100px] truncate">{name}</span>
@@ -229,7 +230,7 @@ function SearchResultItem({ profile, onSelect }: { profile: SearchProfile; onSel
       <Avatar className="size-10 shrink-0">
         <AvatarImage src={profile.metadata.picture} imeta={parseProfileImeta(profile.event.tags, profile.metadata)?.picture} alt={name} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {name[0]?.toUpperCase()}
+          <AvatarInitial name={name} id={profile.pubkey} />
         </AvatarFallback>
       </Avatar>
 

@@ -15,6 +15,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { Crown } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -148,7 +149,7 @@ export function Top8Compact({ event, className }: Top8CompactProps) {
                 <Link to={profileUrl} className="shrink-0" onClick={(e) => e.stopPropagation()}>
                   <Avatar shape={avatarShape} className="size-5">
                     <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-                    <AvatarFallback className="text-[10px]">{displayName[0]?.toUpperCase()}</AvatarFallback>
+                    <AvatarFallback className="text-[10px]"><AvatarInitial name={displayName} id={event.pubkey} /></AvatarFallback>
                   </Avatar>
                 </Link>
               </ProfileHoverCard>

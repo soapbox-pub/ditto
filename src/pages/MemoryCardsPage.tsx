@@ -13,6 +13,7 @@ import { MemoryCardIcon } from '@/components/MemoryCardIcon';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
 import { TabButton } from '@/components/TabButton';
 import { DISCOVER_TAB_ICON, FOLLOWS_TAB_ICON } from '@/lib/tabIcons';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -82,7 +83,7 @@ function AuthorRow({ pubkey, size = 'sm' }: { pubkey: string; size?: 'sm' | 'md'
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <Avatar className={avatarClass}>
         {metadata?.picture && <AvatarImage src={sanitizeUrl(metadata.picture)} imeta={author.data?.imeta?.picture} alt="" />}
-        <AvatarFallback className="text-[10px]">{name[0]?.toUpperCase() ?? '?'}</AvatarFallback>
+        <AvatarFallback className="text-[10px]"><AvatarInitial name={name} id={pubkey} /></AvatarFallback>
       </Avatar>
       <span className="truncate text-sm text-muted-foreground">{name}</span>
     </span>

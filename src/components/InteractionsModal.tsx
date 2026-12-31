@@ -8,6 +8,7 @@ import * as nip19 from '@/lib/nip19';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -350,7 +351,7 @@ function RepostRow({ entry }: { entry: RepostEntry }) {
       <Avatar shape={avatarShape} className="size-10 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0].toUpperCase()}
+          <AvatarInitial name={displayName} id={entry.pubkey} />
         </AvatarFallback>
       </Avatar>
 
@@ -390,7 +391,7 @@ function ReactionRow({ entry }: { entry: ReactionEntry }) {
       <Avatar shape={avatarShape} className="size-10 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0].toUpperCase()}
+          <AvatarInitial name={displayName} id={entry.pubkey} />
         </AvatarFallback>
       </Avatar>
 
@@ -445,7 +446,7 @@ function ZapRow({ zap }: { zap: UnifiedZap }) {
       <Avatar shape={avatarShape} className="size-10 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0].toUpperCase()}
+          <AvatarInitial name={displayName} id={zap.senderPubkey} />
         </AvatarFallback>
       </Avatar>
 
@@ -523,7 +524,7 @@ function QuoteRow({ quote }: { quote: QuoteEntry }) {
       <Avatar shape={avatarShape} className="size-10 shrink-0">
         <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
         <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          {displayName[0].toUpperCase()}
+          <AvatarInitial name={displayName} id={quote.pubkey} />
         </AvatarFallback>
       </Avatar>
 

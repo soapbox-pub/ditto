@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { nostrUriToNip19 } from '@/lib/sidebarItems';
 import { useAuthor } from '@/hooks/useAuthor';
 import { getKindIcon } from '@/lib/extraKinds';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -49,7 +50,7 @@ function ProfileSidebarIcon({ pubkey, className }: { pubkey: string; className?:
     <Avatar shape={shape} className={cn('size-6 shrink-0', className)}>
       <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} alt={metadata?.name} />
       <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-        {(metadata?.name?.[0] || '?').toUpperCase()}
+        <AvatarInitial name={profileName(metadata)} id={pubkey} />
       </AvatarFallback>
     </Avatar>
   );

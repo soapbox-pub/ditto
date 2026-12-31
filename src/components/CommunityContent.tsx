@@ -7,6 +7,7 @@ import { Users, Share2, Globe } from 'lucide-react';
 import * as nip19 from '@/lib/nip19';
 import type { NostrEvent, NostrMetadata } from '@nostrify/nostrify';
 
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { FallbackImage } from '@/components/FallbackImage';
 import { getAvatarShape } from '@/lib/avatarShape';
@@ -62,7 +63,7 @@ function ModeratorRow({ pubkey }: { pubkey: string }) {
       <Avatar shape={avatarShape} className="size-9 ring-2 ring-background">
         <AvatarImage src={metadata?.picture} imeta={data?.imeta?.picture} />
         <AvatarFallback className="bg-muted text-muted-foreground text-xs">
-          {name.charAt(0).toUpperCase()}
+          <AvatarInitial name={name} id={pubkey} />
         </AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
@@ -196,7 +197,7 @@ export function CommunityContent({ event }: { event: NostrEvent }) {
           <Avatar shape={ownerAvatarShape} className={cn('size-10 ring-2 ring-background')}>
             <AvatarImage src={ownerMetadata?.picture} imeta={ownerAuthor.data?.imeta?.picture} />
             <AvatarFallback className="bg-muted text-muted-foreground">
-              {ownerName.charAt(0).toUpperCase()}
+              <AvatarInitial name={ownerName} id={event.pubkey} />
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">

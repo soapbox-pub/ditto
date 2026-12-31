@@ -1,6 +1,7 @@
 import { profileName } from '@/lib/getDisplayName';
 import { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { Play, Pause } from 'lucide-react';
+import { AvatarInitial } from '@/components/AvatarInitial';
 import { cn } from '@/lib/utils';
 import { formatTime } from '@/lib/formatTime';
 import { AudioVisualizer } from '@/components/AudioVisualizer';
@@ -73,7 +74,7 @@ function VoiceMessagePlayerInner({ event, className }: VoiceMessagePlayerProps) 
         src={audioUrl}
         avatarUrl={avatarUrl}
         avatarImeta={author.data?.imeta?.picture}
-        avatarFallback={displayName[0]?.toUpperCase() ?? '?'}
+        avatarFallback={<AvatarInitial name={displayName} id={event.pubkey} />}
         avatarShape={getAvatarShape(metadata)}
         className={className}
       />
