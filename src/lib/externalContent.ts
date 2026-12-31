@@ -42,6 +42,16 @@ export function parseExternalUri(uri: string): ExternalContent {
   return { type: 'unknown', value: uri };
 }
 
+/** The NIP-73 kind of an identifier, for the `k` tag that goes with its `i` tag. */
+export function externalKind(identifier: string): string {
+  if (identifier.startsWith('#')) return '#';
+  if (/^https?:/.test(identifier)) return 'web';
+  // Some kinds are more than the scheme: `bitcoin:tx`, `ethereum:1:address`, `podcast:item:guid`.
+  const chain = /^([a-z]+):(?:\d+:)?(tx|address):/.exec(identifier);
+  if (chain) return `${chain[1]}:${chain[2]}`;
+  return /^podcast:(?:[a-z]+:)?guid(?=:)/.exec(identifier)?.[0] ?? identifier.split(':', 1)[0];
+}
+
 /** Format an ISBN with hyphens for display (simplified). */
 export function formatIsbn(isbn: string): string {
   const digits = isbn.replace(/\D/g, '');

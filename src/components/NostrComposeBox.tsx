@@ -4,7 +4,11 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 import * as nip19 from '@/lib/nip19';
 import { useNostr } from '@nostrify/react';
-import type { NostrEvent } from '@nostrify/nostrify';
+import { NKinds, type NostrEvent } from '@nostrify/nostrify';
+import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+
+import { asComment } from '@/ankh/lib/bodies';
+import { externalOfUri, isRecord, nostrTargetOf } from '@/ankh/lib/subject';
 
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { PartyHat } from '@/components/BirthdayRain';
@@ -184,7 +188,7 @@ function nip10RootScopeTags(root: Nip10ThreadRoot): string[][] {
 /** The root scope and parent a NIP-22 comment should be published against. */
 interface ReplyScope {
   root: NostrEvent | ExternalReplyRoot;
-  reply?: NostrEvent;
+  reply?: NostrEvent | ExternalReplyRoot;
   rootTags?: string[][];
 }
 
@@ -221,9 +225,45 @@ function resolveReplyScope(replyTo: NostrEvent | ExternalReplyRoot): ReplyScope 
   return { root: replyTo };
 }
 
+/**
+ * The same for an answer to an Ankh record, which is named by its URI, as
+ * anything that isn't on Nostr is. A comment on Ankh may itself be in a thread
+ * that starts elsewhere, even at a Nostr event, and then the answer is in that
+ * thread too, so whoever reads it finds the answer.
+ */
+async function resolveRecordScope(nostr: ReturnType<typeof useNostr>['nostr'], record: AnkhRecord): Promise<ReplyScope> {
+  const parent = new URL(uriOf(record));
+  const comment = asComment(record);
+  const first = comment && (comment.ancestors[0] ?? comment.parent);
+  if (!first) return { root: parent };
+
+  const target = nostrTargetOf(first);
+  if (!target) {
+    const root = externalOfUri(first);
+    return root ? { root, reply: parent } : { root: parent };
+  }
+
+  const addr = target.type === 'addr' ? target.addr : target.type === 'person' ? { kind: 0, pubkey: target.pubkey, identifier: '' } : undefined;
+  const [event] = await nostr.query([
+    target.type === 'event'
+      ? { ids: [target.id], limit: 1 }
+      : { kinds: [addr!.kind], authors: [addr!.pubkey], ...(NKinds.addressable(addr!.kind) ? { '#d': [addr!.identifier] } : {}), limit: 1 },
+  ], { signal: AbortSignal.timeout(5000) }).catch(() => []);
+  if (event) return { ...resolveReplyScope(event), reply: parent };
+  if (addr) {
+    return {
+      root: parent,
+      reply: parent,
+      rootTags: [nip22RefTag('A', `${addr.kind}:${addr.pubkey}:${addr.identifier}`), ['K', String(addr.kind)], ['P', addr.pubkey]],
+    };
+  }
+  // Without the event its kind isn't known, which its tags need.
+  return { root: parent };
+}
+
 interface NostrComposeBoxProps extends ComposeLayoutProps {
   onSuccess?: () => void;
-  replyTo?: NostrEvent | ExternalReplyRoot;
+  replyTo?: NostrEvent | AnkhRecord | ExternalReplyRoot;
   quotedEvent?: NostrEvent;
   canSwitch?: boolean;
 }
@@ -239,6 +279,8 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
     [userEvent?.content],
   );
   const { nostr } = useNostr();
+  const scopeOf = async (target: NostrEvent | AnkhRecord | ExternalReplyRoot): Promise<ReplyScope> =>
+    isRecord(target) ? resolveRecordScope(nostr, target) : resolveReplyScope(target);
   const { mutateAsync: createEvent, isPending } = useNostrPublish();
   const { mutateAsync: postComment, isPending: isCommentPending } = usePostComment();
   const { mutateAsync: uploadFile } = useUploadFile();
@@ -283,7 +325,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
   const draftKey = useMemo(() => {
     if (replyTo instanceof URL) return `compose-draft:url:${replyTo.href}`;
     if (typeof replyTo === 'string') return `compose-draft:ext:${replyTo}`;
-    if (replyTo) return `compose-draft:reply:${replyTo.id}`;
+    if (replyTo) return `compose-draft:reply:${isRecord(replyTo) ? uriOf(replyTo) : replyTo.id}`;
     if (quotedEvent) return `compose-draft:quote:${quotedEvent.id}`;
     return 'compose-draft:new';
   }, [replyTo, quotedEvent]);
@@ -506,7 +548,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
         // replies to — postComment handles the root scope, the rebroadcast,
         // and inserting it into the open thread.
         await postComment({
-          ...resolveReplyScope(replyTo),
+          ...await scopeOf(replyTo),
           content: audioUrl,
           tags: [imetaTag],
           kind: 1244,
@@ -633,7 +675,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
 
       if (replyTo) {
         // Every reply is a NIP-22 comment (kind 1111), kind 1 notes included.
-        const scope = resolveReplyScope(replyTo);
+        const scope = await scopeOf(replyTo);
         threadRoot = scope.root;
         published = await postComment({ ...scope, content: finalContent, tags });
       } else {
@@ -660,7 +702,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
         // Show the reply in the open thread right away. Keying off `replyTo.id`
         // alone isn't enough: reply lists are keyed by the thread ROOT, so
         // replying to a sub-reply would miss the query being displayed.
-        insertReplyIntoThreads(queryClient, published, threadRoot ?? replyTo);
+        insertReplyIntoThreads(queryClient, published, threadRoot);
       }
       if (quotedEvent) {
         queryClient.invalidateQueries({ queryKey: ['event-interactions', quotedEvent.id] });

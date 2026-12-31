@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 
+import { AnkhReplyContext } from '@/ankh/components/AnkhReplyContext';
+import { ankhParentOf } from '@/ankh/lib/subject';
 import { BitcoinTxPreview, BitcoinAddressPreview } from '@/components/BitcoinContentHeader';
 import { CardsIcon } from '@/components/icons/CardsIcon';
 import { ChestIcon } from '@/components/icons/ChestIcon';
@@ -649,6 +651,9 @@ function readCommentScope(event: NostrEvent, scope: 'parent' | 'root'): CommentS
  * "Commenting on [root]".
  */
 export function CommentContext({ event, className }: CommentContextProps) {
+  const onAnkh = ankhParentOf(event);
+  if (onAnkh) return <AnkhReplyContext uri={onAnkh} className={className} />;
+
   // Some clients write only the uppercase scope on a top-level comment. It
   // names the same item as the missing lowercase one, so read it instead.
   const parent = readCommentScope(event, 'parent') ?? readCommentScope(event, 'root');

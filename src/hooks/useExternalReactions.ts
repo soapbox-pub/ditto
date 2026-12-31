@@ -1,7 +1,11 @@
 import { useNostr } from '@nostrify/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { NostrEvent } from '@nostrify/nostrify';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+
+import { Batch } from '@/lib/batch';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { type ExternalContent } from '@/lib/externalContent';
+import { COMMENT_KINDS } from '@/lib/nostrEvents';
 
 /** The user's reaction emoji string and the event tags (needed for custom emoji rendering). */
 export interface ExternalUserReaction {
@@ -9,45 +13,102 @@ export interface ExternalUserReaction {
   tags: string[][];
 }
 
+type Pool = ReturnType<typeof useNostr>['nostr'];
+
+/** Keeps one batch for each pool, and for each `who` it's asked for. */
+function batchesOf<T>(load: (nostr: Pool, identifiers: string[], who: string) => Promise<ReadonlyMap<string, T>>) {
+  const all = new WeakMap<Pool, Map<string, Batch<T>>>();
+  return (nostr: Pool, who = ''): Batch<T> => {
+    const ofPool = all.get(nostr) ?? new Map<string, Batch<T>>();
+    all.set(nostr, ofPool);
+    const batch = ofPool.get(who) ?? new Batch<T>((identifiers) => load(nostr, identifiers, who));
+    ofPool.set(who, batch);
+    return batch;
+  };
+}
+
+const identifiersOf = (event: NostrEvent): string[] => [...new Set(event.tags.filter(([name]) => name === 'i').map(([, value]) => value))];
+
+const userReactions = batchesOf<ExternalUserReaction>(async (nostr, identifiers, pubkey) => {
+  const events = await nostr.query([{ kinds: [17], authors: [pubkey], '#i': identifiers }], { signal: AbortSignal.timeout(10_000) });
+  const found = new Map<string, ExternalUserReaction>();
+  // The newest is the one that counts.
+  for (const event of [...events].sort((a, b) => a.created_at - b.created_at)) {
+    for (const id of identifiersOf(event)) found.set(id, { emoji: event.content.trim() || '+', tags: event.tags });
+  }
+  return found;
+});
+
+export const externalUserReactionKey = (pubkey: string | undefined, identifier: string) => ['external-user-reaction', pubkey ?? '', identifier];
+
 /**
  * Returns the current user's kind 17 reaction for a given external content identifier, if any.
  * Returns undefined while loading, null if no reaction, or an object with emoji + tags.
  */
-export function useExternalUserReaction(content: ExternalContent | null | undefined): ExternalUserReaction | null | undefined {
+export function useExternalUserReaction(identifier: string): ExternalUserReaction | null | undefined {
   const { nostr } = useNostr();
   const { user } = useCurrentUser();
-  const queryClient = useQueryClient();
-  const identifier = content?.value ?? '';
-
-  const optimistic = queryClient.getQueryData<ExternalUserReaction | null>(['external-user-reaction', identifier]);
 
   const { data } = useQuery({
-    queryKey: ['external-user-reaction', identifier],
-    queryFn: async ({ signal }): Promise<ExternalUserReaction | null> => {
-      if (!identifier || !user) return null;
-
-      const events = await nostr.query(
-        [{
-          kinds: [17],
-          authors: [user.pubkey],
-          '#i': [identifier],
-          limit: 1,
-        }],
-        { signal },
-      );
-
-      if (events.length === 0) return null;
-      const c = events[0].content.trim();
-      if (c === '-') return null;
-      return { emoji: c || '+', tags: events[0].tags };
+    queryKey: externalUserReactionKey(user?.pubkey, identifier),
+    queryFn: async (): Promise<ExternalUserReaction | null> => {
+      const reaction = await userReactions(nostr, user!.pubkey).get(identifier);
+      return reaction && reaction.emoji !== '-' ? reaction : null;
     },
-    enabled: !!identifier && !!user && optimistic === undefined,
+    enabled: !!identifier && !!user,
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   });
 
-  if (optimistic !== undefined) return optimistic;
   return data;
+}
+
+/** What was done on Nostr with something that isn't on it. */
+export interface ExternalTally {
+  /** Direct answers (NIP-22). */
+  comments: number;
+  /** People who reacted (NIP-25). */
+  reactions: number;
+}
+
+const NO_TALLY: ExternalTally = { comments: 0, reactions: 0 };
+const TALLY_LIMIT = 500;
+
+const tallies = batchesOf<ExternalTally>(async (nostr, identifiers) => {
+  const events = await nostr.query([{ kinds: [17, ...COMMENT_KINDS], '#i': identifiers, limit: TALLY_LIMIT }], { signal: AbortSignal.timeout(10_000) });
+  const found = new Map<string, { comments: number; people: Set<string> }>(identifiers.map((id) => [id, { comments: 0, people: new Set() }]));
+  for (const event of events) {
+    for (const id of identifiersOf(event)) {
+      const tally = found.get(id);
+      if (!tally) continue;
+      if (event.kind !== 17) tally.comments++;
+      else if (event.content.trim() !== '-') tally.people.add(event.pubkey);
+    }
+  }
+  return new Map([...found].map(([id, { comments, people }]) => [id, { comments, reactions: people.size }]));
+});
+
+const externalTallyKey = (identifier: string) => ['external-tally', identifier];
+
+/** Counts for one of many things on a page, which are all asked about at once. */
+export function useExternalTally(identifier: string): ExternalTally {
+  const { nostr } = useNostr();
+  const { data } = useQuery({
+    queryKey: externalTallyKey(identifier),
+    queryFn: async () => (await tallies(nostr).get(identifier)) ?? NO_TALLY,
+    enabled: !!identifier,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  return data ?? NO_TALLY;
+}
+
+/** Counts what the user just did, before relays do. */
+export function stepExternalTally(client: QueryClient, identifier: string, step: Partial<ExternalTally>): void {
+  client.setQueryData<ExternalTally>(externalTallyKey(identifier), (now) => now && {
+    comments: Math.max(0, now.comments + (step.comments ?? 0)),
+    reactions: Math.max(0, now.reactions + (step.reactions ?? 0)),
+  });
 }
 
 /**

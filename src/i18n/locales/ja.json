@@ -1954,8 +1954,6 @@
   "externalIdentities.embedTitle": "リンクしたアカウント · {count, plural, other {#件}}",
   "externalIdentities.empty": "リンクしたアカウントはありません。",
   "externalIdentities.proof": "証明",
-  "externalReaction.failed": "リアクションできませんでした",
-  "externalReaction.react": "リアクション",
   "extraKinds.appHandlers.blurb": "どのイベントkindを表示・処理できるかを告知するアプリ（NIP-89）。",
   "extraKinds.appHandlers.description": "NIP-89アプリハンドラーの告知",
   "extraKinds.appHandlers.label": "アプリハンドラー",

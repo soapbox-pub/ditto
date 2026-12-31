@@ -9,11 +9,12 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import * as nip19 from '@/lib/nip19';
 
 import { DITTO_RELAY } from '@/lib/appRelays';
-import { getNip10ThreadRoot, getParentEventHints } from '@/lib/nostrEvents';
+import { COMMENT_KINDS, getNip10ThreadRoot, getParentEventHints } from '@/lib/nostrEvents';
 import { isNostrId } from '@/lib/nostrId';
 import { parseAddr, type ParsedAddr } from '@/lib/parseAddr';
 
 import type { RefBody } from './bodies';
+import { ankhPath } from './paths';
 
 export interface Subject {
   uri: string;
@@ -67,6 +68,19 @@ export function uriOfExternal(content: URL | string): string | undefined {
   return urlForm(url.href);
 }
 
+/** The other way round: what Nostr's `I` and `i` tags call something that's neither on Nostr nor a person. */
+export function externalOfUri(uri: string): URL | undefined {
+  const id = uri.replace(/^urn:(?=isbn:)/, '');
+  return URL.canParse(id) ? new URL(id) : undefined;
+}
+
+/** The record that a NIP-22 comment answers, by its URI, if it answers one. */
+export function ankhParentOf(event: Pick<NostrEvent, 'kind' | 'tags'>): string | undefined {
+  if (!COMMENT_KINDS.has(event.kind)) return undefined;
+  const uri = event.tags.find(([name]) => name === 'i')?.[1];
+  return uri?.startsWith('ankh:') && ankhPath(uri) ? uri : undefined;
+}
+
 /** What a NIP-22 comment says is the first of its thread. */
 function rootOfComment(event: NostrEvent): string | undefined {
   for (const [name, value] of event.tags) {
@@ -88,8 +102,9 @@ function aboveEvent(event: NostrEvent): string[] {
     ? rootOfComment(event)
     : addr ? nostrAddrUri(addr) : nip10?.type === 'event' && isNostrId(nip10.id) ? nostrEventUri(nip10.id) : undefined;
   if (!root) return [];
-  const parent = getParentEventHints(event)?.id;
-  return [...new Set([root, ...(parent && isNostrId(parent) ? [nostrEventUri(parent)] : [])])];
+  const id = getParentEventHints(event)?.id;
+  const parent = id && isNostrId(id) ? nostrEventUri(id) : ankhParentOf(event);
+  return [...new Set([root, ...(parent ? [parent] : [])])];
 }
 
 export function subjectOf(source: SubjectSource, relays: readonly string[]): Subject {

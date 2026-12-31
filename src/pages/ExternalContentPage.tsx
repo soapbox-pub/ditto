@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useEntryState } from '@/hooks/useEntryState';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { ArrowLeft, Globe, MessageCircle, MessageSquare, MoreHorizontal, Repeat2, Star, AlertTriangle, PanelLeft, Trash2 } from 'lucide-react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +13,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
+import { ankhPath } from '@/ankh/lib/paths';
 import type { FlatReply } from '@/lib/replyTree';
 import { FlatThreadedReplyList } from '@/components/ThreadedReplyList';
 import { ComposeBox } from '@/components/ComposeBox';
@@ -186,6 +187,10 @@ export function ExternalContentPage() {
     // Otherwise it's a bare URL — reattach any query string the browser separated out.
     return rawUri + location.search;
   }, [rawUri, location.search]);
+
+  // Ankh's records have pages of their own.
+  const onAnkh = uri.startsWith('ankh:') ? ankhPath(uri) : undefined;
+  if (onAnkh) return <Navigate to={onAnkh} replace />;
 
   return <ExternalContentView uri={uri} />;
 }

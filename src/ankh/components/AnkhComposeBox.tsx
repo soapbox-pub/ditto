@@ -300,7 +300,7 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
         maxChars: edit ? Math.max(MAX_CHARS, contentOf(edit).length) : MAX_CHARS,
         canPoll: !replyTo && !quoted && !edit,
         // Nostr can't answer or quote what's on Ankh.
-        canSwitch: !!user && !edit && !isRecord(replyTo) && !isRecord(quoted),
+        canSwitch: !!user && !edit && !isRecord(quoted),
         initialSpoiler: !!edit && !!asText(edit)?.labels?.includes('sensitive'),
         isPending,
         isPollPending: isPending,

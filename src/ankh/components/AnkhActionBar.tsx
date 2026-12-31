@@ -6,13 +6,14 @@ import { useState, type ReactNode } from 'react';
 import { useIntl } from 'react-intl';
 
 import { AnimatedCount } from '@/components/AnimatedCount';
+import { NostrExternalReactionButton } from '@/components/ExternalReactionButton';
 import { RepostIcon } from '@/components/icons/RepostIcon';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
 import { impactLight } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 
-import { useAnkhUser } from '../hooks/useAnkh';
-import { useAnkhStats } from '../hooks/useAnkhRecords';
+import { useFrontProtocol } from '../hooks/useAnkh';
+import { useRecordStats } from '../hooks/useRecordStats';
 import { AnkhMoreMenu } from './AnkhMoreMenu';
 import { AnkhReactionButton } from './AnkhReactionButton';
 import { AnkhRepostMenu } from './AnkhRepostMenu';
@@ -22,8 +23,10 @@ const BUTTON = 'flex items-center gap-1.5 p-2 rounded-full action-press text-mut
 
 export function AnkhActionBar({ record, className, children }: { record: AnkhRecord; className?: string; children?: ReactNode }) {
   const intl = useIntl();
-  const { me } = useAnkhUser();
-  const stats = useAnkhStats(uriOf(record));
+  // Nostr can answer and react to a record too, by its URI (NIP-22, NIP-25). The rest needs Ankh.
+  const front = useFrontProtocol();
+  const uri = uriOf(record);
+  const stats = useRecordStats(uri);
   const [replying, setReplying] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -37,7 +40,7 @@ export function AnkhActionBar({ record, className, children }: { record: AnkhRec
           className={BUTTON}
           onClick={() => {
             impactLight();
-            if (me) setReplying(true);
+            if (front) setReplying(true);
             else askForAnkh();
           }}
         >
@@ -56,7 +59,9 @@ export function AnkhActionBar({ record, className, children }: { record: AnkhRec
             </button>
           )}
         </AnkhRepostMenu>
-        <AnkhReactionButton to={record} reactionCount={stats.reactions} />
+        {front === 'nostr'
+          ? <NostrExternalReactionButton identifier={uri} count={stats.reactions} />
+          : <AnkhReactionButton to={record} reactionCount={stats.reactions} />}
         {children}
         <button type="button" title={intl.formatMessage({ id: 'postActionBar.more', defaultMessage: 'More' })} className={BUTTON} onClick={() => setMenu(true)}>
           <MoreHorizontal className="size-5" />

@@ -26,16 +26,16 @@ interface ComposeBoxProps extends Omit<ComposeLayoutProps, 'carry'> {
 
 /**
  * The composer. It writes for the account that's in front, except that only
- * Ankh can answer, quote or change what's on Ankh.
+ * Ankh can quote or change what's on Ankh.
  */
 export function ComposeBox({ replyTo, quotedEvent, edit, mention, onlyNostr, ...props }: ComposeBoxProps) {
   const front = useFrontProtocol();
   const { me } = useAnkhUser();
   const carry = useRef<ComposeCarry>({});
-  const onlyAnkh = isRecord(replyTo) || isRecord(quotedEvent) || !!edit || !!mention;
+  const onlyAnkh = isRecord(quotedEvent) || !!edit || !!mention;
   if (onlyAnkh && !me) return null;
   if (onlyAnkh || (front === 'ankh' && !onlyNostr)) return <AnkhComposeBox {...props} carry={carry} replyTo={replyTo} quoted={quotedEvent} edit={edit} mention={mention} />;
-  // `onlyAnkh` left nothing else that these could be.
-  if (isRecord(replyTo) || isRecord(quotedEvent)) return null;
+  // `onlyAnkh` left nothing else that this could be.
+  if (isRecord(quotedEvent)) return null;
   return <NostrComposeBox {...props} canSwitch={!onlyNostr} carry={carry} replyTo={replyTo} quotedEvent={quotedEvent} />;
 }

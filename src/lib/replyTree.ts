@@ -2,7 +2,7 @@ import { uriOf, type AnkhRecord } from '@ankh/ref/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { asComment, timeOf } from '@/ankh/lib/bodies';
-import { tryUriOfEvent } from '@/ankh/lib/subject';
+import { ankhParentOf, tryUriOfEvent } from '@/ankh/lib/subject';
 
 /** One answer in a thread. It stays what it is, and is drawn by its own protocol's card. */
 export type Reply =
@@ -41,18 +41,33 @@ function byParent(comments: readonly AnkhRecord[]): Map<string, AnkhRecord[]> {
  * Puts Ankh comments where they belong among the replies to something, which
  * may themselves be on Nostr. `uri` is what the thread is under. A comment on
  * one that isn't in the thread, such as a muted reply, is left out with it.
+ *
+ * `roots` may have Nostr comments on any of the Ankh ones too, each with what's
+ * under it, and they go below what they answer.
  */
 export function withAnkhReplies(uri: string | undefined, roots: readonly ReplyNode[], comments: readonly AnkhRecord[]): ReplyNode[] {
-  if (comments.length === 0) return [...roots];
   const answers = byParent(comments);
+  const fromNostr = new Map<string, ReplyNode[]>();
+  const direct: ReplyNode[] = [];
+  for (const root of roots) {
+    const parent = root.event && ankhParentOf(root.event);
+    if (!parent || parent === uri) direct.push(root);
+    else fromNostr.set(parent, [...(fromNostr.get(parent) ?? []), root]);
+  }
+  if (comments.length === 0) return direct;
   const seen = new Set<string>();
 
-  const under = (parent: string | undefined): ReplyNode[] => (parent ? answers.get(parent) ?? [] : []).flatMap((record): ReplyNode[] => {
-    // Edits can make comments answer each other in a circle.
-    if (seen.has(record.id)) return [];
-    seen.add(record.id);
-    return [place({ record, children: [] })];
-  });
+  const under = (parent: string | undefined): ReplyNode[] => {
+    if (!parent) return [];
+    const nodes: ReplyNode[] = [...(answers.get(parent) ?? []).map((record) => ({ record, children: [] })), ...(fromNostr.get(parent) ?? [])];
+    return nodes.flatMap((node) => {
+      // Edits can make comments answer each other in a circle.
+      const { id } = node.event ?? node.record;
+      if (seen.has(id)) return [];
+      seen.add(id);
+      return [place(node)];
+    });
+  };
 
   const place = (node: ReplyNode): ReplyNode => {
     const own = [...node.children, ...(node.hiddenChildren ?? [])].map(place);
@@ -62,9 +77,25 @@ export function withAnkhReplies(uri: string | undefined, roots: readonly ReplyNo
     return { ...node, children: [first], hiddenChildren: rest.length > 0 ? rest : undefined };
   };
 
-  const placed = roots.map(place);
+  const placed = direct.map(place);
   const added = under(uri);
   return added.length > 0 ? [...placed, ...added].sort(oldestFirst) : placed;
+}
+
+/** Nostr comments on Ankh records, each with what's under it, for `withAnkhReplies` to place. */
+export function nostrAnswersToAnkh(events: readonly NostrEvent[]): NostrReplyNode[] {
+  const children = new Map<string, NostrEvent[]>();
+  const roots: NostrEvent[] = [];
+  for (const event of [...events].sort((a, b) => a.created_at - b.created_at)) {
+    const parent = event.tags.find(([name]) => name === 'e')?.[1];
+    if (ankhParentOf(event)) roots.push(event);
+    else if (parent) children.set(parent, [...(children.get(parent) ?? []), event]);
+  }
+  const node = (event: NostrEvent): NostrReplyNode => {
+    const [first, ...rest] = (children.get(event.id) ?? []).map(node);
+    return { event, children: first ? [first] : [], ...(rest.length > 0 ? { hiddenChildren: rest } : {}) };
+  };
+  return roots.map(node);
 }
 
 /** An answer with at most one of the answers to it, for lists that aren't whole threads. */

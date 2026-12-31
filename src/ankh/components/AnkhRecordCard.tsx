@@ -15,7 +15,6 @@ import { ProfilePreview } from '@/components/ExternalContentHeader';
 import { RepostIcon } from '@/components/icons/RepostIcon';
 import { NoteCard } from '@/components/NoteCard';
 import { ReplyContext } from '@/components/ReplyContext';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAddrEvent, useEvent } from '@/hooks/useEvent';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
@@ -27,7 +26,8 @@ import { cn } from '@/lib/utils';
 
 import type { AnkhFeedItem } from '../hooks/useAnkhFeed';
 import { useAnkhMutes } from '../hooks/useAnkhMutes';
-import { useAnkhProfile, useAnkhRecord, useAnkhStats } from '../hooks/useAnkhRecords';
+import { useAnkhProfile, useAnkhRecord } from '../hooks/useAnkhRecords';
+import { useRecordStats } from '../hooks/useRecordStats';
 import { asArticle, asComment, asPoll, asProfile, asReaction, asRepost, asText, hintsFor, kindName, refsOf, sharedOf, timeOf, type RefBody, type TextBody } from '../lib/bodies';
 import { ankhPath } from '../lib/paths';
 import { nostrTargetOf, type NostrTarget } from '../lib/subject';
@@ -40,6 +40,7 @@ import { AnkhAvatarLink, AnkhName, AnkhPersonRow } from './AnkhPerson';
 import { AnkhPicture } from './AnkhPicture';
 import { AnkhPoll } from './AnkhPoll';
 import { AnkhReactionEmoji } from './AnkhReactionButton';
+import { AnkhReplyContext } from './AnkhReplyContext';
 import { AnkhLink, AnkhText } from './AnkhText';
 
 const AnkhArticle = lazy(() => import('./AnkhArticle').then((m) => ({ default: m.AnkhArticle })));
@@ -286,20 +287,10 @@ function Answers({ record }: { record: AnkhRecord }) {
   if (target?.type === 'person') return <ReplyContext pubkeys={[target.pubkey]} />;
   if (target?.type === 'addr') return <ReplyContext pubkeys={[target.addr.pubkey]} />;
   if (target) return <AnswersEvent id={target.id} />;
-  const author = /^ankh:(did:key:[^/]+)\//.exec(parent)?.[1];
+  if (parent.startsWith('ankh:')) return <AnkhReplyContext uri={parent} hints={hintsFor(record, parent)} />;
   return (
     <div className="flex items-center flex-wrap gap-x-1 text-sm text-muted-foreground mt-2 mb-1 min-w-0 overflow-hidden">
-      {author ? (
-        <>
-          <HoverCard openDelay={300} closeDelay={150}>
-            <HoverCardTrigger asChild><span className="shrink-0 cursor-pointer hover:underline"><FormattedMessage id="replyContext.replyingTo" defaultMessage="Replying to" /></span></HoverCardTrigger>
-            <HoverCardContent side="bottom" align="start" sideOffset={4} className="w-80 p-0 rounded-2xl shadow-lg" onClick={(e) => e.stopPropagation()}>
-              <AnkhQuote uri={parent} hints={hintsFor(record, parent)} className="border-0 rounded-none" />
-            </HoverCardContent>
-          </HoverCard>
-          <AnkhName identity={author} at className="text-primary max-w-[200px]" />
-        </>
-      ) : <FormattedMessage id="ankh.card.commentingOn" defaultMessage="Commenting on {page}" values={{ page: <AnkhLink key="page" uri={parent} className="text-primary truncate can-hover:underline">{parent}</AnkhLink> }} />}
+      <FormattedMessage id="ankh.card.commentingOn" defaultMessage="Commenting on {page}" values={{ page: <AnkhLink key="page" uri={parent} className="text-primary truncate can-hover:underline">{parent}</AnkhLink> }} />
     </div>
   );
 }
@@ -396,7 +387,7 @@ function Card({ record, reposts = [], threaded, threadedLast, threadedLineClassN
 /** The record that its page is about, in full. */
 export function AnkhFocusedRecord({ record }: { record: AnkhRecord }) {
   const intl = useIntl();
-  const { reposts, reactions } = useAnkhStats(uriOf(record));
+  const { reposts, reactions } = useRecordStats(uriOf(record));
   const count = (chunks: ReactNode) => <span className="font-bold text-foreground">{chunks}</span>;
   return (
     <article className="relative px-4 pt-3 pb-0">

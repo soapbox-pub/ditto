@@ -1954,8 +1954,6 @@
   "externalIdentities.embedTitle": "Verknüpfte Konten · {count, plural, one {# Konto} other {# Konten}}",
   "externalIdentities.empty": "Keine verknüpften Konten.",
   "externalIdentities.proof": "Nachweis",
-  "externalReaction.failed": "Reaktion fehlgeschlagen",
-  "externalReaction.react": "Reagieren",
   "extraKinds.appHandlers.blurb": "Apps, die ankündigen, welche Event-Kinds sie anzeigen oder verarbeiten können (NIP-89).",
   "extraKinds.appHandlers.description": "NIP-89-Ankündigungen von App-Handlern",
   "extraKinds.appHandlers.label": "App-Handler",

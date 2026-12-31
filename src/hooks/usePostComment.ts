@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNostr } from '@nostrify/react';
 import { useNostrPublish } from '@/hooks/useNostrPublish';
 import { rebroadcastEvent } from '@/lib/rebroadcastEvent';
+import { stepExternalTally } from '@/hooks/useExternalReactions';
 import { insertReplyIntoThreads } from '@/lib/insertReply';
 import { NKinds, type NostrEvent } from '@nostrify/nostrify';
 import { isNostrId } from '@/lib/nostrId';
@@ -86,10 +87,11 @@ export function usePostComment() {
 
       return event;
     },
-    onSuccess: (event, { root }) => {
+    onSuccess: (event, { root, reply = root }) => {
       // Show the comment immediately instead of refetching, which would race
       // the relay's write→read indexing and come back without it.
       insertReplyIntoThreads(queryClient, event, root);
+      if (!isEvent(reply)) stepExternalTally(queryClient, reply.toString(), { comments: 1 });
     },
   });
 }

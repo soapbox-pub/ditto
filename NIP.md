@@ -1526,6 +1526,65 @@ Unlike Ditto's old NIP-10 replies, a reply does **not** `p`-tag every
 participant in the thread — only the parent author (`p`) and the root author
 (`P`), per NIP-22, plus any NIP-21 mentions in the content.
 
+### Ankh Records on Nostr
+
+Ditto also shows [Ankh](https://ditto.pub/ankh/kinds) records, which aren't Nostr
+events. Nostr users comment on them and react to them as NIP-73 external content:
+
+- The `i`/`I` value is the record's canonical URI, byte for byte:
+  `ankh:<did>/<kind>/<slot>` for an addressable record, `ankh:<did>/<id>` for any
+  other. No relay hints or query string.
+- The `k`/`K` value is `ankh`.
+
+A comment on a record that starts its thread:
+
+```json
+{
+  "kind": 1111,
+  "content": "Hello from Nostr!",
+  "tags": [
+    ["I", "ankh:<did>/<kind>/<slot>"],
+    ["K", "ankh"],
+    ["i", "ankh:<did>/<kind>/<slot>"],
+    ["k", "ankh"]
+  ]
+}
+```
+
+An Ankh comment can be part of a thread that starts elsewhere: at another record,
+at a web page, or at a Nostr event. An answer to it keeps that first item as its
+root scope, and only the parent is the Ankh comment. So under a Nostr event the
+root is an ordinary `E` or `A`:
+
+```json
+{
+  "kind": 1111,
+  "content": "Agreed.",
+  "tags": [
+    ["E", "<note-id>", "", "<note-author>"],
+    ["K", "1"],
+    ["P", "<note-author>"],
+    ["i", "ankh:<did>/<kind>/<slot>"],
+    ["k", "ankh"]
+  ]
+}
+```
+
+A reaction is a NIP-25 external content reaction, kind 17:
+
+```json
+{
+  "kind": 17,
+  "content": "❤️",
+  "tags": [
+    ["k", "ankh"],
+    ["i", "ankh:<did>/<kind>/<slot>"]
+  ]
+}
+```
+
+There is no repost: NIP-18 reposts need the `e` tag of a Nostr event.
+
 ### What Ditto Consumes
 
 Reading is unchanged and remains permissive: kind 1 NIP-10 replies still render,

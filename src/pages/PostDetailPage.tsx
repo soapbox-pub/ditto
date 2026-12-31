@@ -88,12 +88,13 @@ import { ReplyComposeModal } from "@/components/ReplyComposeModal";
 import { RepostMenu } from "@/components/RepostMenu";
 import { ThemeContent } from "@/components/ThemeContent";
 import { useAnkhThread, useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
-import { tryUriOfEvent } from '@/ankh/lib/subject';
+import { AnkhAncestors } from '@/ankh/components/AnkhAncestors';
+import { ankhParentOf, tryUriOfEvent } from '@/ankh/lib/subject';
 import { MissingAncestor, PostDetailShell } from "@/components/PostDetailShell";
 import { ThreadedReplyList, FlatThreadedReplyList, CollapsedFloodReplies } from "@/components/ThreadedReplyList";
 import { useThreadFocus } from "@/hooks/useThreadFocus";
 import { formatFullDate } from "@/lib/formatFullDate";
-import { withAnkhReplies, type NostrReplyNode } from "@/lib/replyTree";
+import { nostrAnswersToAnkh, withAnkhReplies, type NostrReplyNode, type ReplyNode } from "@/lib/replyTree";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PartyHat } from "@/components/BirthdayRain";
 import { isBirthdayToday, parseBirthdayFromContent } from "@/lib/birthday";
@@ -164,7 +165,7 @@ const VANISH_KIND = 62;
 const COMMENTS_LIMIT = 500;
 
 /** Every reply in a thread, collapsed siblings included. */
-function countReplyNodes(nodes: NostrReplyNode[]): number {
+function countReplyNodes(nodes: ReplyNode[]): number {
   return nodes.reduce(
     (sum, node) => sum + 1 + countReplyNodes(node.children) + countReplyNodes(node.hiddenChildren ?? []),
     0,
@@ -291,6 +292,8 @@ function externalCommentUri(event: NostrEvent): string | undefined {
   const K = event.tags.find(([n]) => n === "K")?.[1];
   // Replies to other comments should keep the standard comment detail view.
   if (!I || K === "1111") return undefined;
+  // An Ankh thread is drawn like a Nostr one, with what's above the comment.
+  if (I.startsWith("ankh:") || ankhParentOf(event)) return undefined;
   return I;
 }
 
@@ -1615,6 +1618,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   }, [replies, isTrusted, event.pubkey, floodedIds]);
 
   // Build the text-reply roots (NIP-10 for kind 1, NIP-22 comments otherwise).
+  // Answers to what was said on Ankh are among them, for `withAnkhReplies` to place.
   const buildTextReplyRoots = useCallback((): NostrReplyNode[] => {
     if (!replies || replies.length === 0) return [];
 
@@ -1686,7 +1690,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
           hiddenChildren: rest.map((c) => buildNode(c)),
         };
       };
-      return (childrenMap.get(event.id) ?? []).map((r) => buildNode(r));
+      return [...(childrenMap.get(event.id) ?? []).map((r) => buildNode(r)), ...nostrAnswersToAnkh(replies)];
     }
 
     // Non-kind-1 root: use NIP-22 comment structure
@@ -1708,7 +1712,10 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
 
     const topLevel = commentsData?.topLevelComments ?? [];
     const filtered = topLevel.filter((r) => !isMuted(r));
-    return [...filtered].sort((a, b) => a.created_at - b.created_at).map((r) => buildNode(r));
+    return [
+      ...[...filtered].sort((a, b) => a.created_at - b.created_at).map((r) => buildNode(r)),
+      ...nostrAnswersToAnkh(replies),
+    ];
   }, [isKind1, isComment, replies, event.id, commentsData, isMuted]);
 
   // Weave zaps that carry a comment in among the text replies, ordered
@@ -1727,7 +1734,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
     const counts: LiveEventCounts = { fetchedAt: interactionsUpdatedAt };
     if (!textRepliesLoading) {
       counts.replies = {
-        count: countReplyNodes(textReplyRoots) + ankhComments.length,
+        count: countReplyNodes(withAnkhReplies(ankhUri, textReplyRoots, ankhComments)),
         truncated: (rawReplies?.length ?? 0) >= REPLIES_LIMIT ||
           (commentsData?.allComments.length ?? 0) >= COMMENTS_LIMIT,
       };
@@ -1737,7 +1744,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
       counts.reactions = { count: interactions.reactions.length, truncated: interactions.truncated.reactions };
     }
     return counts.replies || counts.reposts ? counts : undefined;
-  }, [textRepliesLoading, rawReplies, commentsData?.allComments, textReplyRoots, ankhComments, interactions, interactionsUpdatedAt]);
+  }, [textRepliesLoading, rawReplies, commentsData?.allComments, textReplyRoots, ankhUri, ankhComments, interactions, interactionsUpdatedAt]);
   const { data: stats } = useLiveEventStats(event, liveCounts);
 
   // Split off the flood-flagged replies so they render as one collapsed,
@@ -1848,8 +1855,13 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   // For kind 1111 comments on external content, extract the I tag for the parent preview
   const externalIdentifier = useMemo(() => {
     if (!isComment) return undefined;
-    return event.tags.find(([n]) => n === "I")?.[1];
+    const I = event.tags.find(([n]) => n === "I")?.[1];
+    // Ankh's are drawn as ancestors.
+    return I?.startsWith("ankh:") ? undefined : I;
   }, [event, isComment]);
+
+  // The Ankh record that this comment answers, which brings all that's above it.
+  const ankhParent = useMemo(() => ankhParentOf(event), [event]);
 
   // For book reviews (kind 31985) and kind 1 posts that tag a book, extract the ISBN
   // so we can show the book context above the post content.
@@ -1935,7 +1947,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   ]);
 
   // Keep the focused post pinned while ancestor content loads above it.
-  const { focusedPostRef, ancestorRef } = useThreadFocus<HTMLElement>(parentEventId);
+  const { focusedPostRef, ancestorRef } = useThreadFocus<HTMLElement>(parentEventId ?? ankhParent);
 
   // Extract client from tags
   const clientTag = event.tags.find(([name]) => name === "client");
@@ -2069,15 +2081,15 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   return (
     <div>
       {/* Content preview for kind 1111 comments: external content, profile, or community */}
-      {externalIdentifier && (
+      {externalIdentifier && !ankhParent && (
         <ExternalContentPreview identifier={externalIdentifier} />
       )}
-      {profileRootPubkey && <ProfilePreview pubkey={profileRootPubkey} />}
-      {communityRootAddr && <CommunityPreview addr={communityRootAddr} />}
+      {profileRootPubkey && !ankhParent && <ProfilePreview pubkey={profileRootPubkey} />}
+      {communityRootAddr && !ankhParent && <CommunityPreview addr={communityRootAddr} />}
       {/* For nested replies (parentEventId) the ancestor chain below pulls the
           root itself via the top-most comment's A/a tags — rendering addrRoot
           here too would show the root twice. */}
-      {addrRoot && !parentEventId && (
+      {addrRoot && !parentEventId && !ankhParent && (
         <AddrAncestor
           addr={addrRoot}
           relays={addrRoot.relayHint ? [addrRoot.relayHint] : undefined}
@@ -2087,8 +2099,10 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
       {/* Book context for reviews (kind 31985) and posts that tag a book */}
       {bookIsbn && <ExternalContentPreview identifier={`isbn:${bookIsbn}`} />}
 
+      {ankhParent && <div ref={ancestorRef}><AnkhAncestors uri={ankhParent} /></div>}
+
       {/* Ancestor thread chain if this is a reply */}
-      {parentHints && (
+      {parentHints && !ankhParent && (
         <div ref={ancestorRef}>
           <AncestorThread
             parent={parentHints}
@@ -2102,7 +2116,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
           a screen tall (min-h-thread-focus), so the post can always be pinned
           under the top bar, however little follows it or whatever stops
           loading below it. */}
-      <div className={cn(parentHints && "min-h-thread-focus")}>
+      <div className={cn((parentHints || ankhParent) && "min-h-thread-focus")}>
       {/* Reaction event — compact activity-style card */}
       {isReaction && (
         <article ref={focusedPostRef} className="px-4 pt-3 pb-0">
@@ -3116,6 +3130,9 @@ function AncestorThread({
     return { addr: parsed, relayHint: aTagFull?.[2] || undefined };
   }, [top, chain?.complete, chain?.missing, chain?.more]);
 
+  // The same for a comment at the top that answers an Ankh record.
+  const ankhAbove = top && chain?.complete && !chain.missing && !chain.more ? ankhParentOf(top) : undefined;
+
   const loadingRow = (
     <div className="flex items-center gap-3 px-4 py-2" role="status">
       <div className="flex w-10 justify-center">
@@ -3136,7 +3153,8 @@ function AncestorThread({
 
   return (
     <>
-      {addrRootRef && (
+      {ankhAbove && <AnkhAncestors uri={ankhAbove} />}
+      {addrRootRef && !ankhAbove && (
         <AddrAncestor
           addr={addrRootRef.addr}
           relays={addrRootRef.relayHint ? [addrRootRef.relayHint] : undefined}

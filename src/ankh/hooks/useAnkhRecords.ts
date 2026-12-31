@@ -10,7 +10,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { engine } from '../engine';
 import type { AnkhPage } from '../engine/types';
 import { PROFILE_TABS_KIND, PROFILE_THEME_KIND, USER_STATUS_KIND } from '../kinds/definitions';
-import { batches } from '../lib/batch';
+import { batches } from '@/lib/batch';
 import { asProfile, asProfileTheme, asProfileTabs, asReaction, asRepost, asUserStatus, type ProfileBody, type ProfileTabBody, type ProfileThemeBody, type UserStatusBody } from '../lib/bodies';
 import { withHomes } from '../lib/homes';
 import { isRelayForAll } from '../lib/relayUrls';
