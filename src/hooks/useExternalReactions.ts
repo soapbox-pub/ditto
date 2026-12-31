@@ -2,6 +2,7 @@ import { useNostr } from '@nostrify/react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { recordCopiedBy } from '@/ankh/lib/copies';
 import { Batch } from '@/lib/batch';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { type ExternalContent } from '@/lib/externalContent';
@@ -81,7 +82,8 @@ const tallies = batchesOf<ExternalTally>(async (nostr, identifiers) => {
     for (const id of identifiersOf(event)) {
       const tally = found.get(id);
       if (!tally) continue;
-      if (event.kind !== 17) tally.comments++;
+      // A copy of an answer on Ankh is counted there.
+      if (event.kind !== 17) tally.comments += recordCopiedBy(event) ? 0 : 1;
       else if (event.content.trim() !== '-') tally.people.add(event.pubkey);
     }
   }

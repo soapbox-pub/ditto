@@ -13,7 +13,7 @@ import {
 } from '@ankh/ref/kinds';
 
 import {
-  APP_DEFINITION, ARTICLE_DEFINITION, HIGHLIGHT_DEFINITION, POLL_DEFINITION, POLL_VOTE_DEFINITION, PROFILE_TABS_DEFINITION,
+  APP_DEFINITION, ARTICLE_DEFINITION, HIGHLIGHT_DEFINITION, NOSTR_LINK_DEFINITION, POLL_DEFINITION, POLL_VOTE_DEFINITION, PROFILE_TABS_DEFINITION,
   PROFILE_THEME_DEFINITION, USER_STATUS_DEFINITION,
 } from './definitions';
 import theme from './definitions/theme.json';
@@ -38,6 +38,7 @@ export interface Entry {
 export const HEIDI = 'did:key:uoCQQnGsZ-dIxVle5epMwCPflv5uCpUS1ZQzZALMZeg3qfg';
 export const IVY = 'did:key:uoCQwx_sMg3lIEdWg4tJ21mndc2yLyRULKPPyTi7VJswV4A';
 export const FILE = 'bafkreiaphusb7eqgk7cxq6b62cqetdlfb3372pwk2ta6rwblwikxz3shxy';
+const HEIDI_ON_NOSTR = 'nostr:npub176avpwdssmwlmstpqfqpv8kyqvva058c6xg57slmdsxl4yne8c8qal6h54';
 const LOCATOR = '53SizFze3LfV2QN8FBtb2LDSYvEUF2OiDqkUKSnDgaM';
 export const POST = kindOf(POST_DEFINITION);
 export const POST_URI = `ankh:${IVY}/${POST}/dl4h5ttapvxwb`;
@@ -132,6 +133,16 @@ export const ENTRIES = {
     group: 'people',
     body: { subject: IVY },
     queries: { theirs: { author: HEIDI }, followers: { 'body.subject': IVY } },
+  },
+  'nostr-link': {
+    definition: NOSTR_LINK_DEFINITION,
+    group: 'people',
+    slot: '',
+    body: {
+      subject: HEIDI_ON_NOSTR,
+      proof: '{"id":"5c83…","pubkey":"f6bac0b9…","created_at":1798459200,"kind":26540,"tags":[["i","did:key:uoCQ…"]],"content":"…","sig":"908a…"}',
+    },
+    queries: { theirs: { author: HEIDI, slot: '' }, subject: { 'body.subject': HEIDI_ON_NOSTR } },
   },
   'mute': {
     definition: MUTE_DEFINITION,

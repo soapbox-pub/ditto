@@ -4,11 +4,14 @@ import type { NostrEvent } from '@nostrify/nostrify';
 
 import { AnkhComposeBox } from '@/ankh/components/AnkhComposeBox';
 import { useAnkhUser, useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { useCopiedRecord } from '@/ankh/hooks/useNostrCopies';
 import { isRecord } from '@/ankh/lib/subject';
 import type { ComposeCarry, ComposeLayoutProps } from '@/components/ComposeView';
 import { NostrComposeBox, type ExternalReplyRoot } from '@/components/NostrComposeBox';
 
 export type { ExternalReplyRoot };
+
+const isEvent = (x: ComposeBoxProps['replyTo']): x is NostrEvent => typeof x === 'object' && !(x instanceof URL) && !isRecord(x);
 
 interface ComposeBoxProps extends Omit<ComposeLayoutProps, 'carry'> {
   onSuccess?: () => void;
@@ -31,10 +34,13 @@ interface ComposeBoxProps extends Omit<ComposeLayoutProps, 'carry'> {
 export function ComposeBox({ replyTo, quotedEvent, edit, mention, onlyNostr, ...props }: ComposeBoxProps) {
   const front = useFrontProtocol();
   const { me } = useAnkhUser();
+  // On Ankh, a copy's original is what's answered or quoted.
+  const answered = useCopiedRecord(isEvent(replyTo) ? replyTo : undefined);
+  const passedOn = useCopiedRecord(isEvent(quotedEvent) ? quotedEvent : undefined);
   const carry = useRef<ComposeCarry>({});
   const onlyAnkh = isRecord(quotedEvent) || !!edit || !!mention;
   if (onlyAnkh && !me) return null;
-  if (onlyAnkh || (front === 'ankh' && !onlyNostr)) return <AnkhComposeBox {...props} carry={carry} replyTo={replyTo} quoted={quotedEvent} edit={edit} mention={mention} />;
+  if (onlyAnkh || (front === 'ankh' && !onlyNostr)) return <AnkhComposeBox {...props} carry={carry} replyTo={answered ?? replyTo} quoted={passedOn ?? quotedEvent} edit={edit} mention={mention} />;
   // `onlyAnkh` left nothing else that this could be.
   if (isRecord(quotedEvent)) return null;
   return <NostrComposeBox {...props} canSwitch={!onlyNostr} carry={carry} replyTo={replyTo} quotedEvent={quotedEvent} />;

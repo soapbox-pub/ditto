@@ -387,7 +387,7 @@ function Card({ record, reposts = [], threaded, threadedLast, threadedLineClassN
 /** The record that its page is about, in full. */
 export function AnkhFocusedRecord({ record }: { record: AnkhRecord }) {
   const intl = useIntl();
-  const { reposts, reactions } = useRecordStats(uriOf(record));
+  const { reposts, reactions } = useRecordStats(record);
   const count = (chunks: ReactNode) => <span className="font-bold text-foreground">{chunks}</span>;
   return (
     <article className="relative px-4 pt-3 pb-0">

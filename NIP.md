@@ -1570,6 +1570,23 @@ root is an ordinary `E` or `A`:
 }
 ```
 
+Someone with accounts on both networks can post to both at once. The Nostr event
+is then a copy: an ordinary kind 1, 1111, 1222 or 1244 with a NIP-48 `proxy` tag
+that names the record, by its canonical URI:
+
+```json
+["proxy", "ankh:<did>/<kind>/<slot>", "ankh"]
+```
+
+Anyone can write that tag. An event is only treated as the record's copy (sharing
+its replies and counts) if the record's author has a valid `nostr-link` record
+for the event's `pubkey`: that account signs a kind 26540 event with an `i` tag that
+has the Ankh identity, which the record has whole and which is never published. The
+address of an Ankh file ends in a hash, so a copy writes it with the usual extension
+as a fragment (`…/files/<cid>#.webp`), in `content` and `imeta` alike. In feeds a copy is hidden whenever the record it names is in the same feed. Where a
+record has a copy, Nostr users comment on and react to the copy, as with any other
+event, and not to the `ankh:` URI.
+
 A reaction is a NIP-25 external content reaction, kind 17:
 
 ```json

@@ -266,6 +266,15 @@
         "quote": "Worum es geht, etwa das Lied, das gerade läuft"
       }
     },
+    "nostr-link": {
+      "title": "Nostr-Verknüpfung",
+      "is": "Das Nostr-Konto, hinter dem dieselbe Person steht",
+      "about": ["Jeder hat höchstens eine. Behaupten kann das jeder, darum zählt sie nur, wenn der Schlüssel des Kontos den Nachweis signiert hat."],
+      "fields": {
+        "subject": "Das Nostr-Konto",
+        "proof": "Ein vom Nostr-Konto signiertes Event, das diese Identität nennt"
+      }
+    },
     "topic-follow": {
       "title": "Abonniertes Thema",
       "is": "Ein Thema, zu dem jemand etwas lesen will",
@@ -618,6 +627,7 @@
     "profile-theme.subject": "Alle, die ein bestimmtes Theme tragen",
     "profile-badges.subject": "Ob eine Verleihung gezeigt wird",
     "user-status.subject": "Alle, die gerade einen bestimmten Titel hören",
+    "nostr-link.subject": "Wer sagt, dass ein Nostr-Konto ihm gehört",
     "badge-award.subject": "Alle, die ein Abzeichen bekommen haben",
     "badge-award.received": "Abzeichen, die jemand bekommen hat",
     "review.good": "Nur die guten",

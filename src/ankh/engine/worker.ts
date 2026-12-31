@@ -7,7 +7,8 @@ import { createSigningKey, signer, type Signer } from '@ankh/ref/algs';
 import { authHeader, createAuth, RELAY_OPERATIONS } from '@ankh/ref/auth';
 import type { ConnectionState } from '@ankh/ref/connections';
 import { RelayError, workFor, type RelayClient } from '@ankh/ref/client';
-import { AnkhError, b64u, rawCid, timestamp } from '@ankh/ref/codec';
+import { AnkhError, b64u, hex, rawCid, timestamp } from '@ankh/ref/codec';
+import { derivationKey, nostrKeyPair } from '@ankh/ref/derive';
 import { decryptFile, encryptedFileSize } from '@ankh/ref/files';
 import { AUTH_DEFINITION, AUTH_KIND, HOMES_KIND, POST_KIND, SIGNING_KEY_KIND } from '@ankh/ref/kinds';
 import { isForFilesAlone } from '@ankh/ref/info';
@@ -18,12 +19,13 @@ import { fileAt, FILE_OPERATIONS, takesType, typeOfBytes } from '@ankh/ref/uploa
 import { keyAllows } from '@ankh/ref/keys';
 import { leastWork, type Bits } from '@ankh/ref/work';
 
-import { knownKinds } from '../kinds/definitions';
+import { knownKinds, NOSTR_LINK_KIND } from '../kinds/definitions';
+import { linkedPubkey, nostrPerson, proofOf } from '../lib/nostrProof';
 import { isRelayForAll } from '../lib/relayUrls';
 import { askRelay, countsAt, PATIENCE_MS, Reader, relayClient, type Ask } from './relays';
 import { signAsRoot, type RootTask } from './root';
 import { MAX_WORK, withWork } from './work';
-import type { AnkhAccount, AnkhDraft, AnkhOps, Device, FromWorker, Homes, KeyAccount, LocalAccount, PublishOptions, ToWorker } from './types';
+import type { AnkhAccount, AnkhDraft, AnkhOps, Device, FromWorker, Homes, KeyAccount, LocalAccount, NostrLink, PublishOptions, ToWorker } from './types';
 
 type Ops = { [K in keyof AnkhOps]: (...args: Parameters<AnkhOps[K]>) => ReturnType<AnkhOps[K]> | Promise<ReturnType<AnkhOps[K]>> };
 
@@ -340,6 +342,21 @@ async function publish(author: string, draft: AnkhDraft, relays: string[], { rep
 const MAX_TOLD = 16;
 
 // ---------------------------------------------------------------------------
+// Nostr accounts (see `lib/nostrProof.ts`)
+
+/** Checking a signature takes a few milliseconds, and people's links hardly change. */
+const linksChecked = new Map<string, NostrLink | undefined>();
+
+function linkOf(record: AnkhRecord): NostrLink | undefined {
+  if (!linksChecked.has(record.id)) {
+    const { subject, proof } = record.body as { subject: string; proof: string };
+    const pubkey = linkedPubkey(record.author, subject, proof);
+    linksChecked.set(record.id, pubkey ? { identity: record.author, pubkey, record } : undefined);
+  }
+  return linksChecked.get(record.id);
+}
+
+// ---------------------------------------------------------------------------
 // Files (spec 11)
 
 async function uploadTo(server: string, author: string, cid: string, bytes: Uint8Array, type: string): Promise<void> {
@@ -516,6 +533,20 @@ const ops: Ops = {
     const answers = await Promise.allSettled(unique(relays).map((url) => countsAt(url, where, by)));
     const counts = answers.flatMap((a) => (a.status === 'fulfilled' ? [a.value] : []));
     return Array.from({ length: Math.max(0, ...counts.map((c) => c.length)) }, (_, i) => Math.max(...counts.map((c) => c[i] ?? 0)));
+  },
+  async nostrLinks(identities, relays) {
+    const { records } = await reader.page({ where: { kind: NOSTR_LINK_KIND, slot: '', author: { $in: identities } }, limit: Math.min(200, identities.length) }, unique(relays));
+    return records.filter((e) => e.kind === NOSTR_LINK_KIND && identities.includes(e.author)).map(linkOf).filter((link) => link !== undefined);
+  },
+  async linkNostr(author, event, relays) {
+    const body = { subject: nostrPerson(event.pubkey), proof: proofOf(event) };
+    if (linkedPubkey(author, body.subject, body.proof) === undefined) fail('bad-proof', 'The Nostr account signed something else');
+    return publish(author, { kind: NOSTR_LINK_KIND, slot: '', body }, relays);
+  },
+  nostrKey(identity) {
+    const account = accountOf(identity);
+    if (account.via !== 'here') return fail('no-secret', 'The secret of this account is not on this device');
+    return hex(nostrKeyPair(derivationKey(parseSecret(account.secret))).secretKey);
   },
   homes: homesOf,
   async operators(relays) {

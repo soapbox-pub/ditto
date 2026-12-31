@@ -15,6 +15,7 @@ import { tryUriOfEvent, uriOfExternal } from '../lib/subject';
 import { useAnkhMutes } from './useAnkhMutes';
 import { AUTHORS, keepPage } from './useAnkhRecords';
 import { useAnkhRelays } from './useAnkh';
+import { useCopiesAmong } from './useNostrCopies';
 
 const PAGE_SIZE = 200;
 const MOST_PAGES = 5;
@@ -62,5 +63,16 @@ export function useWithAnkhReplies(
 ): FlatReply[] {
   const uri = on === undefined ? undefined : typeof on === 'string' || on instanceof URL ? uriOfExternal(on) : tryUriOfEvent(on);
   const { comments } = useAnkhThread(uri);
-  return useMemo(() => withFlatAnkhReplies(uri, replies, comments, newestFirst), [uri, replies, comments, newestFirst]);
+  const copies = useCopiesAmong(useMemo(() => replies.flatMap((r) => (r.firstSubReply ? [r.reply, r.firstSubReply] : [r.reply])), [replies]));
+  return useMemo(() => withFlatAnkhReplies(uri, replies, comments, newestFirst, copies), [uri, replies, comments, newestFirst, copies]);
+}
+
+/** Everything said on Ankh about a record and its copy on Nostr, whichever of the two it answers. */
+export function useAnkhThreadOfBoth(uri: string | undefined, other: string | undefined, hints?: readonly string[]) {
+  const [first, second] = [useAnkhThread(uri, hints), useAnkhThread(other)];
+  const comments = useMemo(() => {
+    if (second.comments.length === 0) return first.comments;
+    return [...new Map([...first.comments, ...second.comments].map((e) => [e.id, e])).values()].sort((a, b) => timeOf(a) - timeOf(b));
+  }, [first.comments, second.comments]);
+  return { comments, isLoading: first.isLoading, refetch: () => Promise.all([first.refetch(), ...(other ? [second.refetch()] : [])]) };
 }

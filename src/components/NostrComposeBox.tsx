@@ -4,11 +4,11 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 import * as nip19 from '@/lib/nip19';
 import { useNostr } from '@nostrify/react';
-import { NKinds, type NostrEvent } from '@nostrify/nostrify';
+import type { NostrEvent } from '@nostrify/nostrify';
 import { uriOf, type AnkhRecord } from '@ankh/ref/record';
 
-import { asComment } from '@/ankh/lib/bodies';
-import { externalOfUri, isRecord, nostrTargetOf } from '@/ankh/lib/subject';
+import { useFindNostrCopy } from '@/ankh/hooks/useNostrCopies';
+import { isRecord } from '@/ankh/lib/subject';
 
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { PartyHat } from '@/components/BirthdayRain';
@@ -42,16 +42,14 @@ import { extractBlossomUris, blossomImetaTag } from '@/lib/blossomUri';
 import { describePublishError } from '@/lib/publishError';
 
 import { useProfileUrl } from '@/hooks/useProfileUrl';
-import { DITTO_RELAY } from '@/lib/appRelays';
 import { rebroadcastEvent } from '@/lib/rebroadcastEvent';
 import { resizeImage } from '@/lib/resizeImage';
 import { describeUploadError, UPLOAD_ERROR_TOAST_MS } from '@/lib/uploadError';
 import { type AttachmentStage } from '@/components/AttachmentProgress';
 import { extractHashtags } from '@/lib/hashtag';
+import { contentWarningTags, emojiTags, quoteOf } from '@/lib/noteTags';
 import { stripTrackingParamsInText } from '@/lib/trackingParams';
-import { parseAddr } from '@/lib/parseAddr';
-import { getNip10ThreadRoot, nip22RefTag, type Nip10ThreadRoot } from '@/lib/nostrEvents';
-import { isNostrId } from '@/lib/nostrId';
+import { resolveRecordScope, resolveReplyScope, type ExternalReplyRoot, type ReplyScope } from '@/lib/replyScope';
 import { hasNoteFormatting } from '@/lib/noteFormatting';
 
 /** Webxdc session details kept per uploaded `.xdc` URL. */
@@ -117,149 +115,7 @@ function buildImetaTags(
   return tags;
 }
 
-/** Root target for a compose action that isn't a Nostr event — a URL or a NIP-73 hashtag-style identifier (e.g. `bitcoin:tx:...`, `isbn:...`, `iso3166:...`). */
-export type ExternalReplyRoot = URL | `#${string}`;
-
-/** True if `replyTo` is an external (non-Nostr-event) root. */
-function isExternalRoot(replyTo: NostrEvent | ExternalReplyRoot | undefined): replyTo is ExternalReplyRoot {
-  return replyTo instanceof URL || typeof replyTo === 'string';
-}
-
-/**
- * Copy a NIP-22 comment's root scope (the uppercase `A`/`E`/`I` reference plus
- * `K`/`P`) so a reply to that comment carries the identical root forward — a
- * NIP-22 root is stable at every depth. Tags are copied verbatim, preserving
- * relay/pubkey hints, and reference tags are validated so a corrupt coordinate
- * like `A "0::"` (or an empty/invalid `E`/`P`) is dropped rather than
- * propagated. Returns `null` when no valid root reference survives, signalling
- * the caller to re-root the new thread at the parent comment instead.
- */
-function copyCommentRootScope(parent: NostrEvent): string[][] | null {
-  const tags: string[][] = [];
-  let hasRootRef = false;
-
-  for (const tag of parent.tags) {
-    const [name, value] = tag;
-    switch (name) {
-      case 'I':
-        if (value) { tags.push([...tag]); hasRootRef = true; }
-        break;
-      case 'A':
-        if (parseAddr(value)) { tags.push([...tag]); hasRootRef = true; }
-        break;
-      case 'E':
-        if (value && isNostrId(value)) { tags.push([...tag]); hasRootRef = true; }
-        break;
-      case 'K':
-        if (value) tags.push([...tag]);
-        break;
-      case 'P':
-        if (value && isNostrId(value)) tags.push([...tag]);
-        break;
-    }
-  }
-
-  return hasRootRef ? tags : null;
-}
-
-/** NIP-22 comment kinds, which carry their thread root in uppercase tags. */
-const NIP22_COMMENT_KINDS = new Set([1111, 1244]);
-
-/**
- * Build the NIP-22 root scope (`E`/`A` + `K` + `P`) for the thread root a
- * NIP-10 reply belongs to, so replying to that reply continues its thread
- * instead of starting a new one rooted at the reply.
- */
-function nip10RootScopeTags(root: Nip10ThreadRoot): string[][] {
-  const tags: string[][] = [
-    root.type === 'addr'
-      ? nip22RefTag('A', root.addr, root.relayHint)
-      : nip22RefTag('E', root.id, root.relayHint, root.pubkey),
-    ['K', root.kind.toString()],
-  ];
-
-  // The root author is unknown when a NIP-10 `e` tag omits its pubkey hint;
-  // NIP-22 only requires `P` when an author is available.
-  if (root.pubkey) tags.push(['P', root.pubkey]);
-
-  return tags;
-}
-
-/** The root scope and parent a NIP-22 comment should be published against. */
-interface ReplyScope {
-  root: NostrEvent | ExternalReplyRoot;
-  reply?: NostrEvent | ExternalReplyRoot;
-  rootTags?: string[][];
-}
-
-/**
- * Resolve the NIP-22 root scope and parent item for a reply target.
- *
- * Ditto publishes every reply as a NIP-22 comment, kind 1 notes included (see
- * NIP.md), so this is the single place that decides what a new reply is scoped
- * to. Whatever the target is scoped to, the reply inherits: a comment carries
- * its root in uppercase tags, a NIP-10 reply names its root with a marked
- * `e`/`a` tag, and anything else is a root in its own right.
- */
-function resolveReplyScope(replyTo: NostrEvent | ExternalReplyRoot): ReplyScope {
-  // External content (URL or NIP-73 identifier) is always the root itself.
-  if (isExternalRoot(replyTo)) return { root: replyTo };
-
-  if (NIP22_COMMENT_KINDS.has(replyTo.kind)) {
-    // Per NIP-22 the root scope is stable at every depth, so copy the parent
-    // comment's uppercase root tags forward unchanged — preserving the real
-    // root reference and its relay/pubkey hints — instead of reconstructing
-    // them, which used to corrupt an E-referenced root into `A "0::"`. When
-    // the parent carries no usable root reference (e.g. a legacy corrupt
-    // "A 0::" comment), `copyCommentRootScope` returns null and the new
-    // thread re-roots at the parent comment itself.
-    return { root: replyTo, reply: replyTo, rootTags: copyCommentRootScope(replyTo) ?? undefined };
-  }
-
-  const threadRoot = getNip10ThreadRoot(replyTo);
-  if (threadRoot) {
-    return { root: replyTo, reply: replyTo, rootTags: nip10RootScopeTags(threadRoot) };
-  }
-
-  // A top-level event of any kind: it is both the root and the parent.
-  return { root: replyTo };
-}
-
-/**
- * The same for an answer to an Ankh record, which is named by its URI, as
- * anything that isn't on Nostr is. A comment on Ankh may itself be in a thread
- * that starts elsewhere, even at a Nostr event, and then the answer is in that
- * thread too, so whoever reads it finds the answer.
- */
-async function resolveRecordScope(nostr: ReturnType<typeof useNostr>['nostr'], record: AnkhRecord): Promise<ReplyScope> {
-  const parent = new URL(uriOf(record));
-  const comment = asComment(record);
-  const first = comment && (comment.ancestors[0] ?? comment.parent);
-  if (!first) return { root: parent };
-
-  const target = nostrTargetOf(first);
-  if (!target) {
-    const root = externalOfUri(first);
-    return root ? { root, reply: parent } : { root: parent };
-  }
-
-  const addr = target.type === 'addr' ? target.addr : target.type === 'person' ? { kind: 0, pubkey: target.pubkey, identifier: '' } : undefined;
-  const [event] = await nostr.query([
-    target.type === 'event'
-      ? { ids: [target.id], limit: 1 }
-      : { kinds: [addr!.kind], authors: [addr!.pubkey], ...(NKinds.addressable(addr!.kind) ? { '#d': [addr!.identifier] } : {}), limit: 1 },
-  ], { signal: AbortSignal.timeout(5000) }).catch(() => []);
-  if (event) return { ...resolveReplyScope(event), reply: parent };
-  if (addr) {
-    return {
-      root: parent,
-      reply: parent,
-      rootTags: [nip22RefTag('A', `${addr.kind}:${addr.pubkey}:${addr.identifier}`), ['K', String(addr.kind)], ['P', addr.pubkey]],
-    };
-  }
-  // Without the event its kind isn't known, which its tags need.
-  return { root: parent };
-}
+export type { ExternalReplyRoot };
 
 interface NostrComposeBoxProps extends ComposeLayoutProps {
   onSuccess?: () => void;
@@ -279,8 +135,13 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
     [userEvent?.content],
   );
   const { nostr } = useNostr();
-  const scopeOf = async (target: NostrEvent | AnkhRecord | ExternalReplyRoot): Promise<ReplyScope> =>
-    isRecord(target) ? resolveRecordScope(nostr, target) : resolveReplyScope(target);
+  const findCopy = useFindNostrCopy();
+  const scopeOf = async (target: NostrEvent | AnkhRecord | ExternalReplyRoot): Promise<ReplyScope> => {
+    if (!isRecord(target)) return resolveReplyScope(target);
+    // Whoever reads the same post on Nostr sees an answer to it only there.
+    const copy = await findCopy(target).catch(() => undefined);
+    return copy ? resolveReplyScope(copy) : resolveRecordScope(nostr, target);
+  };
   const { mutateAsync: createEvent, isPending } = useNostrPublish();
   const { mutateAsync: postComment, isPending: isCommentPending } = usePostComment();
   const { mutateAsync: uploadFile } = useUploadFile();
@@ -352,22 +213,6 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
     return [...content.matchAll(/:([a-zA-Z0-9_-]+):/g)].some((m) => shortcodes.has(m[1]));
   }, [customEmojis, webxdcUuids]);
 
-  // Include quoted event if provided.
-  // Use naddr for addressable events (kinds 30000-39999) so the reference
-  // stays stable across event updates; use nevent for everything else.
-  const quotedEventNip19 = useMemo(() => {
-    if (!quotedEvent) return null;
-    if (quotedEvent.kind >= 30000 && quotedEvent.kind < 40000) {
-      const dTag = quotedEvent.tags.find(([name]) => name === 'd')?.[1] ?? '';
-      return nip19.naddrEncode({
-        kind: quotedEvent.kind,
-        pubkey: quotedEvent.pubkey,
-        identifier: dTag,
-        relays: [DITTO_RELAY],
-      });
-    }
-    return nip19.neventEncode({ id: quotedEvent.id, author: quotedEvent.pubkey, relays: [DITTO_RELAY] });
-  }, [quotedEvent]);
   // Create mock event for preview
   const renderPreview = useCallback((content: string) => {
     if (!user || !content) return null;
@@ -375,20 +220,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
     const hashtags = extractHashtags(content);
     const tags: string[][] = hashtags.map((t) => ['t', t]);
 
-    // NIP-30: Add emoji tags for custom emojis referenced in content
-    if (customEmojis.length > 0) {
-      const emojiMap = new Map(customEmojis.map((e) => [e.shortcode, e.url]));
-      const shortcodeRegex = /:([a-zA-Z0-9_-]+):/g;
-      const usedEmojis = new Set<string>();
-      let match;
-      while ((match = shortcodeRegex.exec(content)) !== null) {
-        const shortcode = match[1];
-        if (emojiMap.has(shortcode) && !usedEmojis.has(shortcode)) {
-          usedEmojis.add(shortcode);
-          tags.push(['emoji', shortcode, emojiMap.get(shortcode)!]);
-        }
-      }
-    }
+    tags.push(...emojiTags(content, customEmojis));
 
     // NIP-92: imeta for attachments, so the preview matches what's published.
     tags.push(...buildImetaTags(content, uploadedFileGroups, webxdcUuids, webxdcMetas));
@@ -627,48 +459,15 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
         tags.push(['p', pk]);
       }
 
-      // Quote tags (if quoted event and not removed)
-      // Per NIP-18, quotes should use the q tag and include the nostr: URI in content.
-      // For addressable events (kinds 30000-39999), use event address coordinates
-      // so the reference stays stable across event updates.
       let finalContent = canonicalizeLinks(content);
-      if (quotedEvent && quotedEventNip19) {
-        if (quotedEvent.kind >= 30000 && quotedEvent.kind < 40000) {
-          const dTag = quotedEvent.tags.find(([name]) => name === 'd')?.[1] ?? '';
-          tags.push(['q', `${quotedEvent.kind}:${quotedEvent.pubkey}:${dTag}`, DITTO_RELAY]);
-        } else {
-          tags.push(['q', quotedEvent.id, DITTO_RELAY, quotedEvent.pubkey]);
-        }
-        // Add the nostr: URI to the content if not already present
-        const quoteUri = `nostr:${quotedEventNip19}`;
-        if (!finalContent.includes(quoteUri)) {
-          finalContent = finalContent + '\n\n' + quoteUri;
-        }
+      if (quotedEvent) {
+        const { uri, tag } = quoteOf(quotedEvent);
+        tags.push(tag);
+        if (!finalContent.includes(uri)) finalContent += '\n\n' + uri;
       }
 
-      // NIP-36: content warning
-      if (spoiler) {
-        tags.push(['content-warning', spoilerText || '']);
-        tags.push(['L', 'content-warning']);
-        if (spoilerText) {
-          tags.push(['l', spoilerText, 'content-warning']);
-        }
-      }
-
-      // NIP-30: Add emoji tags for custom emojis referenced in content
-      if (customEmojis.length > 0) {
-        const emojiMap = new Map(customEmojis.map((e) => [e.shortcode, e.url]));
-        const shortcodeRegex = /:([a-zA-Z0-9_-]+):/g;
-        const usedEmojis = new Set<string>();
-        let emojiMatch;
-        while ((emojiMatch = shortcodeRegex.exec(finalContent)) !== null) {
-          const shortcode = emojiMatch[1];
-          if (emojiMap.has(shortcode) && !usedEmojis.has(shortcode)) {
-            usedEmojis.add(shortcode);
-            tags.push(['emoji', shortcode, emojiMap.get(shortcode)!]);
-          }
-        }
-      }
+      if (spoiler) tags.push(...contentWarningTags(spoilerText));
+      tags.push(...emojiTags(finalContent, customEmojis));
 
       // NIP-92: imeta for every attachment in the content.
       tags.push(...buildImetaTags(finalContent, uploadedFileGroups, webxdcUuids, webxdcMetas));

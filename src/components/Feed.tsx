@@ -115,6 +115,8 @@ const nostrKey = (item: FeedItem) => feedItemKey(item) ?? item.event.id;
 
 const eventTime = (event: NostrEvent) => event.created_at * 1000;
 const eventKey = (event: NostrEvent) => event.id;
+const nostrEvent = (item: FeedItem) => item.event;
+const itself = (event: NostrEvent) => event;
 /** A Nostr feed that's all there. */
 const ONE_PAGE = { hasNextPage: false, isFetchingNextPage: false, fetchNextPage: () => {}, pageCount: 1 };
 
@@ -487,7 +489,7 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   usePrefetchFeedCards(feedItems);
 
   const mixed = useMixedFeed(
-    { items: feedItems, timeOf: nostrTime, keyOf: nostrKey, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: rawData?.pages?.length ?? 0 },
+    { items: feedItems, timeOf: nostrTime, keyOf: nostrKey, eventOf: nostrEvent, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: rawData?.pages?.length ?? 0 },
     ankhFeed,
     useDittoQuery || isRelaySortedGlobal ? 'turns' : 'time',
     { keepNostr: !!launchScroll },
@@ -967,7 +969,7 @@ function HashtagFeedContent({ tag }: { tag: string }) {
   // Retain the last non-empty list across key changes / refetches; resets when
   // the viewed hashtag changes (this component is reused across hashtag tabs).
   const filteredEvents = useStickyFeedItems(derivedEvents, tag);
-  const mixed = useMixedFeed({ items: filteredEvents, timeOf: eventTime, keyOf: eventKey, ...ONE_PAGE }, ankhFeed, 'time');
+  const mixed = useMixedFeed({ items: filteredEvents, timeOf: eventTime, keyOf: eventKey, eventOf: itself, ...ONE_PAGE }, ankhFeed, 'time');
   const { scrollRef } = useInfiniteScroll(mixed);
 
   if ((isLoading || ankhFeed.isLoading) && mixed.items.length === 0) {

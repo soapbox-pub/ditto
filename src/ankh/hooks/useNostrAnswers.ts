@@ -7,10 +7,12 @@ import { useMemo } from 'react';
 import { useComments } from '@/hooks/useComments';
 import { useAddrEvent, useEvent } from '@/hooks/useEvent';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
+import { useReplies } from '@/hooks/useReplies';
 import { nostrAnswersToAnkh } from '@/lib/replyTree';
 
 import { asComment } from '../lib/bodies';
 import { externalOfUri, nostrTargetOf } from '../lib/subject';
+import { useCopiesAmong, useNostrCopy } from './useNostrCopies';
 
 const LIMIT = 500;
 
@@ -33,14 +35,24 @@ export function useNostrAnswers(uri: string, record: AnkhRecord | null | undefin
   const direct = useComments(itself, LIMIT);
   const thread = useComments(target ? event ?? undefined : elsewhere, LIMIT);
 
-  const nodes = useMemo(() => {
-    const events = [...(direct.data?.allComments ?? []), ...(thread.data?.allComments ?? [])];
-    return nostrAnswersToAnkh([...new Map(events.map((e) => [e.id, e])).values()].filter((e) => !isMuted(e)));
-  }, [direct.data, thread.data, isMuted]);
+  // Most on Nostr know only the copy, if there is one.
+  const copy = useNostrCopy(record);
+  const toCopy = useReplies(copy?.id);
+
+  const events = useMemo(() => {
+    const all = [...(direct.data?.allComments ?? []), ...(thread.data?.allComments ?? []), ...(toCopy.data ?? [])];
+    return [...new Map(all.map((e) => [e.id, e])).values()].filter((e) => !isMuted(e));
+  }, [direct.data, thread.data, toCopy.data, isMuted]);
+  const nodes = useMemo(() => nostrAnswersToAnkh(events, copy?.id), [events, copy?.id]);
+  const among = useCopiesAmong(events);
+  const copies = useMemo(() => (copy ? new Map(among).set(copy.id, uri) : among), [among, copy, uri]);
 
   return {
     nodes,
-    isLoading: direct.isLoading || thread.isLoading,
-    refetch: () => Promise.all([direct.refetch(), ...(first ? [thread.refetch()] : [])]),
+    copy,
+    /** Which of the events that are named here are copies, and of what. */
+    copies,
+    isLoading: direct.isLoading || thread.isLoading || toCopy.isLoading,
+    refetch: () => Promise.all([direct.refetch(), ...(first ? [thread.refetch()] : []), ...(copy ? [toCopy.refetch()] : [])]),
   };
 }

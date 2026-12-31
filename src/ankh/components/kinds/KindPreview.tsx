@@ -2,7 +2,7 @@
 // record under it. Only names, pictures and what a record points to aren't in
 // it: an app fetches those.
 
-import { KeyRound, Lock, Server } from 'lucide-react';
+import { Globe, KeyRound, Lock, Server } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
 import { cn } from '@/lib/utils';
@@ -95,6 +95,12 @@ const DRAWINGS: Record<UsedName, Drawing> = {
   ),
   'user-status': ({ body }) => <div className="flex items-center gap-4"><Portrait of={HEIDI} className="size-14" /><div className="space-y-1"><Name of={HEIDI} /><p className="inset-well rounded-full px-3 py-1 text-sm">{text(body.content)}</p></div></div>,
   'follow': () => <Deed icon={KIND_ICONS.follow} by={HEIDI}><FormattedMessage id="ankh.kinds.preview.follow" defaultMessage="{name} follows {other}" values={{ name: <Name of={HEIDI} />, other: <Name of={IVY} /> }} /></Deed>,
+  'nostr-link': ({ body }) => (
+    <>
+      <Deed icon={KIND_ICONS['nostr-link']} by={HEIDI}><FormattedMessage id="ankh.kinds.preview.nostrLink" defaultMessage="{name} is also on Nostr:" values={{ name: <Name of={HEIDI} /> }} /></Deed>
+      <Row icon={Globe}><span className="block truncate">{text(body.subject)}</span></Row>
+    </>
+  ),
   'mute': () => (
     <>
       <Deed icon={KIND_ICONS.mute} by={HEIDI}><FormattedMessage id="ankh.kinds.preview.mute" defaultMessage="{name} muted {other}" values={{ name: <Name of={HEIDI} />, other: <Name of={IVY} /> }} /></Deed>

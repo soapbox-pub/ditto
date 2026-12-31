@@ -1,10 +1,10 @@
 import { useNostr } from "@nostrify/react";
 import { useMutation, useQueryClient, type UseMutationResult } from "@tanstack/react-query";
-import * as nip19 from "@/lib/nip19";
 
 import { useAppContext } from "./useAppContext";
 import { useCurrentUser } from "./useCurrentUser";
 import { getPublishRelays } from "@/lib/appRelays";
+import { buildClientTag } from "@/lib/clientTag";
 import { sendToInboxRelays } from "@/lib/inboxRelays";
 import { withoutBlockedRelays } from "@/lib/relayPolicy";
 import { NO_WRITE_RELAYS } from "@/lib/publishError";
@@ -31,34 +31,6 @@ function isReplaceableKind(kind: number): boolean {
   if (kind === 0 || kind === 3) return true;
   // Replaceable (10000–19999) or addressable (30000–39999)
   return (kind >= 10000 && kind < 20000) || (kind >= 30000 && kind < 40000);
-}
-
-/**
- * Builds a NIP-89 "client" tag from the app display name and an optional
- * `naddr1` identifier for the kind 31990 handler event.
- *
- * Tag format (per NIP-89):
- *   ["client", <name>, <31990:pubkey:d-tag>, <relay-hint>]
- *
- * The relay hint is taken from the first relay embedded in the naddr (if any).
- */
-function buildClientTag(name: string, clientNaddr: string | undefined): string[] {
-  if (!clientNaddr) {
-    return ["client", name];
-  }
-
-  try {
-    const decoded = nip19.decode(clientNaddr);
-    if (decoded.type !== "naddr") {
-      return ["client", name];
-    }
-    const { kind, pubkey, identifier, relays } = decoded.data;
-    const addr = `${kind}:${pubkey}:${identifier}`;
-    const relayHint = relays?.[0];
-    return relayHint ? ["client", name, addr, relayHint] : ["client", name, addr];
-  } catch {
-    return ["client", name];
-  }
 }
 
 export function useNostrPublish(): UseMutationResult<NostrEvent> {

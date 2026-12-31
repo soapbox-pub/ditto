@@ -19,6 +19,7 @@ import { toast } from '@/hooks/useToast';
 import { AnkhDeleteDialog } from '../components/AnkhDeleteDialog';
 import { AnkhDevices } from '../components/AnkhDevices';
 import { AnkhIcon } from '../components/AnkhIcon';
+import { AnkhNostrAccount } from '../components/AnkhNostrAccount';
 import { AnkhAvatar, useAnkhName } from '../components/AnkhPerson';
 import { AnkhProfileForm } from '../components/AnkhProfileForm';
 import { AnkhSecret } from '../components/AnkhSecret';
@@ -176,6 +177,7 @@ export function AnkhSettingsPage() {
           </p>
         </Section>
       )}
+      {account && <Section id="nostr" title="Nostr"><AnkhNostrAccount key={account.identity} account={account} /></Section>}
       <Section title={<FormattedMessage id="ankh.settings.relays" defaultMessage="Relays" />}><Relays /></Section>
       {muted.length > 0 && <Section title={<FormattedMessage id="ankh.settings.muted" defaultMessage="Muted people" />}><ul>{muted.map((identity) => <MutedPerson key={identity} identity={identity} />)}</ul></Section>}
       <p className="px-4 py-5 text-sm"><Link to="/ankh/kinds" className="text-primary hover:underline"><FormattedMessage id="ankh.settings.kinds" defaultMessage="The kinds of record that Ditto uses" /></Link></p>

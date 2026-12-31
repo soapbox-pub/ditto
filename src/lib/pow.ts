@@ -59,9 +59,10 @@ const SLICE_MS = 5;
 /**
  * Kinds the user's signer signs that never reach a relay as an EVENT: seals
  * (NIP-59) ride inside a wrap, AUTH and HTTP/Blossom tokens are credentials,
- * and a zap request goes to the LNURL server.
+ * and a zap request goes to the LNURL server. An Ankh account's link is
+ * proven by the signature of a 26540 without tags, so mining would break it.
  */
-const POW_EXEMPT_KINDS = new Set([13, 9734, 22242, 24242, 27235]);
+const POW_EXEMPT_KINDS = new Set([13, 9734, 22242, 24242, 26540, 27235]);
 
 type EventTemplate = Omit<NostrEvent, 'id' | 'pubkey' | 'sig'>;
 

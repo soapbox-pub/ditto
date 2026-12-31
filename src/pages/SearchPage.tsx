@@ -89,6 +89,7 @@ type FeedRow =
 
 const rowTime = (row: FeedRow) => (row.type === 'item' ? row.item : row.items[0]).sortTimestamp * 1000;
 const rowKey = (row: FeedRow) => (row.type === 'item' ? feedItemKey(row.item) : row.key);
+const rowEvent = (row: FeedRow) => (row.type === 'item' ? row.item.event : undefined);
 
 const VALID_TABS: TabType[] = ['posts', 'accounts'];
 
@@ -570,7 +571,7 @@ export function SearchPage() {
   const ankhFeed = useAnkhFeed(ankhWhere, { curated: true });
   const { data: ankhPeople = [] } = useAnkhPeopleSearch(activeTab === 'accounts' ? debouncedSearchQuery : '');
   const mixed = useMixedFeed(
-    { items: feedRows, timeOf: rowTime, keyOf: rowKey, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: posts.length },
+    { items: feedRows, timeOf: rowTime, keyOf: rowKey, eventOf: rowEvent, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: posts.length },
     ankhFeed,
     sort === 'new' ? 'time' : 'turns',
   );

@@ -1,13 +1,17 @@
+import type { NostrEvent } from '@nostrify/nostrify';
 import { useCallback, useMemo } from 'react';
 
-import type { AnkhFeedItem, useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
-import { mixByTime, mixByTurns, type MixedItem } from '@/lib/mixedTimeline';
+import { ankhFeedKey, type AnkhFeedItem, type useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
+import { recordCopiedBy } from '@/ankh/lib/copies';
+import { mixByTime, mixByTurns, withoutCopies, type MixedItem } from '@/lib/mixedTimeline';
 
 interface NostrSide<N> {
   items: readonly N[];
   /** Milliseconds. */
   timeOf: (item: N) => number;
   keyOf: (item: N) => string;
+  /** Its event, if it's of just one. */
+  eventOf: (item: N) => NostrEvent | undefined;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => unknown;
@@ -42,14 +46,20 @@ export function useMixedFeed<N>(
 ): MixedFeed<N> {
   // A page that failed isn't asked for again until the feed is refreshed.
   const ankhHasMore = ankh.hasNextPage && !ankh.isFetchNextPageError;
-  const { items, timeOf, keyOf, hasNextPage } = nostr;
+  const { items, timeOf, keyOf, eventOf, hasNextPage } = nostr;
   const mixed = useMemo(() => {
     const sides = [
       { items, timeOf, keyOf, hasMore: hasNextPage },
       { items: ankh.items, timeOf: ankhTime, keyOf: ankhKey, hasMore: ankhHasMore },
     ] as const;
-    return order === 'time' ? mixByTime(...sides, keepNostr) : mixByTurns(...sides);
-  }, [items, timeOf, keyOf, hasNextPage, ankh.items, ankhHasMore, order, keepNostr]);
+    const all = order === 'time' ? mixByTime(...sides, keepNostr) : mixByTurns(...sides);
+    const originalOf = (item: N) => {
+      const event = eventOf(item);
+      const uri = event && recordCopiedBy(event);
+      return uri && ankhFeedKey(uri);
+    };
+    return { ...all, items: withoutCopies(all.items, originalOf) };
+  }, [items, timeOf, keyOf, eventOf, hasNextPage, ankh.items, ankhHasMore, order, keepNostr]);
 
   const { next } = mixed;
   const [fetchNostr, fetchAnkh] = [nostr.fetchNextPage, ankh.fetchNextPage];

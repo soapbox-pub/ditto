@@ -1,6 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useAnkhTally, type Stats as AnkhStats } from '@/ankh/hooks/useAnkhRecords';
+import { useCopiedReplies, useCopiedUri } from '@/ankh/hooks/useNostrCopies';
 import { tryUriOfEvent } from '@/ankh/lib/subject';
+import { useExternalTally } from '@/hooks/useExternalReactions';
 import { useNostr } from '@nostrify/react';
 import { useQuery, useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import type { NostrEvent } from '@nostrify/nostrify';
@@ -355,7 +357,18 @@ export function useEventStats(eventId: string | undefined, event?: NostrEvent) {
 
   // What people did with it on Ankh counts too.
   const ankhUri = useMemo(() => (event ? tryUriOfEvent(event) : undefined), [event]);
-  const ankh = useAnkhTally(ankhUri);
+  const onEvent = useAnkhTally(ankhUri);
+  // If it's a copy of a post on Ankh, so does what was done with that one, on either network.
+  const originalUri = useCopiedUri(event);
+  const onOriginal = useAnkhTally(originalUri);
+  const elsewhere = useExternalTally(originalUri ?? '');
+  const onAnkh = onEvent.comments + onOriginal.comments;
+  const twice = Math.min(onAnkh, useCopiedReplies(event?.id, onAnkh > 0));
+  const ankh = useMemo<AnkhStats>(() => ({
+    comments: onAnkh - twice + elsewhere.comments,
+    reposts: onEvent.reposts + onOriginal.reposts,
+    reactions: onEvent.reactions + onOriginal.reactions + elsewhere.reactions,
+  }), [onAnkh, twice, elsewhere, onEvent, onOriginal]);
   const data = useMemo(() => withAnkh(nostrStats, ankh), [nostrStats, ankh]);
 
   return { data, isLoading: source.isLoading, ankh };

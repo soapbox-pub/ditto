@@ -803,7 +803,7 @@ export function ComposeView({
                 ))}
               </div>
             )}
-            <div className={cn("flex items-center justify-between mt-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150", forceExpanded && "shrink-0")}>
+            <div className={cn("flex flex-wrap items-center justify-between gap-y-2 mt-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150", forceExpanded && "shrink-0")}>
               {/* Left: action icons */}
               <div className="flex items-center gap-1">
                 {/* File upload */}
@@ -928,13 +928,13 @@ export function ComposeView({
               <div className="flex-1" />
 
               {/* Right: char count + post/poll button */}
-              <div className="flex items-center gap-3">
+              <div className="ml-auto flex items-center gap-2 sm:gap-3">
                 {mode === 'post' && charCount > 0 && (
                   <div className="flex items-center gap-1.5">
                     <CharRing count={charCount} max={maxChars} />
                     <span className={cn(
                       'text-xs tabular-nums',
-                      remaining < 0 ? 'text-destructive font-semibold' : remaining < 500 ? 'text-amber-500' : 'text-muted-foreground',
+                      remaining < 0 ? 'text-destructive font-semibold' : remaining < 500 ? 'text-amber-500' : 'text-muted-foreground max-sm:hidden',
                     )}>
                       {remaining}
                     </span>

@@ -9,9 +9,12 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { DittoLogo } from '@/components/DittoLogo';
 import { ThemePicker } from '@/components/onboarding/ThemePicker';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { useAppContext } from '@/hooks/useAppContext';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useCurrentUserProfile } from '@/hooks/useCurrentUser';
 import { toast } from '@/hooks/useToast';
+import { profileName } from '@/lib/getDisplayName';
+import * as nip19 from '@/lib/nip19';
 import { beginSignupThemeCapture, endSignupThemeCapture, takeSignupThemeDraft } from '@/lib/signupTheme';
 
 import { addAnkhAccount, useAnkhAccounts } from '../accounts';
@@ -19,6 +22,7 @@ import { engine } from '../engine';
 import type { LocalAccount } from '../engine/types';
 import { useAnkhRelays } from '../hooks/useAnkh';
 import { profileKey, profileThemeKey } from '../hooks/useAnkhRecords';
+import { useNostrLinking } from '../hooks/useNostrAccount';
 import { describeAnkhError } from '../lib/errors';
 import { publishLooks } from '../lib/publishLooks';
 import { profileBody, type AnkhProfileDraft } from '../lib/profile';
@@ -37,7 +41,7 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
   const intl = useIntl();
   const relays = useAnkhRelays();
   const client = useQueryClient();
-  const { user } = useCurrentUser();
+  const { user, metadata } = useCurrentUserProfile();
   const { config } = useAppContext();
   const { accounts } = useAnkhAccounts();
   // The theme belongs to the Nostr account that's logged in, if one is.
@@ -46,6 +50,9 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
   const [draft, setDraft] = useState<AnkhProfileDraft>({ name: '', content: '' });
   const [made, setMade] = useState<LocalAccount>();
   const [busy, setBusy] = useState(false);
+  const [onNostrToo, setOnNostrToo] = useState(false);
+  const { link } = useNostrLinking();
+  const nostrName = user && (profileName(metadata) || `${nip19.npubEncode(user.pubkey).slice(0, 12)}…`);
   const account = accounts.find((a): a is LocalAccount => a.via === 'here' && a.identity === made?.identity);
 
   // A theme picked here is the new account's, not that of one that's logged in already.
@@ -76,6 +83,17 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
         // The account is fine without it, and it can be set later.
         const looks = await publishLooks(mine.identity, { shape: draft.shape || null, theme }, relays).catch((e) => console.error('Failed to publish the look of a new profile:', e));
         if (looks) client.setQueryData(profileThemeKey(mine.identity), looks);
+      }
+      if (onNostrToo) {
+        // The account is fine without it too.
+        await link(mine.identity, user ? { pubkey: user.pubkey } : 'own').catch((e) => {
+          console.error('Failed to link a Nostr account:', e);
+          toast({
+            title: intl.formatMessage({ id: 'ankh.signup.nostrFailed', defaultMessage: "Your account is ready, but it isn't on Nostr yet" }),
+            description: intl.formatMessage({ id: 'ankh.signup.nostrFailedDescription', defaultMessage: 'You can link a Nostr account in your Ankh settings.' }),
+            variant: 'destructive',
+          });
+        });
       }
       setStep('secret');
     } catch (e) {
@@ -110,6 +128,17 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
                 <p className="text-sm text-muted-foreground"><FormattedMessage id="ankh.signup.profileDescription" defaultMessage="Anything you like. You can change it later, or leave it empty for now." /></p>
               </div>
               <AnkhProfileFields draft={draft} onChange={setDraft} />
+              <label className="flex items-center justify-between gap-4">
+                <span className="min-w-0 space-y-0.5">
+                  <span className="block text-sm font-medium">
+                    {nostrName
+                      ? <FormattedMessage id="ankh.signup.linkNostr" defaultMessage="Link to {name} on Nostr" values={{ name: <bdi>{nostrName}</bdi> }} />
+                      : <FormattedMessage id="ankh.signup.onNostr" defaultMessage="Be on Nostr too" />}
+                  </span>
+                  <span className="block text-xs text-muted-foreground"><FormattedMessage id="ankh.signup.onNostrDescription" defaultMessage="Your posts go to both networks. Anyone can see that both accounts are yours." /></span>
+                </span>
+                <Switch checked={onNostrToo} onCheckedChange={setOnNostrToo} disabled={busy} />
+              </label>
               <Button size="lg" className={next} disabled={busy} onClick={() => void create()}>
                 {busy ? <><Loader2 className="size-4 animate-spin" /><FormattedMessage id="ankh.signup.creating" defaultMessage="Creating your account" /></> : <FormattedMessage id="ankh.signup.create" defaultMessage="Create account" />}
               </Button>

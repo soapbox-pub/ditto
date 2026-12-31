@@ -266,6 +266,15 @@
         "quote": "What it's about, such as the song that's playing"
       }
     },
+    "nostr-link": {
+      "title": "Nostr link",
+      "is": "The Nostr account that is the same person",
+      "about": ["Everyone has one at most. Anyone could claim any account, so it only counts if that account's key signed the proof."],
+      "fields": {
+        "subject": "The Nostr account",
+        "proof": "An event that the Nostr account signed, which names this identity"
+      }
+    },
     "topic-follow": {
       "title": "Followed topic",
       "is": "A topic someone wants to read about",
@@ -618,6 +627,7 @@
     "profile-theme.subject": "Everyone who wears one theme",
     "profile-badges.subject": "Whether an award is being shown",
     "user-status.subject": "Everyone listening to one track",
+    "nostr-link.subject": "Who says that a Nostr account is theirs",
     "badge-award.subject": "Everyone who got one badge",
     "badge-award.received": "Badges given to someone",
     "review.good": "Only the good ones",

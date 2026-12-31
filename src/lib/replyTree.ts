@@ -2,7 +2,8 @@ import { uriOf, type AnkhRecord } from '@ankh/ref/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { asComment, timeOf } from '@/ankh/lib/bodies';
-import { ankhParentOf, tryUriOfEvent } from '@/ankh/lib/subject';
+import { ankhParentOf, nostrEventUri, tryUriOfEvent } from '@/ankh/lib/subject';
+import { COMMENT_KINDS, getParentEventId } from '@/lib/nostrEvents';
 
 /** One answer in a thread. It stays what it is, and is drawn by its own protocol's card. */
 export type Reply =
@@ -28,10 +29,24 @@ const timeOfReply = (reply: Reply): number => (reply.event ? reply.event.created
 
 const oldestFirst = (a: Reply, b: Reply) => timeOfReply(a) - timeOfReply(b);
 
-function byParent(comments: readonly AnkhRecord[]): Map<string, AnkhRecord[]> {
+/**
+ * Which events are copies of Ankh records, by their ids, and what each is a
+ * copy of. Only those that are known to be their author's (see `useCopiesAmong`).
+ */
+export type Copies = ReadonlyMap<string, string>;
+
+const NO_COPIES: Copies = new Map();
+
+/** A post and its copy are one thing, so what answers either is under the original. */
+function originals(copies: Copies): <T extends string | undefined>(uri: T) => T | string {
+  const byUri = new Map([...copies].map(([id, uri]) => [nostrEventUri(id), uri]));
+  return (uri) => (uri === undefined ? uri : byUri.get(uri) ?? uri);
+}
+
+function byParent(comments: readonly AnkhRecord[], originalOf: ReturnType<typeof originals>): Map<string, AnkhRecord[]> {
   const answers = new Map<string, AnkhRecord[]>();
   for (const comment of comments) {
-    const parent = asComment(comment)?.parent;
+    const parent = originalOf(asComment(comment)?.parent);
     if (parent) answers.set(parent, [...(answers.get(parent) ?? []), comment]);
   }
   return answers;
@@ -44,15 +59,35 @@ function byParent(comments: readonly AnkhRecord[]): Map<string, AnkhRecord[]> {
  *
  * `roots` may have Nostr comments on any of the Ankh ones too, each with what's
  * under it, and they go below what they answer.
+ *
+ * Something said on both networks is shown once, on Ankh, with the answers that
+ * its copy got. If the original isn't in the thread, the copy stays.
  */
-export function withAnkhReplies(uri: string | undefined, roots: readonly ReplyNode[], comments: readonly AnkhRecord[]): ReplyNode[] {
-  const answers = byParent(comments);
+export function withAnkhReplies(uriOfRoot: string | undefined, roots: readonly ReplyNode[], comments: readonly AnkhRecord[], copies: Copies = NO_COPIES): ReplyNode[] {
+  const originalOf = originals(copies);
+  const uri = originalOf(uriOfRoot);
+  const answers = byParent(comments, originalOf);
+  const shown = new Set(comments.map(uriOf));
   const fromNostr = new Map<string, ReplyNode[]>();
+  const put = (parent: string, node: ReplyNode) => fromNostr.set(parent, [...(fromNostr.get(parent) ?? []), node]);
+
+  /** Takes copies out, and moves what's under each to its original. */
+  const once = (nodes: readonly ReplyNode[]): ReplyNode[] => nodes.flatMap((node) => {
+    const original = node.event && copies.get(node.event.id);
+    const below = once([...node.children, ...(node.hiddenChildren ?? [])]);
+    if (original && shown.has(original)) {
+      for (const child of below) put(original, child);
+      return [];
+    }
+    const [first, ...rest] = below;
+    return [{ ...node, children: first ? [first] : [], hiddenChildren: rest.length > 0 ? rest : undefined }];
+  });
+
   const direct: ReplyNode[] = [];
-  for (const root of roots) {
-    const parent = root.event && ankhParentOf(root.event);
+  for (const root of copies.size > 0 ? once(roots) : roots) {
+    const parent = root.event && originalOf(ankhParentOf(root.event));
     if (!parent || parent === uri) direct.push(root);
-    else fromNostr.set(parent, [...(fromNostr.get(parent) ?? []), root]);
+    else put(parent, root);
   }
   if (comments.length === 0) return direct;
   const seen = new Set<string>();
@@ -71,7 +106,7 @@ export function withAnkhReplies(uri: string | undefined, roots: readonly ReplyNo
 
   const place = (node: ReplyNode): ReplyNode => {
     const own = [...node.children, ...(node.hiddenChildren ?? [])].map(place);
-    const added = under(uriOfReply(node));
+    const added = under(originalOf(uriOfReply(node)));
     if (added.length === 0 && own.length === 0) return node;
     const [first, ...rest] = added.length > 0 ? [...own, ...added].sort(oldestFirst) : own;
     return { ...node, children: [first], hiddenChildren: rest.length > 0 ? rest : undefined };
@@ -82,13 +117,17 @@ export function withAnkhReplies(uri: string | undefined, roots: readonly ReplyNo
   return added.length > 0 ? [...placed, ...added].sort(oldestFirst) : placed;
 }
 
-/** Nostr comments on Ankh records, each with what's under it, for `withAnkhReplies` to place. */
-export function nostrAnswersToAnkh(events: readonly NostrEvent[]): NostrReplyNode[] {
+/**
+ * Nostr comments on Ankh records, each with what's under it, for
+ * `withAnkhReplies` to place. With `copyId`, the answers to that event too, for
+ * the thread of the record that it's a copy of.
+ */
+export function nostrAnswersToAnkh(events: readonly NostrEvent[], copyId?: string): NostrReplyNode[] {
   const children = new Map<string, NostrEvent[]>();
   const roots: NostrEvent[] = [];
   for (const event of [...events].sort((a, b) => a.created_at - b.created_at)) {
-    const parent = event.tags.find(([name]) => name === 'e')?.[1];
-    if (ankhParentOf(event)) roots.push(event);
+    const parent = COMMENT_KINDS.has(event.kind) ? event.tags.find(([name]) => name === 'e')?.[1] : getParentEventId(event);
+    if (ankhParentOf(event) || (copyId && parent === copyId)) roots.push(event);
     else if (parent) children.set(parent, [...(children.get(parent) ?? []), event]);
   }
   const node = (event: NostrEvent): NostrReplyNode => {
@@ -110,16 +149,28 @@ export function withFlatAnkhReplies(
   replies: readonly { reply: NostrEvent; firstSubReply?: NostrEvent }[],
   comments: readonly AnkhRecord[],
   newestFirst: boolean,
+  copies: Copies = NO_COPIES,
 ): FlatReply[] {
-  const answers = byParent(comments);
+  const originalOf = originals(copies);
+  const answers = byParent(comments, originalOf);
+  const records = new Map(comments.map((e) => [uriOf(e), e]));
+  /** The original of a copy, if it's in the thread. */
+  const recordOf = (event: NostrEvent | undefined) => records.get((event && copies.get(event.id)) ?? '');
+  const underCopies = new Map<string, NostrEvent>();
+  for (const { reply, firstSubReply } of replies) if (recordOf(reply) && firstSubReply) underCopies.set(copies.get(reply.id)!, firstSubReply);
   const firstUnder = (reply: Reply): Reply | undefined => {
-    const [record] = [...(answers.get(uriOfReply(reply) ?? '') ?? [])].sort((a, b) => timeOf(a) - timeOf(b));
-    return record && { record };
+    const uri = originalOf(uriOfReply(reply)) ?? '';
+    const [record] = [...(answers.get(uri) ?? [])].sort((a, b) => timeOf(a) - timeOf(b));
+    const event = underCopies.get(uri);
+    return record ? { record } : event && { event };
   };
-  const onNostr = replies.map(({ reply, firstSubReply }): FlatReply => ({
-    reply: { event: reply },
-    firstSubReply: firstSubReply ? { event: firstSubReply } : firstUnder({ event: reply }),
-  }));
+  const onNostr = replies.filter(({ reply }) => !recordOf(reply)).map(({ reply, firstSubReply }): FlatReply => {
+    const original = recordOf(firstSubReply);
+    return {
+      reply: { event: reply },
+      firstSubReply: original ? { record: original } : firstSubReply ? { event: firstSubReply } : firstUnder({ event: reply }),
+    };
+  });
   const onAnkh = (uri ? answers.get(uri) ?? [] : []).map((record): FlatReply => ({ reply: { record }, firstSubReply: firstUnder({ record }) }));
   if (onAnkh.length === 0) return onNostr;
   return [...onNostr, ...onAnkh].sort((a, b) => (newestFirst ? oldestFirst(b.reply, a.reply) : oldestFirst(a.reply, b.reply)));

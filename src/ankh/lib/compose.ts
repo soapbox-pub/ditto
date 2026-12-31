@@ -134,6 +134,20 @@ export function commentBody(parent: Subject, written: Written): Body {
   };
 }
 
+/** The text with other names for people it mentions: what `nameOf` gives for each one's URI, if anything. */
+export function withMentions(text: string, picked: PickedMentions = new Map(), nameOf: (uri: string) => string | undefined): string {
+  const content = text.trim();
+  let out = '';
+  let at = 0;
+  for (const { from, to, feature } of marksIn(content, picked, [])) {
+    const name = feature.variant === 'mention' ? nameOf(feature.uri) : undefined;
+    if (!name) continue;
+    out += content.slice(at, from) + name;
+    at = to;
+  }
+  return out + content.slice(at);
+}
+
 /** The Ankh identities a record names, whose homes it goes to as well. */
 export const peopleIn = (body: Body): string[] => (Array.isArray(body.mentions) ? body.mentions : []).filter(isIdentity);
 

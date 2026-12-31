@@ -18,6 +18,9 @@ import { useAnkhRelays, useAnkhUser } from './useAnkh';
 
 const PAGE_SIZE = 20;
 
+/** The key of a record's item in a feed. */
+export const ankhFeedKey = (uri: string): string => `ankh:${uri}`;
+
 /** A record in a feed, once, however many people reposted it. */
 export interface AnkhFeedItem {
   key: string;
@@ -92,7 +95,7 @@ export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated
         if (!showMuted && (isMuted(e) || (shown && isMuted(shown)))) continue;
         if (shown && (containsBlockedCodeword(shown.body.content as string | undefined) || (curated && warningOf(shown)))) continue;
         const item = byUri.get(uri);
-        if (!item) byUri.set(uri, { key: `ankh:${uri}`, time: timeOf(e), uri, record: shown, reposts: repost ? [e] : [] });
+        if (!item) byUri.set(uri, { key: ankhFeedKey(uri), time: timeOf(e), uri, record: shown, reposts: repost ? [e] : [] });
         else if (repost) item.reposts.push(e);
         else item.record = e;
       }

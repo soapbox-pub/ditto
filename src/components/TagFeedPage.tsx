@@ -29,6 +29,7 @@ const PAGE_SIZE = 20;
 const NO_EVENTS: NostrEvent[] = [];
 const eventTime = (event: NostrEvent) => event.created_at * 1000;
 const eventKey = (event: NostrEvent) => event.id;
+const itself = (event: NostrEvent) => event;
 
 interface TagFeedPageProps {
   /** The tag value to filter by. */
@@ -135,7 +136,7 @@ export function TagFeedPage({
     });
   }, [data, isMuted]);
   const mixed = useMixedFeed(
-    { items: filteredEvents ?? NO_EVENTS, timeOf: eventTime, keyOf: eventKey, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: data?.pages.length ?? 0 },
+    { items: filteredEvents ?? NO_EVENTS, timeOf: eventTime, keyOf: eventKey, eventOf: itself, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: data?.pages.length ?? 0 },
     ankhFeed,
     search ? 'turns' : 'time',
   );

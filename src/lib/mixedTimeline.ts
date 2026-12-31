@@ -71,3 +71,15 @@ export function mixByTurns<N, A>(nostr: Timeline<N>, ankh: Timeline<A>): Mixed<N
   if (ankhIsShort || (ankh.hasMore && !nostr.hasMore)) return { items, next: 'ankh' };
   return nostr.hasMore ? { items, next: 'nostr' } : { items };
 }
+
+/**
+ * Leaves out each Nostr item that's a copy of an Ankh one in the same list,
+ * where the original is. `originalOf` gives the key of an item's original, if
+ * it says that it has one: whether that's true doesn't matter, as what it says
+ * it's a copy of is there to read.
+ */
+export function withoutCopies<N, A>(items: MixedItem<N, A>[], originalOf: (item: N) => string | undefined): MixedItem<N, A>[] {
+  const originals = new Set(items.flatMap((i) => (i.protocol === 'ankh' ? [i.key] : [])));
+  if (originals.size === 0) return items;
+  return items.filter((i) => i.protocol === 'ankh' || !originals.has(originalOf(i.item) ?? ''));
+}

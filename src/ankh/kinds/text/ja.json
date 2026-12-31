@@ -266,6 +266,15 @@
         "quote": "再生中の曲など、関係するもの"
       }
     },
+    "nostr-link": {
+      "title": "Nostrとの連携",
+      "is": "同じ人が持つNostrアカウント",
+      "about": ["1人につき1つまでです。名乗るだけなら誰にでもできるので、そのアカウントの鍵が証明に署名しているときにだけ有効です。"],
+      "fields": {
+        "subject": "Nostrアカウント",
+        "proof": "このIDを挙げた、Nostrアカウントの署名入りイベント"
+      }
+    },
     "topic-follow": {
       "title": "フォロー中のトピック",
       "is": "読みたいトピック",
@@ -618,6 +627,7 @@
     "profile-theme.subject": "あるテーマを使っている人すべて",
     "profile-badges.subject": "ある授与を見せているかどうか",
     "user-status.subject": "あるトラックを聴いている人すべて",
+    "nostr-link.subject": "あるNostrアカウントを自分のものだと言う人",
     "badge-award.subject": "あるバッジをもらった人すべて",
     "badge-award.received": "ある人がもらったバッジ",
     "review.good": "高評価のものだけ",

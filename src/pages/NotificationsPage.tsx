@@ -24,6 +24,8 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { AnkhNotificationRow } from '@/ankh/components/AnkhNotificationRow';
 import { useAnkhNotifications } from '@/ankh/hooks/useAnkhNotifications';
 import { mixByTime } from '@/lib/mixedTimeline';
+import { recordCopiedBy } from '@/ankh/lib/copies';
+import { uriOf } from '@ankh/ref/record';
 import { useNotifications, type GroupedNotificationItem, type NotificationItem } from '@/hooks/useNotifications';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useNotificationFlood } from '@/hooks/useNotificationFlood';
@@ -458,8 +460,11 @@ export function NotificationsPage() {
     [ankh.items, activeTab],
   );
   const mixed = useMemo(() => {
+    // What someone wrote on both networks is one row, for what's on Ankh.
+    const onAnkh = new Set(ankhRows.flatMap((n) => (n.type === 'mention' || n.type === 'comment' ? [uriOf(n.records[0])] : [])));
+    const once = onAnkh.size === 0 ? rows : rows.filter((row) => row.type !== 'group' || !onAnkh.has(recordCopiedBy(row.group.actors[0].event) ?? ''));
     const { items, next } = mixByTime(
-      { items: rows, timeOf: rowTime, keyOf: (row) => row.key, hasMore: !!user && !!hasNextPage },
+      { items: once, timeOf: rowTime, keyOf: (row) => row.key, hasMore: !!user && !!hasNextPage },
       { items: ankhRows, timeOf: (n) => n.time, keyOf: (n) => n.key, hasMore: ankhHasMore },
     );
     return {

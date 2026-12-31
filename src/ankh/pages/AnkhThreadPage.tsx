@@ -15,18 +15,19 @@ import { AnkhAncestorsOf } from '../components/AnkhAncestors';
 import { useAnkhName } from '../components/AnkhPerson';
 import { AnkhCardSkeleton, AnkhFocusedRecord } from '../components/AnkhRecordCard';
 import { useAnkhRecord } from '../hooks/useAnkhRecords';
-import { useAnkhThread } from '../hooks/useAnkhThread';
+import { useAnkhThreadOfBoth } from '../hooks/useAnkhThread';
 import { useNostrAnswers } from '../hooks/useNostrAnswers';
 import { asComment } from '../lib/bodies';
+import { nostrEventUri } from '../lib/subject';
 
 export function AnkhThreadPage({ uri, relays }: { uri: string; relays: string[] }) {
   const intl = useIntl();
   const { config } = useAppContext();
   const { data: record, isLoading, refetch } = useAnkhRecord(uri, relays);
   const name = useAnkhName(record?.author);
-  const thread = useAnkhThread(uri, relays);
   const onNostr = useNostrAnswers(uri, record);
-  const replies = useMemo(() => withAnkhReplies(uri, onNostr.nodes, thread.comments), [uri, onNostr.nodes, thread.comments]);
+  const thread = useAnkhThreadOfBoth(uri, onNostr.copy && nostrEventUri(onNostr.copy.id), relays);
+  const replies = useMemo(() => withAnkhReplies(uri, onNostr.nodes, thread.comments, onNostr.copies), [uri, onNostr.nodes, thread.comments, onNostr.copies]);
   const comment = record ? asComment(record) : undefined;
   const title = record ? intl.formatMessage({ id: 'ankh.thread.title', defaultMessage: 'Post by {name}' }, { name }) : intl.formatMessage({ id: 'ankh.thread.untitled', defaultMessage: 'Post' });
 

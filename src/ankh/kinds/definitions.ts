@@ -19,6 +19,7 @@ import { kindOf, standardKinds, type Definition, type KindLookup } from '@ankh/r
 import app from './definitions/app.json';
 import article from './definitions/article.json';
 import highlight from './definitions/highlight.json';
+import nostrLink from './definitions/nostr-link.json';
 import pollVote from './definitions/poll-vote.json';
 import poll from './definitions/poll.json';
 import profileTabs from './definitions/profile-tabs.json';
@@ -27,6 +28,7 @@ import userStatus from './definitions/user-status.json';
 
 export const ARTICLE_DEFINITION = article as Definition;
 export const APP_DEFINITION = app as Definition;
+export const NOSTR_LINK_DEFINITION = nostrLink as Definition;
 export const POLL_DEFINITION = poll as Definition;
 export const POLL_VOTE_DEFINITION = pollVote as Definition;
 export const HIGHLIGHT_DEFINITION = highlight as Definition;
@@ -36,6 +38,7 @@ export const USER_STATUS_DEFINITION = userStatus as Definition;
 
 export const ARTICLE_KIND = kindOf(ARTICLE_DEFINITION);
 export const APP_KIND = kindOf(APP_DEFINITION);
+export const NOSTR_LINK_KIND = kindOf(NOSTR_LINK_DEFINITION);
 export const POLL_KIND = kindOf(POLL_DEFINITION);
 export const POLL_VOTE_KIND = kindOf(POLL_VOTE_DEFINITION);
 export const HIGHLIGHT_KIND = kindOf(HIGHLIGHT_DEFINITION);
@@ -47,6 +50,7 @@ export const USER_STATUS_KIND = kindOf(USER_STATUS_DEFINITION);
 const beside = new Map([
   [ARTICLE_KIND, ARTICLE_DEFINITION],
   [APP_KIND, APP_DEFINITION],
+  [NOSTR_LINK_KIND, NOSTR_LINK_DEFINITION],
   [POLL_KIND, POLL_DEFINITION],
   [POLL_VOTE_KIND, POLL_VOTE_DEFINITION],
   [HIGHLIGHT_KIND, HIGHLIGHT_DEFINITION],

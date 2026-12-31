@@ -5,6 +5,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 
 import { AnkhRepostMenu } from '@/ankh/components/AnkhRepostMenu';
 import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { useCopiedRecord } from '@/ankh/hooks/useNostrCopies';
 import { RepostMenuView } from '@/components/RepostMenuView';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
 import { useNostrPublish } from '@/hooks/useNostrPublish';
@@ -22,14 +23,17 @@ interface RepostMenuProps {
   children: React.ReactNode | ((isReposted: boolean) => React.ReactNode);
 }
 
-/** Reposts or quotes a Nostr event, as whichever account is in front. */
+/** Reposts or quotes a Nostr event, as whichever account is in front. On Ankh, a copy's original is what's passed on. */
 export function RepostMenu({ event, children }: RepostMenuProps) {
   const front = useFrontProtocol();
+  const original = useCopiedRecord(front === 'ankh' ? event : undefined);
   const [quoteOpen, setQuoteOpen] = useState(false);
-  const Menu = front === 'ankh' ? AnkhRepostMenu : NostrRepostMenu;
+  const onQuote = () => setQuoteOpen(true);
   return (
     <>
-      <Menu of={event} onQuote={() => setQuoteOpen(true)}>{children}</Menu>
+      {front === 'ankh'
+        ? <AnkhRepostMenu of={original ?? event} onQuote={onQuote}>{children}</AnkhRepostMenu>
+        : <NostrRepostMenu of={event} onQuote={onQuote}>{children}</NostrRepostMenu>}
       <ReplyComposeModal quotedEvent={event} open={quoteOpen} onOpenChange={setQuoteOpen} />
     </>
   );

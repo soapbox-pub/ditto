@@ -43,6 +43,15 @@ export function isSyncDone(appId: string, pubkey: string): boolean {
   }
 }
 
+/** Has an account skip the sync and the questions that a new login gets. */
+export function markSyncDone(appId: string, pubkey: string): void {
+  try {
+    localStorage.setItem(getStorageKey(appId, `sync-done:${pubkey}`), "1");
+  } catch {
+    // localStorage may not be available
+  }
+}
+
 export function useInitialSync() {
   const { nostr } = useNostr();
   const { user } = useCurrentUser();
@@ -59,12 +68,7 @@ export function useInitialSync() {
   const syncAttempted = useRef(false);
 
   const markSyncComplete = useCallback(() => {
-    if (!user) return;
-    try {
-      localStorage.setItem(getStorageKey(config.appId, `sync-done:${user.pubkey}`), "1");
-    } catch {
-      // localStorage may not be available
-    }
+    if (user) markSyncDone(config.appId, user.pubkey);
   }, [user, config.appId]);
 
   // Mirror the config, its updater, and markSyncComplete into a ref so the sync

@@ -87,7 +87,8 @@ import { ReactionButton } from "@/components/ReactionButton";
 import { ReplyComposeModal } from "@/components/ReplyComposeModal";
 import { RepostMenu } from "@/components/RepostMenu";
 import { ThemeContent } from "@/components/ThemeContent";
-import { useAnkhThread, useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
+import { useAnkhThreadOfBoth, useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
+import { useCopiedUri, useCopiesAmong } from '@/ankh/hooks/useNostrCopies';
 import { AnkhAncestors } from '@/ankh/components/AnkhAncestors';
 import { ankhParentOf, tryUriOfEvent } from '@/ankh/lib/subject';
 import { MissingAncestor, PostDetailShell } from "@/components/PostDetailShell";
@@ -1545,7 +1546,11 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
 
   // What was said on Ankh joins the same tree.
   const ankhUri = useMemo(() => tryUriOfEvent(event), [event]);
-  const { comments: ankhComments, isLoading: ankhLoading } = useAnkhThread(ankhUri);
+  // If it's a copy of a post on Ankh, that one's answers are its answers too.
+  const originalUri = useCopiedUri(event);
+  const original = useMemo(() => (originalUri ? new URL(originalUri) : undefined), [originalUri]);
+  const { comments: ankhComments, isLoading: ankhLoading } = useAnkhThreadOfBoth(ankhUri, originalUri);
+  const { data: originalComments } = useComments(original, COMMENTS_LIMIT);
   const extrasLoading = zapRepliesLoading || ankhLoading;
 
   // Hold replies up to 1s for zap comments and Ankh's, so they don't land mid-list.
@@ -1720,7 +1725,13 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
 
   // Weave zaps that carry a comment in among the text replies, ordered
   // oldest-first alongside everything else.
-  const textReplyRoots = useMemo(buildTextReplyRoots, [buildTextReplyRoots]);
+  const toOriginal = useMemo(() => (originalComments?.allComments ?? []).filter((r) => !isMuted(r)), [originalComments, isMuted]);
+  const textReplyRoots = useMemo(
+    () => (toOriginal.length > 0 ? [...buildTextReplyRoots(), ...nostrAnswersToAnkh(toOriginal)] : buildTextReplyRoots()),
+    [buildTextReplyRoots, toOriginal],
+  );
+  const copiesAmong = useCopiesAmong(useMemo(() => [...(replies ?? []), ...toOriginal], [replies, toOriginal]));
+  const copies = useMemo(() => (originalUri ? new Map(copiesAmong).set(event.id, originalUri) : copiesAmong), [copiesAmong, originalUri, event.id]);
   const replyTree = useMemo((): NostrReplyNode[] => {
     if (zapReplyNodes.length === 0) return textReplyRoots;
     return [...textReplyRoots, ...zapReplyNodes].sort(
@@ -1734,7 +1745,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
     const counts: LiveEventCounts = { fetchedAt: interactionsUpdatedAt };
     if (!textRepliesLoading) {
       counts.replies = {
-        count: countReplyNodes(withAnkhReplies(ankhUri, textReplyRoots, ankhComments)),
+        count: countReplyNodes(withAnkhReplies(ankhUri, textReplyRoots, ankhComments, copies)),
         truncated: (rawReplies?.length ?? 0) >= REPLIES_LIMIT ||
           (commentsData?.allComments.length ?? 0) >= COMMENTS_LIMIT,
       };
@@ -1744,7 +1755,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
       counts.reactions = { count: interactions.reactions.length, truncated: interactions.truncated.reactions };
     }
     return counts.replies || counts.reposts ? counts : undefined;
-  }, [textRepliesLoading, rawReplies, commentsData?.allComments, textReplyRoots, ankhUri, ankhComments, interactions, interactionsUpdatedAt]);
+  }, [textRepliesLoading, rawReplies, commentsData?.allComments, textReplyRoots, ankhUri, ankhComments, copies, interactions, interactionsUpdatedAt]);
   const { data: stats } = useLiveEventStats(event, liveCounts);
 
   // Split off the flood-flagged replies so they render as one collapsed,
@@ -1780,7 +1791,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
     untrusted.sort((a, b) => a.event.created_at - b.event.created_at);
     return { visibleRoots: visible, floodedRoots: flooded, untrustedRoots: untrusted };
   }, [replyTree, floodedIds, untrustedIds]);
-  const allRoots = useMemo(() => withAnkhReplies(ankhUri, visibleRoots, ankhComments), [ankhUri, visibleRoots, ankhComments]);
+  const allRoots = useMemo(() => withAnkhReplies(ankhUri, visibleRoots, ankhComments, copies), [ankhUri, visibleRoots, ankhComments, copies]);
 
   // Seed the NIP-85 stats cache with client-side reply counts for each comment
   // in the thread. NIP-85 may not have stats for kind 1111 events, so this

@@ -1,6 +1,6 @@
 import {
   AppWindow, Apple, Armchair, Award, BarChart3, BookLock, BookOpenText, CalendarCheck, CircleHelp, Coins, Egg, Eraser, FileKey,
-  FilePen, Flag, Flame, Gamepad2, Gift, Hash, Heart, Highlighter, House, KeyRound, LockKeyhole,
+  FilePen, Flag, Flame, Gamepad2, Gift, Hash, Heart, Highlighter, House, KeyRound, Link2, LockKeyhole,
   Mail, MailOpen, Medal, MemoryStick, MessageCircle, MessageSquareOff, MousePointer2, Music4, Palette, PanelsTopLeft, PenLine, Pin,
   QrCode, Radio, RefreshCw, Repeat2, Settings, Smile, SmilePlus, Sparkles, Star, StarHalf, SwatchBook, Trash2, Trophy, Unplug, UserPlus,
   UserRound, Users, VolumeX, Vote, Wallet, Zap, type LucideIcon,
@@ -38,6 +38,7 @@ export const KIND_ICONS: Record<KindName, LucideIcon> = {
   'profile-badges': Medal,
   'profile-pins': Pin,
   'user-status': Radio,
+  'nostr-link': Link2,
   'topic-follow': Hash,
   'people-list': Users,
   'top-8': Star,

@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useAnkhProfile, useAnkhProfileTheme } from '../hooks/useAnkhRecords';
+import { useNostrLinking } from '../hooks/useNostrAccount';
 import { MAX_NAME, type ProfileBody } from '../lib/bodies';
 import { describeAnkhError } from '../lib/errors';
 import { prepareImage, type PreparedImage } from '../lib/images';
@@ -120,6 +121,7 @@ export function AnkhProfileForm({ onDone }: { onDone?: () => void }) {
   const { profile, record, isLoading } = useAnkhProfile(me);
   const { theme, isFetched } = useAnkhProfileTheme(me);
   const { setProfile, setLooks } = useAnkhActions();
+  const { mirrorProfile } = useNostrLinking();
   const [draft, setDraft] = useState<AnkhProfileDraft>();
   const [busy, setBusy] = useState(false);
   // It's filled in once it's here, and then it's the user's.
@@ -131,7 +133,11 @@ export function AnkhProfileForm({ onDone }: { onDone?: () => void }) {
     setBusy(true);
     try {
       const said = now.name.trim() !== (profile.name ?? '') || now.content.trim() !== (profile.content ?? '');
-      if (said || now.avatar || now.banner) await setProfile(await profileBody(me, now, profile, relays), record);
+      if (said || now.avatar || now.banner) {
+        const body = await profileBody(me, now, profile, relays);
+        await setProfile(body, record);
+        void mirrorProfile(me, body as ProfileBody).catch((e) => console.warn('The Nostr account still has the old profile:', e));
+      }
       if (now.shape !== (theme?.shape ?? '')) await setLooks({ shape: now.shape || null });
       setDraft(undefined);
       toast({ title: intl.formatMessage({ id: 'ankh.profile.saved', defaultMessage: 'Profile saved' }) });

@@ -5,8 +5,9 @@ import { cn } from '@/lib/utils';
 
 import { bringToFront, MAIN_PROTOCOL, useAnkhAccounts, type Protocol } from '../accounts';
 import { useFrontProtocol } from '../hooks/useAnkh';
+import { useNostrCopying } from '../hooks/useNostrAccount';
 
-const NAMES: Record<Protocol, string> = { ankh: 'Ankh', nostr: 'Nostr' };
+type Choice = Protocol | 'both';
 
 const NETWORKS: Protocol[] = MAIN_PROTOCOL === 'ankh' ? ['ankh', 'nostr'] : ['nostr', 'ankh'];
 
@@ -15,20 +16,26 @@ export function NetworkSwitch({ className }: { className?: string }) {
   const intl = useIntl();
   const { user } = useCurrentUser();
   const { accounts } = useAnkhAccounts();
+  const { copies, setCopies } = useNostrCopying();
   const front = useFrontProtocol();
   if (!user || accounts.length === 0) return null;
+  const names: Record<Choice, string> = { both: intl.formatMessage({ id: 'ankh.network.both', defaultMessage: 'Both' }), ankh: 'Ankh', nostr: 'Nostr' };
+  const chosen: Choice | undefined = front === 'ankh' && copies ? 'both' : front;
   return (
     <div role="radiogroup" aria-label={intl.formatMessage({ id: 'ankh.network.label', defaultMessage: 'Post to' })} className={cn('inline-flex items-center gap-0.5 rounded-full bg-secondary p-0.5', className)}>
-      {NETWORKS.map((protocol) => (
+      {([...(copies === undefined ? [] : ['both']), ...NETWORKS] as Choice[]).map((choice) => (
         <button
-          key={protocol}
+          key={choice}
           type="button"
           role="radio"
-          aria-checked={front === protocol}
-          onClick={() => bringToFront(protocol)}
-          className={cn('rounded-full px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', front === protocol ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+          aria-checked={chosen === choice}
+          onClick={() => {
+            if (choice !== 'nostr' && copies !== undefined) setCopies(choice === 'both');
+            bringToFront(choice === 'nostr' ? 'nostr' : 'ankh');
+          }}
+          className={cn('rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3', chosen === choice ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
         >
-          {NAMES[protocol]}
+          {names[choice]}
         </button>
       ))}
     </div>

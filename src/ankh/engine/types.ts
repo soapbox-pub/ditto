@@ -1,6 +1,7 @@
 import type { Filter } from '@ankh/ref/query';
 import type { AnkhRecord, Body } from '@ankh/ref/record';
 import type { ConnectionState } from '@ankh/ref/connections';
+import type { NostrEvent } from '@nostrify/nostrify';
 
 /** An Ankh query, as relays take it (spec 08). */
 export interface AnkhQuery {
@@ -97,6 +98,14 @@ export interface Device {
   limited: boolean;
 }
 
+/** A Nostr account that its key says is an identity's (see `lib/nostrProof.ts`). */
+export interface NostrLink {
+  identity: string;
+  /** Hex, as Nostr has it. */
+  pubkey: string;
+  record: AnkhRecord;
+}
+
 /** Bytes a record names. */
 export interface FileRef {
   url: string;
@@ -144,6 +153,13 @@ export interface AnkhOps {
    * at the path `by`: for each, the largest count that any relay gives.
    */
   counts(where: Filter, by: string, relays: string[]): number[];
+  /** The Nostr account of each identity that has one, if its key's signature holds. */
+  nostrLinks(identities: string[], relays: string[]): NostrLink[];
+  /** Links a Nostr account to one's own, by the event that it signed for that (`linkTemplate`). */
+  linkNostr(author: string, event: NostrEvent, relays: string[]): AnkhRecord;
+  /** The secret key, in hex, of the Nostr account that's made from an account's own secret (spec 14 §6.3). */
+  nostrKey(identity: string): string;
+
   homes(identity: string, relays: string[]): Homes | undefined;
   /** The identities of those who run the relays, as far as they say. */
   operators(relays: string[]): string[];

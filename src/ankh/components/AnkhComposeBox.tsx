@@ -18,10 +18,12 @@ import { useCustomEmojis } from '@/hooks/useCustomEmojis';
 import { fetchLinkPreview } from '@/hooks/useLinkPreview';
 import { toast } from '@/hooks/useToast';
 import { notificationSuccess } from '@/lib/haptics';
+import { describePublishError } from '@/lib/publishError';
 import { stripTrackingParamsInText } from '@/lib/trackingParams';
 
 import { useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
+import { useNostrCopying, type Posted } from '../hooks/useNostrAccount';
 import { asText, type EmojiBody, type MediaBody, type RefBody } from '../lib/bodies';
 import { firstLink, postBody, type Written } from '../lib/compose';
 import { describeAnkhError } from '../lib/errors';
@@ -106,6 +108,7 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
   const { user } = useCurrentUser();
   const { emojis: customEmojis } = useCustomEmojis();
   const { about, attach, attachCopy, customEmoji, post, comment, poll, edit: change } = useAnkhActions();
+  const { copies, copy } = useNostrCopying();
   const [isPending, setIsPending] = useState(false);
   const mentionText = `@${useAnkhName(mention)}`;
 
@@ -225,8 +228,30 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
     }
   };
 
+  /** Copies what was posted to Nostr. The post is out, so nothing waits for it, but the user hears if it fails. */
+  const copyToNostr = (posted: Posted): void => {
+    copy(posted).catch((e: unknown) => {
+      console.error('Failed to copy a post to Nostr:', e);
+      const { description, values } = describePublishError(e);
+      toast({
+        title: intl.formatMessage({ id: 'ankh.copy.failed', defaultMessage: 'Posted on Ankh, but not on Nostr' }),
+        description: intl.formatMessage(description, values),
+        variant: 'destructive',
+        action: (
+          <ToastAction altText={intl.formatMessage({ id: 'ankh.copy.retry', defaultMessage: 'Try again' })} onClick={() => copyToNostr(posted)}>
+            <FormattedMessage id="ankh.copy.retry" defaultMessage="Try again" />
+          </ToastAction>
+        ),
+      });
+    });
+  };
+
   /** Publishes something new, as an answer or a post of its own. */
-  const send = (written: Written) => (replyTo ? comment(about(replyTo), written) : post(written));
+  const send = async (written: Written, voice?: VoiceRecording): Promise<AnkhRecord> => {
+    const record = await (replyTo ? comment(about(replyTo), written) : post(written));
+    if (copies) copyToNostr({ record, written, replyTo, quoted, voice });
+    return record;
+  };
 
   const publish: ComposeNetwork['publish'] = ({ content, spoiler }) => run(async () => {
     const { text: raw, media } = takeMedia(content, extras.media);
@@ -264,10 +289,15 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
     const answers = [...new Set(options.map((o) => o.label))];
     const end = days > 0 ? new Date(Date.now() + days * DAY_MS).toISOString() : undefined;
     const record = await poll(text, answers, multiple ? answers.length : 1, end, media as unknown as Body[]);
-    return { record, title: intl.formatMessage({ id: 'compose.toast.pollPublished', defaultMessage: 'Poll published!' }), description: '' };
+    return {
+      record,
+      title: intl.formatMessage({ id: 'compose.toast.pollPublished', defaultMessage: 'Poll published!' }),
+      description: copies ? intl.formatMessage({ id: 'ankh.copy.noPolls', defaultMessage: "It's only on Ankh: polls aren't copied to Nostr." }) : '',
+    };
   });
 
-  const publishVoice = ({ blob, mimeType, duration }: VoiceRecording) => run(async () => {
+  const publishVoice = (voice: VoiceRecording) => run(async () => {
+    const { blob, mimeType, duration } = voice;
     const type = mimeType.split(';')[0];
     const sound = await attach(new File([blob], 'voice', { type }));
     // A recording's own header often doesn't say how long it is, but the recorder knows.
@@ -277,7 +307,7 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
       Object.assign(body, { ...file, variant: 'audio', name: undefined });
       delete (body as { name?: string }).name;
     }
-    const record = await send({ text: '', media: [body as unknown as Body] });
+    const record = await send({ text: '', media: [body as unknown as Body] }, voice);
     return {
       record,
       title: intl.formatMessage({ id: 'compose.voiceSent', defaultMessage: 'Voice message sent!' }),

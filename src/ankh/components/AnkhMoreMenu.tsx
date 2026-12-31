@@ -24,6 +24,7 @@ import { canShare, shareOrCopy } from '@/lib/share';
 import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useAnkhMutes } from '../hooks/useAnkhMutes';
+import { useNostrCopying } from '../hooks/useNostrAccount';
 import { kindPath } from '../kinds/registry';
 import { asComment, asText } from '../lib/bodies';
 import { ankhLink, ankhPath } from '../lib/paths';
@@ -53,6 +54,19 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
   const { me } = useAnkhUser();
   const name = useAnkhName(record.author);
   const { mute, unmute, remove, attempt } = useAnkhActions();
+  const { uncopy } = useNostrCopying();
+  const deletePost = async () => {
+    if (!(await attempt(() => remove(record)))) return;
+    toast({ title: intl.formatMessage({ id: 'note.moreMenu.postDeleted', defaultMessage: 'Post deleted' }) });
+    await uncopy(record).catch((e: unknown) => {
+      console.error('Failed to delete a copy on Nostr:', e);
+      toast({
+        title: intl.formatMessage({ id: 'ankh.copy.deleteFailed', defaultMessage: 'Its copy on Nostr is still there' }),
+        description: intl.formatMessage({ id: 'ankh.copy.deleteFailedDescription', defaultMessage: "Ditto couldn't delete that one. Log in to the Nostr account that it's from, and delete it there." }),
+        variant: 'destructive',
+      });
+    });
+  };
   const { mutesOf } = useAnkhMutes();
   const [opened, setOpened] = useState<Opened>();
   const [advanced, setAdvanced] = useState(false);
@@ -236,7 +250,7 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 markDone();
-                void attempt(() => remove(record)).then((ok) => ok && toast({ title: intl.formatMessage({ id: 'note.moreMenu.postDeleted', defaultMessage: 'Post deleted' }) }));
+                void deletePost();
               }}
             >
               <FormattedMessage id="note.moreMenu.deleteConfirm.confirm" defaultMessage="Delete" />
