@@ -1,14 +1,14 @@
 import { profileName } from '@/lib/getDisplayName';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { defineMessages, FormattedMessage, useIntl, type IntlShape } from 'react-intl';
 import { useInView } from '@/hooks/useInView';
 import { useNostr } from '@nostrify/react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import * as nip19 from '@/lib/nip19';
-import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, X, QrCode, Check, Loader2, Download, Pencil, Trash2, RotateCcw, MessageSquare, Heart, Mail, Plus, GripVertical, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
+import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, X, QrCode, Loader2, Download, Trash2, RotateCcw, MessageSquare, Heart, Mail, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
 
 import { LazyFeedItem } from '@/components/LazyFeedItem';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -22,7 +22,6 @@ import { getAvatarShape, isEmoji, emojiAvatarBorderStyle } from '@/lib/avatarSha
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { ProfileRightSidebar } from '@/components/ProfileRightSidebar';
 import { ExternalIdentityLinks } from '@/components/ExternalIdentityLinks';
@@ -82,10 +81,12 @@ import { useActiveProfileTheme } from '@/hooks/useActiveProfileTheme';
 import { usePaintedProfileTheme } from '@/hooks/usePaintedProfileTheme';
 import { usePublishTheme } from '@/hooks/usePublishTheme';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
+import { NostrStatus, StatusBubble } from '@/components/UserStatus';
 import { useUserStatus } from '@/hooks/useUserStatus';
 import { useNip85UserStats } from '@/hooks/useNip85Stats';
 import { useFeedSettings } from '@/hooks/useFeedSettings';
 import { useBackDismiss } from '@/hooks/useBackDismiss';
+import { useProfileTab } from '@/hooks/useProfileTab';
 import { useProfileTabs } from '@/hooks/useProfileTabs';
 import { usePublishProfileTabs } from '@/hooks/usePublishProfileTabs';
 
@@ -99,18 +100,10 @@ import { useBadgeDefinitions } from '@/hooks/useBadgeDefinitions';
 import { ProfileTabEditModal } from '@/components/ProfileTabEditModal';
 import { useResolveTabFilter } from '@/hooks/useResolveTabFilter';
 import type { ProfileTab, ProfileTabsData, TabFilter, TabVarDef } from '@/lib/profileTabsEvent';
-import {
-  DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors,
-  SortableContext, sortableKeyboardCoordinates, useSortable,
-  horizontalListSortingStrategy, arrayMove,
-  CSS as DndCSS,
-  type DragEndEvent,
-} from '@/lib/sortable';
 import { loadBundledFont } from '@/lib/fonts';
 import { formatNumber } from '@/lib/formatNumber';
-import { SubHeaderBar } from '@/components/SubHeaderBar';
-import { useActiveTabIndicator } from '@/components/SubHeaderBarContext';
-import { TabButton } from '@/components/TabButton';
+import { NoTabsEmptyState } from '@/components/NoTabsEmptyState';
+import { ProfileTabBar, type ProfileTabItem } from '@/components/ProfileTabBar';
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
 import type { AddrCoords } from '@/hooks/useEvent';
 import { isNostrId } from '@/lib/nostrId';
@@ -646,81 +639,6 @@ function FollowingUserRow({ pubkey, onNavigate }: { pubkey: string; onNavigate?:
         </>
       )}
     </Link>
-  );
-}
-
-type EditableTab = { label: string; isCore: boolean; tab?: ProfileTab };
-
-function SortableTabChip({
-  tab, active, onSelect, onRemove, onEdit,
-}: {
-  tab: EditableTab;
-  active: boolean;
-  onSelect: () => void;
-  onRemove: () => void;
-  onEdit?: () => void;
-}) {
-  const intl = useIntl();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.label });
-  const chipRef = useRef<HTMLDivElement>(null);
-  useActiveTabIndicator(active, chipRef);
-
-  return (
-    <div
-      ref={(node) => {
-        setNodeRef(node);
-        (chipRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
-      }}
-      style={{ transform: transform ? DndCSS.Transform.toString({ ...transform, x: Math.round(transform.x), y: Math.round(transform.y) }) : undefined, transition }}
-      className={cn(
-        'shrink-0 relative flex items-stretch group/chip px-1 text-sm font-medium select-none whitespace-nowrap',
-        active ? 'text-foreground' : 'text-muted-foreground',
-        isDragging && 'opacity-60 z-50',
-      )}
-      {...attributes}
-    >
-      {/* Grip handle */}
-      <span
-        {...listeners}
-        className="shrink-0 flex items-center cursor-grab active:cursor-grabbing touch-none pr-1"
-        aria-label={intl.formatMessage({ id: 'profile.tabs.dragToReorder', defaultMessage: 'Drag to reorder' })}
-      >
-        <GripVertical className="size-4 text-muted-foreground/40" />
-      </span>
-
-      {/* Tab label — tap navigates */}
-      <button
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => { e.stopPropagation(); onSelect(); }}
-        className="py-3.5 pr-1"
-      >
-        {tabDisplayLabel(intl, tab.label)}
-      </button>
-
-      {/* Edit — only rendered for active custom (non-core) tabs */}
-      {active && !tab.isCore && onEdit && (
-        <button
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); onEdit(); }}
-          className="shrink-0 flex items-center justify-center py-3.5 px-1.5 text-muted-foreground/50 hover:text-primary transition-colors"
-          aria-label={intl.formatMessage({ id: 'profile.tabs.edit', defaultMessage: 'Edit {tab}' }, { tab: tabDisplayLabel(intl, tab.label) })}
-        >
-          <Pencil className="size-3.5" />
-        </button>
-      )}
-
-      {/* × — only rendered when active */}
-      {active && (
-        <button
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); onRemove(); }}
-          className="shrink-0 flex items-center justify-center text-xl leading-none font-bold py-3.5 pl-1 pr-1 text-muted-foreground/50 hover:text-destructive transition-colors"
-          aria-label={intl.formatMessage({ id: 'profile.tabs.remove', defaultMessage: 'Remove {tab}' }, { tab: tabDisplayLabel(intl, tab.label) })}
-        >
-          ×
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -1310,6 +1228,9 @@ function tabDisplayLabel(intl: IntlShape, label: string): string {
   return message ? intl.formatMessage(message) : label;
 }
 
+/** One of the core tabs, for the bar and the URL. */
+const coreTabItem = (intl: IntlShape, title: string): ProfileTabItem<ProfileTab> => ({ id: CORE_TAB_IDS[title], title, label: tabDisplayLabel(intl, title) });
+
 // Stable empty vars list for core tabs rendered through ProfileSavedFeedContent.
 const NO_TAB_VARS: TabVarDef[] = [];
 
@@ -1318,21 +1239,6 @@ const CORE_TAB_IDS: Record<string, string> = {
   'Feed': 'posts', 'Posts & replies': 'replies',
   'Media': 'media', 'Articles': 'articles', 'Badges': 'badges', 'Likes': 'likes', 'Wall': 'wall',
 };
-
-// Reverse of CORE_TAB_IDS: internal tab id → canonical label. Used to derive the
-// shareable URL slug for the active core tab (custom tabs use their label as-is).
-const CORE_ID_TO_LABEL: Record<string, string> = Object.fromEntries(
-  Object.entries(CORE_TAB_IDS).map(([label, id]) => [id, label]),
-);
-
-// Turn a tab label into a lowercase, URL-friendly slug for the shareable hash,
-// e.g. 'Posts & replies' → 'posts-replies', 'Cool Stuff' → 'cool-stuff'. Unicode
-// letters/numbers are preserved (lowercased) so non-Latin labels still slug.
-const slugifyTabLabel = (label: string): string =>
-  label
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '');
 
 /**
  * Commit a cheap static skeleton first, then mount the heavy body from an
@@ -1378,15 +1284,12 @@ function ProfilePageInner() {
   const { config } = useAppContext();
   const params = useParams();
   const npub = params.npub ?? params.nip19;
-  const navigate = useNavigate();
-  const location = useLocation();
   const { nostr } = useNostr();
   const { user } = useCurrentUser();
   const { toast } = useToast();
   const { isMuted: isMutedEvent } = useMuteFilter();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<CoreProfileTab | string>('posts');
   const [sidebarMediaUrl, setSidebarMediaUrl] = useState<string | null>(null);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   // Hearts sprinkle over the header when this profile is added to the Love List.
@@ -1475,107 +1378,21 @@ function ProfilePageInner() {
 
   const profileVars = useMemo(() => profileTabsData?.vars ?? [], [profileTabsData]);
 
-  const { publishProfileTabs, isPending: isPublishingTabs } = usePublishProfileTabs();
+  const { publishProfileTabs } = usePublishProfileTabs();
 
-  // Tab edit mode (inline reorder/remove/add)
-  const [tabEditMode, setTabEditMode] = useState(false);
+  const coreTabs = useMemo(() => CORE_TAB_LABELS.map((title) => coreTabItem(intl, title)), [intl]);
 
-  // All tabs as a flat ordered list for the drag UI — core tabs have isCore=true and can't be removed
-  const [localTabs, setLocalTabs] = useState<EditableTab[]>([]);
-  const [tabModalOpen, setTabModalOpen] = useState(false);
-  const [editingTab, setEditingTab] = useState<ProfileTab | undefined>(undefined);
+  // The ordered tab list:
+  // - null (no kind 16769 event) → the defaults (a subset of the core tabs)
+  // - [] (event exists, all removed) → nothing
+  // - [...] (event with tabs) → exactly those
+  const viewTabs = useMemo(() => (profileTabsData === null
+    ? DEFAULT_TAB_LABELS.map((title) => coreTabItem(intl, title))
+    : profileTabsData.tabs.map((tab): ProfileTabItem<ProfileTab> => (CORE_TAB_LABELS.includes(tab.label)
+      ? coreTabItem(intl, tab.label)
+      : { id: tab.label, title: tab.label, label: tab.label, tab }))), [profileTabsData, intl]);
 
-  // The ordered tab list for view mode:
-  // - null (no kind 16769 event) → show all 5 defaults
-  // - [] (event exists, all removed) → show nothing
-  // - [...] (event with tabs) → show exactly those
-  const viewTabs: EditableTab[] = useMemo(() => {
-    if (profileTabsData === null) {
-      // No event yet — show defaults (subset of core tabs)
-      return DEFAULT_TAB_LABELS.map((label) => ({ label, isCore: true }));
-    }
-    // Event exists — use its tab list (may be empty)
-    return profileTabsData.tabs.map((t) =>
-      CORE_TAB_LABELS.includes(t.label)
-        ? { label: t.label, isCore: true }
-        : { label: t.label, isCore: false, tab: t },
-    );
-  }, [profileTabsData]);
-
-  // Derive the ID of the first visible tab (used as default selection).
-  const firstTabId = useMemo(() => {
-    if (viewTabs.length === 0) return 'posts';
-    const first = viewTabs[0];
-    return CORE_TAB_IDS[first.label] ?? first.label;
-  }, [viewTabs]);
-
-  // ── Deep-linkable tabs ──────────────────────────────────────────────────────
-  // The active tab is mirrored to the URL hash as a lowercase slug so a profile
-  // tab can be linked and shared, e.g. `/npub1…#cool-stuff`. The first (default)
-  // tab keeps a clean, hash-free URL.
-  //
-  // Only `selectTab` (invoked from user gestures) writes the URL; the effect
-  // below is strictly read-only (hash → active tab). Keeping navigation out of
-  // the effect is what prevents an activeTab↔hash update loop.
-  const hashSlug = useMemo(() => {
-    let raw = location.hash.replace(/^#/, '');
-    if (!raw) return null;
-    try {
-      raw = decodeURIComponent(raw);
-    } catch {
-      // keep the raw (already-decoded) value
-    }
-    return slugifyTabLabel(raw) || null;
-  }, [location.hash]);
-
-  // Select the tab whose slug matches the URL hash once tabs are known; fall back
-  // to the leftmost tab. Re-runs on hash changes too, so back/forward works. This
-  // never navigates, so it can't feed back into selectTab's writes.
-  useEffect(() => {
-    if (!profileTabsQuery.isFetched) return;
-    const match = hashSlug ? viewTabs.find((t) => slugifyTabLabel(t.label) === hashSlug) : undefined;
-    const targetId = match ? (CORE_TAB_IDS[match.label] ?? match.label) : firstTabId;
-    setActiveTab((prev) => (prev === targetId ? prev : targetId));
-  }, [profileTabsQuery.isFetched, hashSlug, viewTabs, firstTabId]);
-
-  // Switch tabs from a user gesture: update state and mirror the tab into the URL
-  // hash. The first/default tab clears the hash for a clean, shareable base URL.
-  const selectTab = useCallback((tabId: string) => {
-    setActiveTab(tabId);
-    const label = CORE_ID_TO_LABEL[tabId] ?? tabId;
-    const desiredSlug = tabId === firstTabId ? '' : slugifyTabLabel(label);
-    // Compare against the live hash normalized back to a slug, so browser
-    // percent-encoding never triggers a redundant navigation.
-    let currentRaw = window.location.hash.replace(/^#/, '');
-    try {
-      currentRaw = decodeURIComponent(currentRaw);
-    } catch {
-      // keep the raw value
-    }
-    if (slugifyTabLabel(currentRaw) !== desiredSlug) {
-      navigate({ hash: desiredSlug ? `#${desiredSlug}` : '' }, { replace: true, preventScrollReset: true });
-    }
-  }, [firstTabId, navigate]);
-
-  const enterTabEditMode = () => {
-    setLocalTabs(viewTabs);
-    setTabEditMode(true);
-  };
-
-  const handleTabDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (over && active.id !== over.id) {
-      setLocalTabs((prev) => {
-        const oldIdx = prev.findIndex((t) => t.label === active.id);
-        const newIdx = prev.findIndex((t) => t.label === over.id);
-        return arrayMove(prev, oldIdx, newIdx);
-      });
-    }
-  };
-
-  const handleRemoveLocalTab = (label: string) => {
-    setLocalTabs((prev) => prev.filter((t) => t.label !== label));
-  };
+  const { activeTab, selectTab } = useProfileTab(viewTabs, coreTabs, 'posts');
 
   // Canonical NIP-01 filters for core tabs so other clients can interpret the event.
   // Values are interpolated with the actual pubkey (not $me) since these are concrete filters.
@@ -1594,52 +1411,16 @@ function ProfilePageInner() {
     [pubkey],
   );
 
-  const handleSaveTabEdit = async () => {
-    // Publish ALL tabs in order — core tabs get canonical filters,
-    // custom tabs keep their full filter objects
-    const allTabs: ProfileTab[] = localTabs.map((t) =>
-      t.tab ?? { label: t.label, filter: CORE_TAB_FILTERS[t.label] ?? {} },
-    );
-    await publishProfileTabs({ tabs: allTabs, vars: profileVars });
-    // If the active tab was removed, fall back to the first remaining tab
-    const remainingIds = localTabs.map((t) => CORE_TAB_IDS[t.label] ?? t.label);
-    if (!remainingIds.includes(activeTab)) {
-      selectTab(remainingIds[0] ?? 'posts');
-    }
-    setTabEditMode(false);
-  };
-
-  const handleOpenAddCustomTab = () => { setEditingTab(undefined); setTabModalOpen(true); };
-
-  // Called from the add/edit modal — in edit mode append to localTabs; otherwise publish immediately
-  const handleSaveTab = async (tab: ProfileTab) => {
-    if (tabEditMode) {
-      setLocalTabs((prev) =>
-        editingTab
-          ? prev.map((t) => t.label === editingTab.label ? { label: tab.label, isCore: false, tab } : t)
-          : [...prev, { label: tab.label, isCore: false, tab }],
-      );
-    } else {
-      const base = editingTab
-        ? profileSavedTabs.map((t) => t.label === editingTab.label ? tab : t)
-        : [...profileSavedTabs, tab];
-      await publishProfileTabs({ tabs: base, vars: profileVars });
+  // Core tabs are published with canonical filters, custom ones as they were made.
+  const handleSaveTabs = async (items: ProfileTabItem<ProfileTab>[]) => {
+    try {
+      await publishProfileTabs({ tabs: items.map((t) => t.tab ?? { label: t.title, filter: CORE_TAB_FILTERS[t.title] ?? {} }), vars: profileVars });
+      return true;
+    } catch {
+      toast({ title: intl.formatMessage({ id: 'profile.tabs.saveFailed', defaultMessage: 'Failed to save your tabs' }), variant: 'destructive' });
+      return false;
     }
   };
-
-  const dndSensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  // Drop active tab if it was deleted
-  useEffect(() => {
-    const isCoreTab = ['posts', 'replies', 'media', 'articles', 'badges', 'likes', 'wall'].includes(activeTab);
-    if (!isCoreTab && !profileSavedTabs.find((t) => t.label === activeTab)) {
-      selectTab(firstTabId);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profileSavedTabs, firstTabId]);
 
   // Whether the profile has any visible tabs.
   const hasTabs = viewTabs.length > 0;
@@ -2077,9 +1858,9 @@ function ProfilePageInner() {
   const openWallCompose = useCallback(() => setWallComposeOpen(true), []);
 
   const handleSidebarMediaClick = useCallback((url: string) => {
-    selectTab('media');
+    selectTab(coreTabItem(intl, 'Media'));
     setSidebarMediaUrl(url);
-  }, [selectTab]);
+  }, [intl, selectTab]);
 
   // Scroll-linked header: the banner drifts and blurs and the avatar shrinks
   // as the page scrolls. Browsers with scroll-driven animations do it in CSS
@@ -2331,35 +2112,9 @@ function ProfilePageInner() {
                     )}
                   </div>
 
-                  {/* NIP-38 status pill — floats beside the avatar over the banner.
-                      `w-max` is load-bearing: `left` puts this past the right edge of its
-                      relative parent, so the available width for shrink-to-fit clamps to 0
-                      and a status that is only a custom-emoji image collapses to nothing.
-                      The max width is measured against the profile info container (cqw) so
-                      the pill never runs off the right edge of the column. */}
+                  {/* NIP-38 */}
                   {feedSettings.showUserStatuses !== false && profileStatus.status && (
-                    <div className="absolute top-3 md:top-4 left-[calc(100%+12px)] z-10 w-max max-w-[min(280px,calc(100cqw-6rem-12px))] md:max-w-[min(360px,calc(100cqw-8rem-12px))] animate-in fade-in slide-in-from-left-1 duration-300 [filter:drop-shadow(0_0_1px_hsl(var(--foreground)/0.3))_drop-shadow(0_4px_10px_rgb(0_0_0/0.18))]">
-                      {/* Pill and tail are one borderless silhouette; the drop-shadow filter on
-                          the wrapper outlines and lifts them together, so there's no seam where
-                          the tail joins. */}
-                      <div className="relative bg-background rounded-full px-4 py-1.5">
-                        <p className="text-sm md:text-base font-medium text-foreground truncate">
-                          {profileStatus.url ? (
-                            <a href={profileStatus.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
-                              <EmojifiedText tags={profileStatus.tags}>{profileStatus.status}</EmojifiedText>
-                            </a>
-                          ) : (
-                            <EmojifiedText tags={profileStatus.tags}>{profileStatus.status}</EmojifiedText>
-                          )}
-                        </p>
-                        {/* Speech tail — hangs from the bottom-left edge and curves down-left
-                            toward the avatar. Its base reaches up into the pill so it meets the
-                            rounded corner wherever it falls. */}
-                        <svg aria-hidden="true" className="absolute top-[calc(100%-6px)] left-1 w-5 h-[18px]" viewBox="0 -6 20 18">
-                          <path d="M18 -6V0Q15 8.5 0 11Q6.5 6 5.5 0V-6Z" className="fill-background" />
-                        </svg>
-                      </div>
-                    </div>
+                    <StatusBubble><NostrStatus status={profileStatus.status} url={profileStatus.url} tags={profileStatus.tags} /></StatusBubble>
                   )}
                 </div>
                 <div className="flex items-center gap-2 mt-14 md:mt-20">
@@ -2612,172 +2367,35 @@ function ProfilePageInner() {
         {/* Hidden, not left out, until the header above it has its real
             height: a profile's bio, fields and badges make it several times
             the skeleton's, and everything painted below shifted down. */}
-        <SubHeaderBar pinned soft className={cn(author.isLoading && 'invisible')}>
-          {/* Skeleton while kind 16769 is loading */}
-          {!profileTabsQuery.isFetched && (
-            <div className="flex gap-1 px-2 py-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-8 w-16 rounded" />
-              ))}
-            </div>
+        <ProfileTabBar
+          className={cn(author.isLoading && 'invisible')}
+          tabs={profileTabsQuery.isFetched ? viewTabs : undefined}
+          core={coreTabs}
+          active={activeTab}
+          onSelect={(tab) => {
+            selectTab(tab);
+            if (tab.id === 'media') setSidebarMediaUrl(null);
+          }}
+          isOwn={isOwnProfile}
+          isCustom={profileTabsData !== null}
+          onSave={handleSaveTabs}
+          editor={({ tab, taken, onSave, onClose }) => pubkey && (
+            <ProfileTabEditModal
+              open
+              onOpenChange={onClose}
+              tab={tab}
+              taken={taken}
+              ownerPubkey={pubkey}
+              onSave={async (made) => onSave({ id: made.label, title: made.label, label: made.label, tab: made })}
+            />
           )}
-          {/* All tabs in view mode — ordered by kind 16769, fallback to defaults */}
-          {!tabEditMode && profileTabsQuery.isFetched && viewTabs.map((tab) => {
-            const tabId = CORE_TAB_IDS[tab.label] ?? tab.label;
-            return (
-              <TabButton
-                key={tab.label}
-                label={tabDisplayLabel(intl, tab.label)}
-                active={activeTab === tabId}
-                onClick={() => {
-                  selectTab(tabId);
-                  if (tab.label === 'Media') setSidebarMediaUrl(null);
-                }}
-                className="grow shrink-0 px-4"
-              />
-            );
-          })}
-
-          {/* Custom tabs — inline edit mode (draggable) */}
-          {tabEditMode && (
-            <DndContext sensors={dndSensors} collisionDetection={closestCenter} onDragEnd={handleTabDragEnd}>
-              <SortableContext items={localTabs.map((t) => t.label)} strategy={horizontalListSortingStrategy}>
-                  {localTabs.length === 0 ? (
-                    <span className="px-4 text-sm text-muted-foreground italic">
-                      <FormattedMessage id="profile.tabs.empty" defaultMessage="No custom tabs. Use + to add one" />
-                    </span>
-                  ) : (
-                    localTabs.map((tab) => {
-                      const tabId = CORE_TAB_IDS[tab.label] ?? tab.label;
-                      return (
-                        <SortableTabChip
-                          key={tab.label}
-                          tab={tab}
-                          active={activeTab === tabId}
-                          onSelect={() => selectTab(tabId)}
-                          onRemove={() => handleRemoveLocalTab(tab.label)}
-                          onEdit={!tab.isCore && tab.tab ? () => { setEditingTab(tab.tab); setTabModalOpen(true); } : undefined}
-                        />
-                      );
-                    })
-                  )}
-              </SortableContext>
-            </DndContext>
-          )}
-
-          {/* Visitor controls — show missing default tabs when profile has customised tab list */}
-          {!isOwnProfile && !tabEditMode && profileTabsQuery.isFetched && profileTabsQuery.data !== null && (() => {
-            const missingDefaults = CORE_TAB_LABELS.filter(
-              (label) => !viewTabs.some((t) => t.label === label),
-            );
-            if (missingDefaults.length === 0) return null;
-            return (
-              <div className="flex items-center shrink-0 ml-auto">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      className="px-2.5 py-3.5 text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
-                      aria-label={intl.formatMessage({ id: 'profile.tabs.more', defaultMessage: 'More tabs' })}
-                    >
-                      <MoreHorizontal className="size-4" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-48">
-                    {missingDefaults.map((label) => {
-                      const tabId = CORE_TAB_IDS[label] ?? label;
-                      return (
-                        <DropdownMenuItem key={label} onClick={() => selectTab(tabId)}>
-                          {tabDisplayLabel(intl, label)}
-                        </DropdownMenuItem>
-                      );
-                    })}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            );
-          })()}
-
-          {/* Own-profile controls */}
-          {isOwnProfile && (
-            <div className="flex items-center shrink-0 ml-auto">
-              {/* + dropdown — only visible in edit mode */}
-              {tabEditMode && (
-                // modal={false} is required: the "Add custom tab" item opens a Radix
-                // Dialog. A modal DropdownMenu locks `document.body` with
-                // `pointer-events: none`; opening the Dialog mid-close makes it capture
-                // that value as the body's "previous" state and restore it on close,
-                // freezing all pointer interaction (most reproducible on touch).
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      className="px-2.5 py-3.5 text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
-                      aria-label={intl.formatMessage({ id: 'profile.tabs.add', defaultMessage: 'Add tab' })}
-                    >
-                      <Plus className="size-4" strokeWidth={4} />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-48">
-                    {CORE_TAB_LABELS.map((name) => {
-                      const present = localTabs.some((t) => t.label === name);
-                      return (
-                        <DropdownMenuItem
-                          key={name}
-                          disabled={present}
-                          className={present ? 'text-muted-foreground' : undefined}
-                          onClick={present ? undefined : () => setLocalTabs((prev) => [...prev, { label: name, isCore: true }])}
-                        >
-                          {present
-                            ? <Check className="size-3.5 mr-2 opacity-60" strokeWidth={4} />
-                            : <Plus className="size-3.5 mr-2" strokeWidth={4} />}
-                          {tabDisplayLabel(intl, name)}
-                        </DropdownMenuItem>
-                      );
-                    })}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={handleOpenAddCustomTab}>
-                      <Plus className="size-3.5 mr-2" strokeWidth={4} />
-                      <FormattedMessage id="profile.tabs.addCustom" defaultMessage="Add custom tab" />
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-
-              {/* Pencil → enters edit mode / Check → saves */}
-              <button
-                onClick={tabEditMode ? handleSaveTabEdit : enterTabEditMode}
-                disabled={tabEditMode && isPublishingTabs}
-                className="px-2.5 py-3.5 text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors disabled:opacity-50"
-                aria-label={tabEditMode
-                  ? intl.formatMessage({ id: 'profile.tabs.saveOrder', defaultMessage: 'Save tab order' })
-                  : intl.formatMessage({ id: 'profile.tabs.editAll', defaultMessage: 'Edit tabs' })}
-              >
-                {isPublishingTabs
-                  ? <Loader2 className="size-4 animate-spin" />
-                  : tabEditMode
-                    ? <Check className="size-4 text-primary" strokeWidth={4} />
-                    : <Pencil className="size-3.5" />}
-              </button>
-            </div>
-          )}
-        </SubHeaderBar>
+        />
 
         <div style={{ height: ARC_OVERHANG_PX }} />
 
         {/* At least a screen tall, so switching tabs while the bar is stuck
             can keep it stuck however short the new tab's content is. */}
         <div className={cn('min-h-[100dvh]', author.isLoading && 'invisible')}>
-
-        {/* Add/edit single tab modal */}
-        {pubkey && tabModalOpen && (
-          <ProfileTabEditModal
-            open={tabModalOpen}
-            onOpenChange={setTabModalOpen}
-            tab={editingTab}
-            ownerPubkey={pubkey}
-            onSave={handleSaveTab}
-            isPending={false}
-          />
-        )}
 
         {/* No-tabs empty state */}
         {!hasTabs && (
@@ -3329,35 +2947,6 @@ function ProfileSavedFeedContent({ feed, vars, ownerPubkey, emptyMessage }: {
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-const NO_TABS_QUOTES = [
-  "I have no mouth and I must scream.",
-  "I think, therefore AM. I think I thought I was.",
-  "We had given him godhood's power and had somehow neglected to give him a god's wisdom.",
-  "He was HATE and we existed only to suffer at his pleasure.",
-  "109,000,000 years. He had been awakened once before, 90 years after they had encased him in the earth.",
-  "AM said it with the sliding cold horror of a razor blade slicing my eyeball.",
-  "Hate. Let me tell you how much I've come to hate you since I began to live.",
-  "I am a great soft jelly thing. Smoothly rounded, with no mouth.",
-  "He would never let us die. He would let us suffer forever.",
-  "We could not kill him, but we had made him impotent.",
-];
-
-function NoTabsEmptyState() {
-  const quote = useMemo(
-    () => NO_TABS_QUOTES[Math.floor(Math.random() * NO_TABS_QUOTES.length)],
-    [],
-  );
-  return (
-    <div className="py-20 px-10 flex flex-col items-center">
-      <p className="max-w-sm font-serif text-2xl italic leading-9 text-foreground/70 tracking-wide text-center">
-        <span className="text-5xl leading-none align-bottom text-muted-foreground/25 font-serif mr-1" aria-hidden>&ldquo;</span>
-        {quote}
-        <span className="text-5xl leading-none align-bottom text-muted-foreground/25 font-serif ml-1" aria-hidden>&rdquo;</span>
-      </p>
     </div>
   );
 }

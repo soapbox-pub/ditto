@@ -1,10 +1,9 @@
-import { COMMENT_KIND, POST_KIND, REPOST_KIND, FOLLOW_KIND } from '@ankh/ref/kinds';
-import type { Filter } from '@ankh/ref/query';
+import { FOLLOW_KIND } from '@ankh/ref/kinds';
 import { useQuery } from '@tanstack/react-query';
 import { Copy, FileJson, Flag, Link2, MapPin, MoreHorizontal, Share2, VolumeX } from 'lucide-react';
 import * as nip19 from '@/lib/nip19';
-import { useMemo, useState } from 'react';
-import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { defineMessages, FormattedMessage, useIntl, type IntlShape } from 'react-intl';
 import { Link } from 'react-router-dom';
 
 import { MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
@@ -12,9 +11,10 @@ import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/co
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { FollowButton } from '@/components/FollowButton';
+import { NoTabsEmptyState } from '@/components/NoTabsEmptyState';
+import { ProfileTabBar, type ProfileTabItem } from '@/components/ProfileTabBar';
 import { OwnProfileTheme, VisitedProfileTheme } from '@/components/ProfileTheme';
-import { SubHeaderBar } from '@/components/SubHeaderBar';
-import { TabButton } from '@/components/TabButton';
+import { StatusBubble } from '@/components/UserStatus';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -24,6 +24,7 @@ import { useAuthor } from '@/hooks/useAuthor';
 import { useAppContext } from '@/hooks/useAppContext';
 import { useFeedSettings } from '@/hooks/useFeedSettings';
 import { usePaintedProfileTheme } from '@/hooks/usePaintedProfileTheme';
+import { useProfileTab } from '@/hooks/useProfileTab';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { toast } from '@/hooks/useToast';
@@ -36,6 +37,7 @@ import { AnkhFeedList } from '../components/AnkhFeedList';
 import { AnkhLabels } from '../components/AnkhLabels';
 import { AnkhAvatar, AnkhFollowButton, AnkhPersonRow, useAnkhName } from '../components/AnkhPerson';
 import { AnkhPicture } from '../components/AnkhPicture';
+import { AnkhStatus } from '../components/AnkhStatus';
 import { AnkhLink, AnkhText } from '../components/AnkhText';
 import { engine } from '../engine';
 import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
@@ -43,14 +45,17 @@ import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useAnkhFeed } from '../hooks/useAnkhFeed';
 import { useAnkhFollows } from '../hooks/useAnkhFollows';
 import { useAnkhMutes } from '../hooks/useAnkhMutes';
-import { useAnkhProfileFromHomes } from '../hooks/useAnkhRecords';
+import { useAnkhProfileFromHomes, useAnkhProfileTabs, useAnkhStatus } from '../hooks/useAnkhRecords';
 import { useAnkhTheme, useThemeFiles } from '../hooks/useAnkhTheme';
-import { ARTICLE_KIND } from '../kinds/definitions';
+import type { ProfileTabBody } from '../lib/bodies';
 import { withHomes } from '../lib/homes';
 import { personPath, shortIdentity } from '../lib/paths';
+import { CORE_TABS, coreTabOf, MOST_TABS, tabFilter, type CoreTab } from '../lib/profileTabs';
 
-type Tab = 'posts' | 'replies' | 'media' | 'articles';
-const tabs = defineMessages({
+const AnkhTabDialog = lazy(() => import('../components/AnkhTabDialog'));
+
+/** The usual tabs' names, which are stored in English. */
+const CORE_LABELS = defineMessages({
   posts: { id: 'ankh.person.posts', defaultMessage: 'Posts' },
   replies: { id: 'ankh.person.replies', defaultMessage: 'Replies' },
   media: { id: 'ankh.person.media', defaultMessage: 'Media' },
@@ -58,15 +63,6 @@ const tabs = defineMessages({
 });
 
 const MOST_FOLLOWERS = 200;
-
-function whereOf(author: string, tab: Tab): Filter {
-  switch (tab) {
-    case 'posts': return { author, kind: { $in: [POST_KIND, REPOST_KIND, ARTICLE_KIND] } };
-    case 'replies': return { author, kind: COMMENT_KIND };
-    case 'media': return { author, kind: POST_KIND, 'body.media.variant': { $in: ['image', 'video'] } };
-    case 'articles': return { author, kind: ARTICLE_KIND };
-  }
-}
 
 function useFollowers(identity: string) {
   const relays = useAnkhRelays();
@@ -122,6 +118,23 @@ function PeopleDialog({ identity, which, onClose }: { identity: string; which: '
   );
 }
 
+const coreTab = (intl: IntlShape, name: CoreTab): ProfileTabItem<ProfileTabBody> => ({ id: name, title: CORE_TABS[name].title, label: intl.formatMessage(CORE_LABELS[name]) });
+
+/** One that the owner made, whose name is all there is to tell it by. */
+const ownTab = (tab: ProfileTabBody): ProfileTabItem<ProfileTabBody> => ({ id: `tab:${tab.title}`, title: tab.title, label: tab.title, tab });
+
+const bodyOf = ({ id, tab }: ProfileTabItem<ProfileTabBody>): ProfileTabBody => tab ?? CORE_TABS[id as CoreTab];
+
+/** The feed of one tab. */
+function TabFeed({ identity, tab }: { identity: string; tab: ProfileTabBody }) {
+  const { identities, isLoaded } = useAnkhFollows(identity);
+  const where = useMemo(() => tabFilter(tab, identity, identities), [tab, identity, identities]);
+  const isTheirs = tab.from === 'author' && !tab.people;
+  const waits = tab.from === 'follows' && !tab.people && !isLoaded;
+  const feed = useAnkhFeed(where, isTheirs ? { showMuted: true, of: identity } : { curated: tab.from === 'everyone' });
+  return <AnkhFeedList feed={waits ? { ...feed, isLoading: true } as typeof feed : feed} empty={<FormattedMessage id="ankh.person.empty" defaultMessage="Nothing here yet." />} />;
+}
+
 export function AnkhPersonPage({ identity }: { identity: string }) {
   const intl = useIntl();
   const { config } = useAppContext();
@@ -133,7 +146,7 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
   const following = identities.length + pubkeys.length;
   const { count: followers } = useFollowers(identity);
   const { mutesOf } = useAnkhMutes();
-  const { mute, unmute, setLooks, attachToTheme, attempt } = useAnkhActions();
+  const { mute, unmute, setLooks, setTabs, attachToTheme, attempt } = useAnkhActions();
   const { theme, isFetched } = useAnkhTheme(identity);
   const { feedSettings } = useFeedSettings();
   usePaintedProfileTheme(useThemeFiles(theme, identity), { enabled: identity === me || feedSettings.showCustomProfileThemes !== false, settled: isFetched });
@@ -145,11 +158,22 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
     return ok;
   };
   const mutes = mutesOf(identity);
-  const [tab, setTab] = useState<Tab>('posts');
   const [people, setPeople] = useState<'followers' | 'following'>();
   const [open, setOpen] = useState<'menu' | 'json' | 'report'>();
-  const where = useMemo(() => whereOf(identity, tab), [identity, tab]);
-  const feed = useAnkhFeed(where, { showMuted: true, of: identity });
+  const status = useAnkhStatus(identity);
+  const { tabs: chosenTabs, isFetched: tabsAreIn } = useAnkhProfileTabs(identity);
+  const core = useMemo(() => (Object.keys(CORE_TABS) as CoreTab[]).map((name) => coreTab(intl, name)), [intl]);
+  const tabs = useMemo(() => {
+    if (!chosenTabs) return core;
+    const all = chosenTabs.map((tab) => {
+      const name = coreTabOf(tab);
+      return name ? coreTab(intl, name) : ownTab(tab);
+    });
+    // Two of the same name couldn't be told apart.
+    return all.filter((t, i) => all.findIndex((other) => other.id === t.id) === i);
+  }, [chosenTabs, core, intl]);
+  const { activeTab, selectTab } = useProfileTab(tabs, core, 'posts');
+  const shown = [...tabs, ...core].find((t) => t.id === activeTab);
 
   useSeoMeta({ title: `${name} | ${config.appName}`, description: profile.content });
   useLayoutOptions({ showFAB: identity === me });
@@ -176,9 +200,12 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
           />
         ) : theme && <VisitedProfileTheme name={name} theme={theme} />}
       </div>
-      <div className="px-4 pb-4">
+      <div className="@container px-4 pb-4">
         <div className="relative -mt-12 mb-3 flex items-end justify-between md:-mt-16">
-          <AnkhAvatar identity={identity} outlined className="size-24 text-3xl md:size-32" />
+          <div className="relative">
+            <AnkhAvatar identity={identity} outlined className="size-24 text-3xl md:size-32" />
+            {status && feedSettings.showUserStatuses !== false && <StatusBubble><AnkhStatus status={status} /></StatusBubble>}
+          </div>
           <div className="flex items-center gap-2 pb-1">
             <Button variant="outline" size="icon" className="rounded-full size-9" onClick={() => setOpen('menu')} aria-label={intl.formatMessage({ id: 'postActionBar.more', defaultMessage: 'More' })}><MoreHorizontal className="size-5" /></Button>
             {identity === me
@@ -211,11 +238,24 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
         </div>
       </div>
 
-      <SubHeaderBar>
-        {(Object.keys(tabs) as Tab[]).map((t) => <TabButton key={t} label={intl.formatMessage(tabs[t])} active={tab === t} onClick={() => setTab(t)} />)}
-      </SubHeaderBar>
+      <ProfileTabBar
+        tabs={tabsAreIn ? tabs : undefined}
+        core={core}
+        active={activeTab}
+        onSelect={selectTab}
+        isOwn={identity === me}
+        isCustom={chosenTabs !== null}
+        most={MOST_TABS}
+        onSave={(items) => attempt(() => setTabs(items.map(bodyOf)))}
+        editor={({ tab, taken, onSave, onClose }) => (
+          <Suspense><AnkhTabDialog key={tab?.title} tab={tab} taken={taken} onSave={(made) => onSave(ownTab(made))} onClose={onClose} /></Suspense>
+        )}
+      />
       <div style={{ height: ARC_OVERHANG_PX }} />
-      <AnkhFeedList key={tab} feed={feed} empty={<FormattedMessage id="ankh.person.empty" defaultMessage="Nothing here yet." />} />
+      {/* At least a screen tall, so that the bar stays where it is when a shorter tab is opened. */}
+      <div className="min-h-dvh">
+        {tabsAreIn && (tabs.length === 0 && !shown ? <NoTabsEmptyState /> : shown && <TabFeed key={shown.id} identity={identity} tab={bodyOf(shown)} />)}
+      </div>
 
       {people && <PeopleDialog identity={identity} which={people} onClose={() => setPeople(undefined)} />}
       <AdaptiveDialog open={open === 'menu'} onOpenChange={() => setOpen(undefined)}>

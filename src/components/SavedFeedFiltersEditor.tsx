@@ -37,7 +37,7 @@ import type { FollowPack } from '@/hooks/useFollowPacks';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type KindOption = {
+export type KindOption = {
   value: string;
   label: string;
   description: string;
@@ -260,10 +260,12 @@ export function KindPicker({ value, options, onChange }: {
 
 // ─── MultiKindPicker ─────────────────────────────────────────────────────────
 
-export function MultiKindPicker({ selectedKinds, options, onChange }: {
+export function MultiKindPicker({ selectedKinds, options, onChange, allowCustom = true }: {
   selectedKinds: string[];
   options: KindOption[];
   onChange: (kinds: string[]) => void;
+  /** Whether kinds are numbers, so that any can be typed. */
+  allowCustom?: boolean;
 }) {
   const intl = useIntl();
   const [open, setOpen] = useState(false);
@@ -274,20 +276,20 @@ export function MultiKindPicker({ selectedKinds, options, onChange }: {
     const q = search.toLowerCase().trim();
     if (!q) return options;
     return options.filter(
-      (o) => o.label.toLowerCase().includes(q) || o.description.toLowerCase().includes(q) || o.value.includes(q),
+      (o) => o.label.toLowerCase().includes(q) || o.description.toLowerCase().includes(q) || (allowCustom && o.value.includes(q)),
     );
-  }, [options, search]);
+  }, [options, search, allowCustom]);
 
   // When the search is a plain kind number with no matching predefined option,
   // let the user add it manually (any kind, even ones Ditto doesn't list).
   const customKind = useMemo(() => {
     const q = search.trim();
-    if (!/^\d+$/.test(q)) return null;
+    if (!allowCustom || !/^\d+$/.test(q)) return null;
     const n = parseInt(q, 10);
     if (n <= 0) return null;
     if (options.some((o) => o.value === String(n))) return null;
     return String(n);
-  }, [search, options]);
+  }, [search, options, allowCustom]);
 
   const isAllKinds = selectedKinds.length === 0;
 

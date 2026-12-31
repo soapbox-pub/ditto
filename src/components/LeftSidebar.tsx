@@ -4,7 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   UserPlus, LogOut,
-  Loader2, QrCode,
+  QrCode,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -12,6 +12,7 @@ import { getAvatarShape } from '@/lib/avatarShape';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DittoLogo } from '@/components/DittoLogo';
 import { EmojifiedText } from '@/components/CustomEmoji';
+import { StatusEditor } from '@/components/UserStatus';
 import { ProfileSearchDropdown } from '@/components/ProfileSearchDropdown';
 import { SidebarNavList } from '@/components/SidebarNavItem';
 import { SidebarMoreMenu } from '@/components/SidebarMoreMenu';
@@ -32,10 +33,6 @@ import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { useProfileUrl } from '@/hooks/useProfileUrl';
 import { isItemActive } from '@/lib/sidebarItems';
 
-import { useUserStatus } from '@/hooks/useUserStatus';
-import { usePublishStatus } from '@/hooks/usePublishStatus';
-import { useToast } from '@/hooks/useToast';
-import { Input } from '@/components/ui/input';
 import { MenuDivider } from '@/components/ActionMenu';
 
 
@@ -65,13 +62,6 @@ export function LeftSidebar() {
   const [followQROpen, setFollowQROpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-
-  // NIP-38 status
-  const userStatus = useUserStatus(user?.pubkey);
-  const publishStatus = usePublishStatus();
-  const { toast } = useToast();
-  const [statusEditing, setStatusEditing] = useState(false);
-  const [statusDraft, setStatusDraft] = useState('');
 
   const homePage = config.homePage;
 
@@ -215,86 +205,7 @@ export function LeftSidebar() {
                   like the post menu's, rather than full-width borders. */}
               <MenuDivider className="mx-4" />
 
-              {/* Status editor */}
-              <div>
-                {statusEditing ? (
-                  <div className="p-3 space-y-2">
-                    <Input
-                      value={statusDraft}
-                      onChange={(e) => setStatusDraft(e.target.value.slice(0, 80))}
-                      placeholder={intl.formatMessage({ id: 'sidebar.statusPlaceholder', defaultMessage: "What are you up to?" })}
-                      className="h-8 text-base md:text-sm"
-                      maxLength={80}
-                      autoFocus
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          const text = statusDraft.trim();
-                          publishStatus.mutateAsync({ status: text }).then(() => {
-                            setStatusEditing(false);
-                            setStatusDraft('');
-                            toast({ title: text ? intl.formatMessage({ id: 'sidebar.statusUpdated', defaultMessage: "Status updated" }) : intl.formatMessage({ id: 'sidebar.statusCleared', defaultMessage: "Status cleared" }) });
-                          });
-                        } else if (e.key === 'Escape') {
-                          setStatusEditing(false);
-                          setStatusDraft('');
-                        }
-                      }}
-                    />
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={() => {
-                          const text = statusDraft.trim();
-                          publishStatus.mutateAsync({ status: text }).then(() => {
-                            setStatusEditing(false);
-                            setStatusDraft('');
-                            toast({ title: text ? intl.formatMessage({ id: 'sidebar.statusUpdated', defaultMessage: "Status updated" }) : intl.formatMessage({ id: 'sidebar.statusCleared', defaultMessage: "Status cleared" }) });
-                          });
-                        }}
-                        disabled={publishStatus.isPending}
-                        className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
-                      >
-                        {publishStatus.isPending ? <Loader2 className="size-3 animate-spin" /> : <FormattedMessage id="common.save" defaultMessage={"Save"} />}
-                      </button>
-                      {userStatus.status && (
-                        <button
-                          onClick={() => {
-                            publishStatus.mutateAsync({ status: '' }).then(() => {
-                              setStatusEditing(false);
-                              setStatusDraft('');
-                              toast({ title: intl.formatMessage({ id: 'sidebar.statusCleared', defaultMessage: "Status cleared" }) });
-                            });
-                          }}
-                          disabled={publishStatus.isPending}
-                          className="text-xs font-medium text-destructive hover:underline disabled:opacity-50"
-                        >
-                          <FormattedMessage id="common.clear" defaultMessage={"Clear"} />
-                        </button>
-                      )}
-                      <button
-                        onClick={() => { setStatusEditing(false); setStatusDraft(''); }}
-                        className="text-xs text-muted-foreground hover:underline ml-auto"
-                      >
-                        <FormattedMessage id="common.cancel" defaultMessage={"Cancel"} />
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => {
-                      setStatusEditing(true);
-                      setStatusDraft(userStatus.status ?? '');
-                    }}
-                    className="mx-1.5 my-1 flex w-[calc(100%-0.75rem)] items-center gap-3 rounded-full px-2.5 py-2.5 text-sm hover:bg-secondary/60 transition-colors"
-                  >
-                    {userStatus.status ? (
-                      <span className="truncate text-muted-foreground italic text-xs pr-1"><EmojifiedText tags={userStatus.tags}>{userStatus.status}</EmojifiedText></span>
-                    ) : (
-                      <span className="text-muted-foreground"><FormattedMessage id="sidebar.setStatus" defaultMessage={"Set a status"} /></span>
-                    )}
-                  </button>
-                )}
-              </div>
+              <StatusEditor className="mx-1.5 my-1 w-[calc(100%-0.75rem)] rounded-full px-2.5 py-2.5" formClassName="p-3" />
 
               {/* Other accounts */}
               {otherUsers.length > 0 && <MenuDivider className="mx-4" />}

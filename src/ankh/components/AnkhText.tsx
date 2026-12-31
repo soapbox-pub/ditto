@@ -72,7 +72,7 @@ function Marked({ facet, text, emojis }: { facet: Facet; text: string; emojis: E
 }
 
 /** `most`: how many characters to draw, so that a book in a feed is only its first page. */
-export function AnkhText({ body, className, most }: { body: Body; className?: string; most?: number }) {
+export function AnkhText({ body, className, most, inline }: { body: Body; className?: string; most?: number; /** Within a line of other text. */ inline?: boolean }) {
   const content = typeof body.content === 'string' ? body.content : '';
   const parts = useMemo(() => {
     const points = [...content];
@@ -90,5 +90,6 @@ export function AnkhText({ body, className, most }: { body: Body; className?: st
     return out;
   }, [body, content, most]);
   if (!content) return null;
+  if (inline) return <bdi className={className}>{parts}</bdi>;
   return <div dir="auto" className={cn('whitespace-pre-wrap break-words', className)}>{parts}</div>;
 }

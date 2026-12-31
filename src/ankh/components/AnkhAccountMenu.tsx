@@ -17,6 +17,7 @@ import { bringToFront, switchAnkhAccount, useAnkhAccounts } from '../accounts';
 import { useAnkhUser } from '../hooks/useAnkh';
 import { personPath, shortIdentity } from '../lib/paths';
 import { AnkhAvatar, useAnkhName } from './AnkhPerson';
+import { AnkhStatusEditor } from './AnkhStatus';
 import { leaveAnkh } from './leaveAnkh';
 
 const ROW = 'mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-3 rounded-full px-2.5 py-2.5 text-left text-sm hover:bg-secondary/60 transition-colors focus-visible:outline-none focus-visible:bg-secondary/60';
@@ -99,6 +100,8 @@ export function AnkhAccountMenu({ onDone, onAddAccount, showSelf = true }: { onD
           <MenuDivider className="mx-4" />
         </>
       )}
+      <AnkhStatusEditor className={cn(ROW, 'my-1')} formClassName="px-3 py-2" />
+      <MenuDivider className="mx-4" />
       <Link to="/settings/ankh" onClick={onDone} className={ROW}><Action icon={<Pencil className="size-4" />}><FormattedMessage id="ankh.account.edit" defaultMessage="Edit profile" /></Action></Link>
       {account.via === 'here' && (
         <Link to="/settings/ankh#secret" onClick={onDone} className={ROW}>

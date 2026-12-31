@@ -240,6 +240,12 @@
         "mentions": "Wer dieses Theme gemacht hat"
       }
     },
+    "profile-tabs": {
+      "title": "Profil-Tabs",
+      "is": "Tabs, die jemand dem eigenen Profil hinzufügt",
+      "about": ["Jeder ist ein kleiner Feed. Wer das Profil ansieht, fragt die Posts selbst ab. Hier steht also nur, wonach zu fragen ist.", "Das sind alle Tabs des Profils, der Reihe nach. Wer diesen Eintrag nicht hat, hat die, die eine App sowieso zeigt."],
+      "fields": { "tabs": "Die Tabs der Reihe nach: der Titel, wessen Einträge er zeigt (die eigenen, die von gefolgten Leuten, die von allen oder die von genannten Leuten), und welche Arten, Medien, Themen oder Wörter. „none“ bei den Medien meint Einträge ganz ohne" }
+    },
     "profile-badges": {
       "title": "Profil-Abzeichen",
       "is": "Die Abzeichen, die jemand im Profil zeigt",
@@ -250,6 +256,15 @@
       "title": "Angeheftete Posts",
       "is": "Was jemand oben im Profil stehen lässt",
       "fields": { "pins": "Was angeheftet ist, das oberste zuerst" }
+    },
+    "user-status": {
+      "title": "Status",
+      "is": "Was jemand gerade macht",
+      "about": ["Er endet immer von selbst, spätestens nach 30 Tagen. Man kann mehrere zugleich haben, etwa einen für das, was man tut, und einen für das, was man hört."],
+      "fields": {
+        "content": "Was gerade los ist, in ein paar Worten",
+        "quote": "Worum es geht, etwa das Lied, das gerade läuft"
+      }
     },
     "topic-follow": {
       "title": "Abonniertes Thema",
@@ -602,6 +617,7 @@
     "love-list.naming": "Alle, die jemanden lieben",
     "profile-theme.subject": "Alle, die ein bestimmtes Theme tragen",
     "profile-badges.subject": "Ob eine Verleihung gezeigt wird",
+    "user-status.subject": "Alle, die gerade einen bestimmten Titel hören",
     "badge-award.subject": "Alle, die ein Abzeichen bekommen haben",
     "badge-award.received": "Abzeichen, die jemand bekommen hat",
     "review.good": "Nur die guten",

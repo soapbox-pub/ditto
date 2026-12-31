@@ -5,10 +5,11 @@
 import {
   COMMENT_KIND, FOLLOW_KIND, POST_KIND, PROFILE_KIND, REACTION_KIND, REPOST_KIND,
 } from '@ankh/ref/kinds';
+import type { Facet } from '@ankh/ref/facets';
 import type { AnkhRecord } from '@ankh/ref/record';
 
 import type { FileRef } from '../engine/types';
-import { ARTICLE_KIND, knownKinds, POLL_KIND, PROFILE_THEME_KIND } from '../kinds/definitions';
+import { ARTICLE_KIND, knownKinds, POLL_KIND, PROFILE_TABS_KIND, PROFILE_THEME_KIND, USER_STATUS_KIND } from '../kinds/definitions';
 
 export interface PictureBody extends FileRef {
   width: number;
@@ -70,6 +71,29 @@ export interface ProfileThemeBody {
   mentions?: string[];
 }
 
+/** What someone is up to, until it expires. */
+export interface UserStatusBody {
+  content: string;
+  /** What it's about. */
+  quote?: string;
+  emojis?: EmojiBody[];
+  facets?: Facet[];
+}
+
+/** A tab that someone made for their profile: a feed of what all of this is true of. */
+export interface ProfileTabBody {
+  title: string;
+  /** Whose records it has: the profile's owner's, those of whom they follow, or anyone's. */
+  from?: 'author' | 'follows' | 'everyone';
+  /** Whose records it has, instead of `from`. */
+  people?: string[];
+  kinds?: string[];
+  /** Any of these, `none` being for records without any. */
+  media?: ('image' | 'video' | 'audio' | 'file' | 'none')[];
+  topics?: string[];
+  words?: string;
+}
+
 /** What a post, a comment and an article have in common. */
 export interface TextBody {
   content: string;
@@ -117,6 +141,8 @@ const reader = <T>(...kinds: string[]) => (record: AnkhRecord): T | undefined =>
 
 export const asProfile = reader<ProfileBody>(PROFILE_KIND);
 export const asProfileTheme = reader<ProfileThemeBody>(PROFILE_THEME_KIND);
+export const asUserStatus = reader<UserStatusBody>(USER_STATUS_KIND);
+export const asProfileTabs = reader<{ tabs: ProfileTabBody[] }>(PROFILE_TABS_KIND);
 export const asText = reader<TextBody>(POST_KIND, COMMENT_KIND);
 export const asComment = reader<CommentBody>(COMMENT_KIND);
 export const asArticle = reader<ArticleBody>(ARTICLE_KIND);

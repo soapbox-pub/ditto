@@ -13,6 +13,7 @@ import { ExternalFavicon } from '@/components/ExternalFavicon';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { BioContent } from '@/components/BioContent';
 import { useAuthor } from '@/hooks/useAuthor';
+import { NostrStatus, StatusLine } from '@/components/UserStatus';
 import { useUserStatus } from '@/hooks/useUserStatus';
 import { formatNip05Display, getNip05Domain } from '@/lib/nip05';
 import { useNip05Verify } from '@/hooks/useNip05Verify';
@@ -129,17 +130,7 @@ function ProfileHoverCardBody({ pubkey }: { pubkey: string }) {
         )}
 
         {/* NIP-38 user status */}
-        {userStatus && (
-          <p className="text-xs text-muted-foreground italic mt-2 truncate pr-1">
-            {statusUrl ? (
-              <a href={statusUrl} target="_blank" rel="noopener noreferrer" className="hover:underline" onClick={(e) => e.stopPropagation()}>
-                <EmojifiedText tags={statusTags}>{userStatus}</EmojifiedText>
-              </a>
-            ) : (
-              <EmojifiedText tags={statusTags}>{userStatus}</EmojifiedText>
-            )}
-          </p>
-        )}
+        {userStatus && <StatusLine><NostrStatus status={userStatus} url={statusUrl} tags={statusTags} /></StatusLine>}
 
         {/* Badge preview */}
         {badgeRefs.length > 0 && (

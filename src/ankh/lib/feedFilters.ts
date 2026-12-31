@@ -42,7 +42,7 @@ export interface AnkhFeedChoice {
 }
 
 /** Those of `what` that are by one of `authors`. */
-function by(what: Filter, authors: string[], follower: string | undefined): Filter {
+export function by(what: Filter, authors: string[], follower: string | undefined): Filter {
   if (authors.length <= MOST_AUTHORS || !follower) return { ...what, author: { $in: authors.slice(0, MOST_AUTHORS) } };
   // `;` is the character after `:`, so these are the follows of people on Ankh (upstream's kinds/follow.md).
   const followed = { author: { $in: { $from: { kind: FOLLOW_KIND, author: follower, 'body.subject': { $gte: 'did:key:', $lt: 'did:key;' } }, $select: 'body.subject' } } } as unknown as Filter;

@@ -9,9 +9,9 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 
 import { engine } from '../engine';
 import type { AnkhPage } from '../engine/types';
-import { PROFILE_THEME_KIND } from '../kinds/definitions';
-import { batches } from '@/lib/batch';
-import { asProfile, asProfileTheme, asReaction, asRepost, type ProfileBody, type ProfileThemeBody } from '../lib/bodies';
+import { PROFILE_TABS_KIND, PROFILE_THEME_KIND, USER_STATUS_KIND } from '../kinds/definitions';
+import { batches } from '../lib/batch';
+import { asProfile, asProfileTheme, asProfileTabs, asReaction, asRepost, asUserStatus, type ProfileBody, type ProfileTabBody, type ProfileThemeBody, type UserStatusBody } from '../lib/bodies';
 import { withHomes } from '../lib/homes';
 import { isRelayForAll } from '../lib/relayUrls';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
@@ -20,6 +20,8 @@ const PROFILE_STALE_MS = 5 * 60_000;
 
 export const profileKey = (identity: string) => ['ankh', 'profile', identity];
 export const profileThemeKey = (identity: string) => ['ankh', 'profile-theme', identity];
+export const profileTabsKey = (identity: string) => ['ankh', 'profile-tabs', identity];
+export const statusKey = (identity: string) => ['ankh', 'user-status', identity];
 export const recordKey = (uri: string) => ['ankh', 'record', uri];
 export const mineKey = (me: string | undefined, uri: string) => ['ankh', 'mine', me ?? '', uri];
 export const statsKey = (uri: string) => ['ankh', 'stats', uri];
@@ -102,6 +104,34 @@ export function useAnkhProfileTheme(identity: string | undefined): { theme: Prof
     staleTime: PROFILE_STALE_MS,
   });
   return { theme: data ? asProfileTheme(data) : undefined, isFetched };
+}
+
+/** Which of someone's statuses Ditto shows and sets, as Nostr has it too (NIP-38). */
+export const STATUS_SLOT = 'general';
+const STATUS_STALE_MS = 60_000;
+
+/** One record of someone's, from their homes too, for what's only asked about one person at a time. */
+function useOneOf(identity: string | undefined, queryKey: string[], kind: string, slot: string, staleTime: number) {
+  const relays = useAnkhRelays();
+  return useQuery<AnkhRecord | null>({
+    queryKey,
+    queryFn: async () => (await engine.query({ where: { kind, slot, author: identity! }, limit: 1 }, await withHomes(identity!, relays))).records[0] ?? null,
+    enabled: !!identity && isIdentity(identity),
+    staleTime,
+  });
+}
+
+/** What someone is up to, if they say. */
+export function useAnkhStatus(identity: string | undefined): UserStatusBody | undefined {
+  const { data } = useOneOf(identity, statusKey(identity ?? ''), USER_STATUS_KIND, STATUS_SLOT, STATUS_STALE_MS);
+  const status = data ? asUserStatus(data) : undefined;
+  return status?.content.trim() ? status : undefined;
+}
+
+/** The tabs that someone chose for their profile, or `null` if they didn't. */
+export function useAnkhProfileTabs(identity: string): { tabs: ProfileTabBody[] | null; isFetched: boolean } {
+  const { data, isFetched } = useOneOf(identity, profileTabsKey(identity), PROFILE_TABS_KIND, '', PROFILE_STALE_MS);
+  return { tabs: (data && asProfileTabs(data)?.tabs) ?? null, isFetched };
 }
 
 /** The same as `useAnkhProfile` for someone's own page, which is worth asking their homes for one that Ditto's relays lack. */

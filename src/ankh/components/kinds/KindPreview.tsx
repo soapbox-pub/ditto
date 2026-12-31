@@ -5,6 +5,8 @@
 import { KeyRound, Lock, Server } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
+import { cn } from '@/lib/utils';
+
 import type { RegisteredKind } from '../../kinds/all';
 import type { PlannedName } from '../../kinds/planned';
 import { HEIDI, IVY, type UsedName } from '../../kinds/registry';
@@ -84,6 +86,14 @@ const DRAWINGS: Record<UsedName, Drawing> = {
     </div>
   ),
   'profile-theme': ({ body }) => <Themed colors={body.colors as Colors} shape={text(body.shape)}><Title>Heidi</Title><p>Mountains, trains and signatures.</p></Themed>,
+  'profile-tabs': ({ body }) => (
+    <>
+      <Person of={HEIDI} />
+      <div className="flex gap-6 border-b border-border-subtle">{(body.tabs as { title: string }[]).map((t, i) => <span key={t.title} className={cn('pb-2 font-semibold', i ? 'text-muted-foreground' : 'border-b-2 border-primary')}>{t.title}</span>)}</div>
+      <p>The night train to Vienna has a new dining car.</p>
+    </>
+  ),
+  'user-status': ({ body }) => <div className="flex items-center gap-4"><Portrait of={HEIDI} className="size-14" /><div className="space-y-1"><Name of={HEIDI} /><p className="inset-well rounded-full px-3 py-1 text-sm">{text(body.content)}</p></div></div>,
   'follow': () => <Deed icon={KIND_ICONS.follow} by={HEIDI}><FormattedMessage id="ankh.kinds.preview.follow" defaultMessage="{name} follows {other}" values={{ name: <Name of={HEIDI} />, other: <Name of={IVY} /> }} /></Deed>,
   'mute': () => (
     <>

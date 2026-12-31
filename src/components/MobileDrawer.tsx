@@ -2,7 +2,7 @@ import { profileName } from '@/lib/getDisplayName';
 import { useState, useId, useMemo, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ChevronDown, ChevronUp, LogOut, UserPlus, Loader2, QrCode } from 'lucide-react';
+import { ChevronDown, ChevronUp, LogOut, UserPlus, QrCode } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -13,6 +13,7 @@ import { PortalContainerProvider } from '@/hooks/usePortalContainer';
 import { LoginArea } from '@/components/auth/LoginArea';
 import { LinkFooter } from '@/components/LinkFooter';
 import { EmojifiedText } from '@/components/CustomEmoji';
+import { StatusEditor } from '@/components/UserStatus';
 import { AnkhAccountMenu, AnkhAccountName, AnkhAccountRows } from '@/ankh/components/AnkhAccountMenu';
 import { useAnkhUser, useFrontProtocol } from '@/ankh/hooks/useAnkh';
 import { personPath } from '@/ankh/lib/paths';
@@ -30,10 +31,6 @@ import { isItemActive } from '@/lib/sidebarItems';
 import { useAppContext } from '@/hooks/useAppContext';
 import { useTheme } from '@/hooks/useTheme';
 import { useVisualViewportVar } from '@/hooks/useVisualViewportVar';
-import { useUserStatus } from '@/hooks/useUserStatus';
-import { usePublishStatus } from '@/hooks/usePublishStatus';
-import { useToast } from '@/hooks/useToast';
-import { Input } from '@/components/ui/input';
 import { MenuDivider } from '@/components/ActionMenu';
 import { resolveTheme, resolveThemeConfig } from '@/themes';
 
@@ -83,13 +80,6 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const [followQROpen, setFollowQROpen] = useState(false);
   const { theme, customTheme, themes } = useTheme();
-
-  // NIP-38 status
-  const userStatus = useUserStatus(user?.pubkey);
-  const publishStatus = usePublishStatus();
-  const { toast } = useToast();
-  const [statusEditing, setStatusEditing] = useState(false);
-  const [statusDraft, setStatusDraft] = useState('');
 
   // Portal container for menus opened inside the drawer (e.g. the "More..."
   // menu with its search input). Portaling them into the sheet keeps them
@@ -210,85 +200,8 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
               {accountExpanded && onAnkh && <AnkhAccountMenu showSelf={false} onDone={handleClose} onAddAccount={() => setLoginDialogOpen(true)} />}
               {accountExpanded && !onAnkh && (
                 <div>
-                  {/* Status editor */}
                   <div className="py-1">
-                    {statusEditing ? (
-                      <div className="px-3 py-2 space-y-2">
-                        <Input
-                          value={statusDraft}
-                          onChange={(e) => setStatusDraft(e.target.value.slice(0, 80))}
-                          placeholder={intl.formatMessage({ id: 'sidebar.statusPlaceholder', defaultMessage: "What are you up to?" })}
-                          className="h-8 text-base md:text-sm"
-                          maxLength={80}
-                          autoFocus
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              const text = statusDraft.trim();
-                              publishStatus.mutateAsync({ status: text }).then(() => {
-                                setStatusEditing(false);
-                                setStatusDraft('');
-                                toast({ title: text ? intl.formatMessage({ id: 'sidebar.statusUpdated', defaultMessage: "Status updated" }) : intl.formatMessage({ id: 'sidebar.statusCleared', defaultMessage: "Status cleared" }) });
-                              });
-                            } else if (e.key === 'Escape') {
-                              setStatusEditing(false);
-                              setStatusDraft('');
-                            }
-                          }}
-                        />
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            onClick={() => {
-                              const text = statusDraft.trim();
-                              publishStatus.mutateAsync({ status: text }).then(() => {
-                                setStatusEditing(false);
-                                setStatusDraft('');
-                                toast({ title: text ? intl.formatMessage({ id: 'sidebar.statusUpdated', defaultMessage: "Status updated" }) : intl.formatMessage({ id: 'sidebar.statusCleared', defaultMessage: "Status cleared" }) });
-                              });
-                            }}
-                            disabled={publishStatus.isPending}
-                            className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
-                          >
-                            {publishStatus.isPending ? <Loader2 className="size-3 animate-spin" /> : <FormattedMessage id="common.save" defaultMessage={"Save"} />}
-                          </button>
-                          {userStatus.status && (
-                            <button
-                              onClick={() => {
-                                publishStatus.mutateAsync({ status: '' }).then(() => {
-                                  setStatusEditing(false);
-                                  setStatusDraft('');
-                                  toast({ title: intl.formatMessage({ id: 'sidebar.statusCleared', defaultMessage: "Status cleared" }) });
-                                });
-                              }}
-                              disabled={publishStatus.isPending}
-                              className="text-xs font-medium text-destructive hover:underline disabled:opacity-50"
-                            >
-                              <FormattedMessage id="common.clear" defaultMessage={"Clear"} />
-                            </button>
-                          )}
-                          <button
-                            onClick={() => { setStatusEditing(false); setStatusDraft(''); }}
-                            className="text-xs text-muted-foreground hover:underline ml-auto"
-                          >
-                            <FormattedMessage id="common.cancel" defaultMessage={"Cancel"} />
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => {
-                          setStatusEditing(true);
-                          setStatusDraft(userStatus.status ?? '');
-                        }}
-                        className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-3 px-1.5 py-2.5 text-sm hover:bg-secondary/60 transition-colors"
-                      >
-                        {userStatus.status ? (
-                          <span className="truncate text-muted-foreground italic text-xs pr-1"><EmojifiedText tags={userStatus.tags}>{userStatus.status}</EmojifiedText></span>
-                        ) : (
-                          <span className="text-muted-foreground"><FormattedMessage id="sidebar.setStatus" defaultMessage={"Set a status"} /></span>
-                        )}
-                      </button>
-                    )}
+                    <StatusEditor className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full px-1.5 py-2.5" formClassName="px-3 py-2" />
                   </div>
                   {/* Split from the status by a line inset from the drawer's
                       edges, like the post menu's, not a full-width border. */}

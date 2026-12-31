@@ -240,6 +240,12 @@
         "mentions": "Whoever made that theme"
       }
     },
+    "profile-tabs": {
+      "title": "Profile tabs",
+      "is": "Tabs that someone adds to their profile",
+      "about": ["Each is a small feed. Whoever looks at the profile asks for its posts themselves, so there's nothing in here but what to ask for.", "They're all the tabs that the profile has, in order. Someone without this record has the ones that an app shows anyway."],
+      "fields": { "tabs": "The tabs in order: each one's title, whose records it has (the owner's, those of whoever they follow, everyone's, or those of people it names), and which kinds, media, topics or words. If the media is “none”, it's for records without any" }
+    },
     "profile-badges": {
       "title": "Profile badges",
       "is": "The badges that someone shows on their profile",
@@ -250,6 +256,15 @@
       "title": "Pinned posts",
       "is": "What someone keeps at the top of their profile",
       "fields": { "pins": "What is pinned, the top one first" }
+    },
+    "user-status": {
+      "title": "Status",
+      "is": "What someone is up to right now",
+      "about": ["It always ends by itself, after 30 days at most. Someone can have a few at once, such as one for what they're doing and one for what they're listening to."],
+      "fields": {
+        "content": "What they're doing, in a few words",
+        "quote": "What it's about, such as the song that's playing"
+      }
     },
     "topic-follow": {
       "title": "Followed topic",
@@ -602,6 +617,7 @@
     "love-list.naming": "Those who love someone",
     "profile-theme.subject": "Everyone who wears one theme",
     "profile-badges.subject": "Whether an award is being shown",
+    "user-status.subject": "Everyone listening to one track",
     "badge-award.subject": "Everyone who got one badge",
     "badge-award.received": "Badges given to someone",
     "review.good": "Only the good ones",

@@ -317,6 +317,7 @@ async function publish(author: string, draft: AnkhDraft, relays: string[], { rep
     body: draft.body,
     published: draft.published ?? at,
     ...(draft.slot === undefined ? {} : { slot: draft.slot, updated: at }),
+    ...(draft.lasts === undefined ? {} : { expires: timestamp(Date.parse(at) + draft.lasts) }),
   });
   record = await withWork(record, await workFor(record, own.map(relayClient), knownKinds, { most: MAX_WORK }));
   await deliver(record, own, account, replaces);

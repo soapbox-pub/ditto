@@ -1,8 +1,8 @@
 import {
   AppWindow, Apple, Armchair, Award, BarChart3, BookLock, BookOpenText, CalendarCheck, CircleHelp, Coins, Egg, Eraser, FileKey,
   FilePen, Flag, Flame, Gamepad2, Gift, Hash, Heart, Highlighter, House, KeyRound, LockKeyhole,
-  Mail, MailOpen, Medal, MemoryStick, MessageCircle, MessageSquareOff, MousePointer2, Music4, Palette, PenLine, Pin,
-  QrCode, RefreshCw, Repeat2, Settings, Smile, SmilePlus, Sparkles, Star, StarHalf, SwatchBook, Trash2, Trophy, Unplug, UserPlus,
+  Mail, MailOpen, Medal, MemoryStick, MessageCircle, MessageSquareOff, MousePointer2, Music4, Palette, PanelsTopLeft, PenLine, Pin,
+  QrCode, Radio, RefreshCw, Repeat2, Settings, Smile, SmilePlus, Sparkles, Star, StarHalf, SwatchBook, Trash2, Trophy, Unplug, UserPlus,
   UserRound, Users, VolumeX, Vote, Wallet, Zap, type LucideIcon,
 } from 'lucide-react';
 
@@ -34,8 +34,10 @@ export const KIND_ICONS: Record<KindName, LucideIcon> = {
   'quiz': CircleHelp,
   'quiz-result': Trophy,
   'profile-theme': SwatchBook,
+  'profile-tabs': PanelsTopLeft,
   'profile-badges': Medal,
   'profile-pins': Pin,
+  'user-status': Radio,
   'topic-follow': Hash,
   'people-list': Users,
   'top-8': Star,

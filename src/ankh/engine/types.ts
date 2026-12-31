@@ -65,6 +65,8 @@ export interface AnkhDraft {
   slot?: string;
   /** Of an edit: when the address was first published. */
   published?: string;
+  /** How long it's there for, in milliseconds, if not for good. */
+  lasts?: number;
   body: Body;
 }
 

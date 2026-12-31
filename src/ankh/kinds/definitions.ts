@@ -21,7 +21,9 @@ import article from './definitions/article.json';
 import highlight from './definitions/highlight.json';
 import pollVote from './definitions/poll-vote.json';
 import poll from './definitions/poll.json';
+import profileTabs from './definitions/profile-tabs.json';
 import profileTheme from './definitions/profile-theme.json';
+import userStatus from './definitions/user-status.json';
 
 export const ARTICLE_DEFINITION = article as Definition;
 export const APP_DEFINITION = app as Definition;
@@ -29,6 +31,8 @@ export const POLL_DEFINITION = poll as Definition;
 export const POLL_VOTE_DEFINITION = pollVote as Definition;
 export const HIGHLIGHT_DEFINITION = highlight as Definition;
 export const PROFILE_THEME_DEFINITION = profileTheme as Definition;
+export const PROFILE_TABS_DEFINITION = profileTabs as Definition;
+export const USER_STATUS_DEFINITION = userStatus as Definition;
 
 export const ARTICLE_KIND = kindOf(ARTICLE_DEFINITION);
 export const APP_KIND = kindOf(APP_DEFINITION);
@@ -36,6 +40,8 @@ export const POLL_KIND = kindOf(POLL_DEFINITION);
 export const POLL_VOTE_KIND = kindOf(POLL_VOTE_DEFINITION);
 export const HIGHLIGHT_KIND = kindOf(HIGHLIGHT_DEFINITION);
 export const PROFILE_THEME_KIND = kindOf(PROFILE_THEME_DEFINITION);
+export const PROFILE_TABS_KIND = kindOf(PROFILE_TABS_DEFINITION);
+export const USER_STATUS_KIND = kindOf(USER_STATUS_DEFINITION);
 
 /** Those that upstream doesn't have, by id. */
 const beside = new Map([
@@ -45,6 +51,8 @@ const beside = new Map([
   [POLL_VOTE_KIND, POLL_VOTE_DEFINITION],
   [HIGHLIGHT_KIND, HIGHLIGHT_DEFINITION],
   [PROFILE_THEME_KIND, PROFILE_THEME_DEFINITION],
+  [PROFILE_TABS_KIND, PROFILE_TABS_DEFINITION],
+  [USER_STATUS_KIND, USER_STATUS_DEFINITION],
 ]);
 
 /** The definition of any kind that Ditto knows. */

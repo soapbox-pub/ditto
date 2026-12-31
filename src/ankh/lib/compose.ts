@@ -20,7 +20,8 @@ const TOPIC_PATTERN = /(?<![\p{L}\p{N}_&/#])#([\p{L}\p{M}\p{N}_·・ー]+)/gu;
 /** What Ditto's composer puts in the text for someone or something on Nostr, or a user pastes. */
 const NOSTR_PATTERN = /(?:nostr:)?\b(?:npub1|nprofile1|note1|nevent1|naddr1)[02-9ac-hj-np-z]+\b/gu;
 const EMOJI_PATTERN = /:([\p{L}\p{M}\p{N}_-]{1,64}):/gu;
-const TOPIC_FORM = /^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}_·・ー]{1,64}$/u;
+/** A topic as records have it. */
+export const TOPIC_FORM = /^[\p{Ll}\p{Lm}\p{Lo}\p{M}\p{N}_·・ー]{1,64}$/u;
 
 /** People picked while typing: what stands in the text for each, such as `@ivy`, and their URI: a DID, or `nostr:npub1…`. */
 export type PickedMentions = ReadonlyMap<string, string>;

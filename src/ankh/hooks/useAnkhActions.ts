@@ -17,19 +17,23 @@ import { toast } from '@/hooks/useToast';
 
 import { AnkhEngineError, engine } from '../engine';
 import type { AnkhDraft, PublishOptions } from '../engine/types';
-import { POLL_KIND, POLL_VOTE_DEFINITION, POLL_VOTE_KIND } from '../kinds/definitions';
+import { POLL_KIND, POLL_VOTE_DEFINITION, POLL_VOTE_KIND, USER_STATUS_KIND } from '../kinds/definitions';
 import { attachFile, attachUrl, emojiFrom, uploaderFor } from '../lib/attach';
-import { asReaction, asRepost, type EmojiBody } from '../lib/bodies';
+import { asReaction, asRepost, type EmojiBody, type ProfileTabBody } from '../lib/bodies';
 import { commentBody, newSlot, peopleIn, postBody, type Written } from '../lib/compose';
 import { describeAnkhError } from '../lib/errors';
 import { homesNow } from '../lib/homes';
+import { publishTabs } from '../lib/profileTabs';
 import { publishLooks } from '../lib/publishLooks';
 import { subjectOf, type Subject, type SubjectSource } from '../lib/subject';
 import { uploadForTheme, type LooksChange } from '../lib/theme';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
 import { followsKey } from './useAnkhFollows';
 import { mutesKey } from './useAnkhMutes';
-import { mineKey, profileKey, profileThemeKey, recordKey, statsKey, type Mine, type Stats } from './useAnkhRecords';
+import { mineKey, profileKey, profileTabsKey, profileThemeKey, recordKey, statsKey, STATUS_SLOT, statusKey, type Mine, type Stats } from './useAnkhRecords';
+
+/** The longest that a status may last. */
+const STATUS_LASTS_MS = 30 * 24 * 60 * 60_000;
 
 /** The slot of a record that there's one of for each subject. */
 const slotOf = (definition: Definition, author: string, body: Body): string => slotFrom(definition, { author, body }) ?? cidOf(body);
@@ -223,6 +227,22 @@ export function useAnkhActions() {
       async setLooks(change: LooksChange): Promise<void> {
         if (!me) throw new Error('Nobody is logged in to Ankh');
         client.setQueryData(profileThemeKey(me), await publishLooks(me, change, relays, nostrPubkey));
+      },
+      /** Changes the tabs of one's profile. */
+      async setTabs(tabs: ProfileTabBody[]): Promise<void> {
+        if (!me) throw new Error('Nobody is logged in to Ankh');
+        client.setQueryData(profileTabsKey(me), await publishTabs(me, tabs, relays));
+      },
+      /** Says what one is up to, until something else is said, or for as long as a status may last. Without words, takes it back. */
+      async setStatus(content: string): Promise<void> {
+        const draft = { kind: USER_STATUS_KIND, slot: STATUS_SLOT };
+        if (content) {
+          const record = await send({ ...draft, body: { content }, lasts: STATUS_LASTS_MS });
+          client.setQueryData(statusKey(me!), record);
+        } else {
+          await erase([{ ...draft, author: me!, body: {} } as AnkhRecord]);
+          client.setQueryData(statusKey(me!), null);
+        }
       },
       /** Uploads a font or picture for a theme, and gives its URL. */
       attachToTheme: (file: File) => uploadForTheme(file, upload()),

@@ -1,0 +1,34 @@
+{
+  "name": "profile-tabs",
+  "slot": { "type": "string", "max": 0 },
+  "body": {
+    "type": "object",
+    "fields": {
+      "tabs": {
+        "type": "array",
+        "of": {
+          "type": "object",
+          "fields": {
+            "title": { "type": "string", "min": 1, "max": 64 },
+            "from": { "type": "string", "values": ["author", "follows", "everyone"] },
+            "people": { "type": "array", "of": { "type": "url", "max": 2048 }, "min": 1, "max": 64, "unique": true },
+            "kinds": { "type": "array", "of": { "type": "cid" }, "min": 1, "max": 32, "unique": true },
+            "media": { "type": "array", "of": { "type": "string", "values": ["image", "video", "audio", "file", "none"] }, "min": 1, "max": 5, "unique": true },
+            "topics": {
+              "type": "array",
+              "of": { "type": "string", "max": 64, "pattern": "[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}\\p{N}_\u00b7\u05be\u05f3\u05f4\u0f0b\u0f0c\u200c\u200d\u3003\u301c\u309b\u309c\u30a0\u30fb\ua67e\uff5e]+" },
+              "min": 1,
+              "max": 32,
+              "unique": true
+            },
+            "words": { "type": "string", "min": 1, "max": 256 }
+          },
+          "required": ["title"],
+          "requiredAny": [["from", "people"]]
+        },
+        "max": 16
+      }
+    },
+    "required": ["tabs"]
+  }
+}

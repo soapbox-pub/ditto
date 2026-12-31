@@ -13,7 +13,8 @@ import {
 } from '@ankh/ref/kinds';
 
 import {
-  APP_DEFINITION, ARTICLE_DEFINITION, HIGHLIGHT_DEFINITION, POLL_DEFINITION, POLL_VOTE_DEFINITION, PROFILE_THEME_DEFINITION,
+  APP_DEFINITION, ARTICLE_DEFINITION, HIGHLIGHT_DEFINITION, POLL_DEFINITION, POLL_VOTE_DEFINITION, PROFILE_TABS_DEFINITION,
+  PROFILE_THEME_DEFINITION, USER_STATUS_DEFINITION,
 } from './definitions';
 import theme from './definitions/theme.json';
 
@@ -110,6 +111,21 @@ export const ENTRIES = {
     slot: '',
     body: { shape: '🌸', title: 'Moss', colors: COLORS, theme: THEME_URI, mentions: [IVY] },
     queries: { theirs: { author: HEIDI, slot: '' }, subject: { 'body.theme': THEME_URI } },
+  },
+  'profile-tabs': {
+    definition: PROFILE_TABS_DEFINITION,
+    group: 'people',
+    slot: '',
+    body: { tabs: [{ title: 'Trains', from: 'author', words: 'train' }, { title: 'Friends', from: 'follows', kinds: [POST] }] },
+    queries: { theirs: { author: HEIDI, slot: '' } },
+  },
+  'user-status': {
+    definition: USER_STATUS_DEFINITION,
+    group: 'people',
+    slot: 'general',
+    expires: '2026-12-28T18:00:00.000Z',
+    body: { content: 'On a train, with a book' },
+    queries: { theirs: { author: HEIDI, slot: 'general' }, subject: { 'body.quote': POST_URI } },
   },
   'follow': {
     definition: FOLLOW_DEFINITION,

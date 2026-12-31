@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { FollowButtonView } from '@/components/FollowButton';
 import { HoverCardTrigger } from '@/components/ProfileHoverCard';
+import { StatusLine } from '@/components/UserStatus';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { toast } from '@/hooks/useToast';
 import { isValidAvatarShape, shapedAvatarBorderStyle } from '@/lib/avatarShape';
@@ -15,10 +16,11 @@ import { cn } from '@/lib/utils';
 import { useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useMyAnkhFollows } from '../hooks/useAnkhFollows';
-import { useAnkhProfile, useAnkhProfileTheme } from '../hooks/useAnkhRecords';
+import { useAnkhProfile, useAnkhProfileTheme, useAnkhStatus } from '../hooks/useAnkhRecords';
 import { asFollow } from '../lib/bodies';
 import { personPath, shortIdentity } from '../lib/paths';
 import { AnkhPicture } from './AnkhPicture';
+import { AnkhStatus } from './AnkhStatus';
 
 /** What to call someone: the name they gave, or the ends of their identity. */
 export function useAnkhName(identity: string | undefined): string {
@@ -58,6 +60,7 @@ export function AnkhAvatar({ identity, className, outlined }: AnkhAvatarProps) {
 function HoverCard({ identity }: { identity: string }) {
   const { profile } = useAnkhProfile(identity);
   const name = useAnkhName(identity);
+  const status = useAnkhStatus(identity);
   return (
     <>
       <div className="h-16 bg-secondary relative">
@@ -71,6 +74,7 @@ function HoverCard({ identity }: { identity: string }) {
         <Link to={personPath(identity)} className="font-bold text-[15px] hover:underline block truncate"><bdi>{name}</bdi></Link>
         <p className="text-sm text-muted-foreground mt-0.5 truncate">{shortIdentity(identity)}</p>
         {profile.content && <p dir="auto" className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap break-words line-clamp-3">{profile.content}</p>}
+        {status && <StatusLine><AnkhStatus status={status} /></StatusLine>}
       </div>
     </>
   );
