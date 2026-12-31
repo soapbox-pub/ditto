@@ -12,20 +12,14 @@ import { toast } from '@/hooks/useToast';
 
 import { engine } from '../engine';
 import type { MediaBody, PictureBody } from '../lib/bodies';
-import { AnkhPicture, useAnkhFile } from './AnkhPicture';
+import { AnkhPicture, useAnkhFile, useFullPicture } from './AnkhPicture';
 
 type Of<V extends MediaBody['variant']> = Extract<MediaBody, { variant: V }>;
 
 const FRAME = 'rounded-2xl border border-border-subtle';
 
-/** Larger ones are opened only as they are in the feed, to spare a phone's data. */
-const MAX_FULL_BYTES = 20 * 1024 * 1024;
-
 function FullPicture({ picture }: { picture: PictureBody }) {
-  const full = picture.full && picture.full.size <= MAX_FULL_BYTES ? picture.full : undefined;
-  const small = useAnkhFile(picture);
-  const large = useAnkhFile(full);
-  const url = large.url ?? small.url;
+  const { url } = useFullPicture(picture);
   return url ? <img src={url} alt={picture.alt ?? ''} className="max-h-[85dvh] max-w-full mx-auto object-contain" /> : <Loader2 className="size-6 animate-spin text-white mx-auto" />;
 }
 

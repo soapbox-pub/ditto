@@ -37,7 +37,8 @@ import { AnkhReportDialog } from '../components/AnkhReportDialog';
 import { AnkhFeedList } from '../components/AnkhFeedList';
 import { AnkhLabels } from '../components/AnkhLabels';
 import { AnkhAvatar, AnkhFollowButton, AnkhPersonRow, useAnkhName } from '../components/AnkhPerson';
-import { AnkhPicture } from '../components/AnkhPicture';
+import { AnkhPicture, DRAWN } from '../components/AnkhPicture';
+import { AnkhPictureLightbox } from '../components/AnkhPictureLightbox';
 import { AnkhStatus } from '../components/AnkhStatus';
 import { AnkhLink, AnkhText } from '../components/AnkhText';
 import { engine } from '../engine';
@@ -161,6 +162,9 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
   const mutes = mutesOf(identity);
   const [people, setPeople] = useState<'followers' | 'following'>();
   const [open, setOpen] = useState<'menu' | 'json' | 'report'>();
+  const [picture, setPicture] = useState<'avatar' | 'banner'>();
+  const opened = picture && profile[picture];
+  const canOpen = (which: 'avatar' | 'banner') => DRAWN.test(profile[which]?.type ?? '');
   const status = useAnkhStatus(identity);
   const { tabs: chosenTabs, isFetched: tabsAreIn } = useAnkhProfileTabs(identity);
   const core = useMemo(() => (Object.keys(CORE_TABS) as CoreTab[]).map((name) => coreTab(intl, name)), [intl]);
@@ -189,7 +193,19 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
   return (
     <main className="flex-1 min-w-0 min-h-dvh">
       <div className="planet-horizon-banner relative h-36 md:h-48">
-        <div className="planet-horizon bg-secondary">{profile.banner && <AnkhPicture picture={profile.banner} className="size-full" />}</div>
+        <div className="planet-horizon bg-secondary">
+          {profile.banner && (
+            <button
+              type="button"
+              disabled={!canOpen('banner')}
+              onClick={() => setPicture('banner')}
+              aria-label={intl.formatMessage({ id: 'ankh.person.viewBanner', defaultMessage: 'View banner' })}
+              className="block size-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <AnkhPicture picture={profile.banner} className="size-full" />
+            </button>
+          )}
+        </div>
         {identity === me ? (
           <OwnProfileTheme
             published={theme}
@@ -202,9 +218,18 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
         ) : theme && <VisitedProfileTheme name={name} theme={theme} />}
       </div>
       <div className="@container px-4 pb-4">
-        <div className="relative -mt-12 mb-3 flex items-end justify-between md:-mt-16">
+        {/* This row lies over the bottom of the banner, which is clicked through it. */}
+        <div className="pointer-events-none relative -mt-12 mb-3 flex items-end justify-between *:pointer-events-auto md:-mt-16">
           <div className="relative">
-            <AnkhAvatar identity={identity} outlined className="size-24 text-3xl md:size-32" />
+            <button
+              type="button"
+              disabled={!canOpen('avatar')}
+              onClick={() => setPicture('avatar')}
+              aria-label={intl.formatMessage({ id: 'ankh.person.viewAvatar', defaultMessage: 'View avatar' })}
+              className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <AnkhAvatar identity={identity} outlined className="size-24 text-3xl md:size-32" />
+            </button>
             {status && feedSettings.showUserStatuses !== false && <StatusBubble><AnkhStatus status={status} /></StatusBubble>}
           </div>
           <div className="flex items-center gap-2 pb-1">
@@ -322,6 +347,7 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
           <pre className="inset-well max-h-[60dvh] overflow-auto p-3 text-xs whitespace-pre-wrap break-all">{JSON.stringify(record, null, 2)}</pre>
         </DialogContent>
       </Dialog>
+      {picture && opened && <AnkhPictureLightbox picture={opened} filename={picture} onClose={() => setPicture(undefined)} />}
       {open === 'report' && <AnkhReportDialog subject={identity} isPerson open onOpenChange={() => setOpen(undefined)} />}
     </main>
   );

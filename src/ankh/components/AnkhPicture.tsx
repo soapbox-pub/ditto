@@ -39,6 +39,17 @@ export function useAnkhFile(file: FileRef | undefined, enabled = true) {
   return { url, blob: data, isError, isFetching };
 }
 
+/** Larger ones are opened only as they are in the feed, to spare a phone's data. */
+const MAX_FULL_BYTES = 20 * 1024 * 1024;
+
+/** A picture to see by itself: at its full size once that's there, and as it is in the feed until then. */
+export function useFullPicture(picture: PictureBody) {
+  const full = picture.full && picture.full.size <= MAX_FULL_BYTES && DRAWN.test(picture.full.type) ? picture.full : undefined;
+  const small = useAnkhFile(picture);
+  const large = useAnkhFile(full);
+  return { url: large.url ?? small.url, isError: small.isError && (!full || large.isError) };
+}
+
 /** The blur that stands for a picture until it's there. */
 export function useThumbhash(hash: string | undefined): string | undefined {
   return useMemo(() => {
