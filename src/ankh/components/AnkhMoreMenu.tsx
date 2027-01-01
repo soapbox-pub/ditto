@@ -9,12 +9,10 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom';
 
 import { MenuAdvanced, MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
+import { DeletePostDialogView } from '@/components/DeletePostDialog';
 import { CopyButton } from '@/components/EventJsonDialog';
 import { MountOnOpen } from '@/components/MountOnOpen';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { toast } from '@/hooks/useToast';
@@ -55,8 +53,14 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
   const name = useAnkhName(record.author);
   const { remove, attempt } = useAnkhActions();
   const { uncopy } = useNostrCopying();
+  const [isDeleting, setDeleting] = useState(false);
   const deletePost = async () => {
-    if (!(await attempt(() => remove(record)))) return;
+    setDeleting(true);
+    const isGone = await attempt(() => remove(record));
+    setDeleting(false);
+    if (!isGone) return;
+    markDone();
+    setOpened(undefined);
     toast({ title: intl.formatMessage({ id: 'note.moreMenu.postDeleted', defaultMessage: 'Post deleted' }) });
     await uncopy(record).catch((e: unknown) => {
       console.error('Failed to delete a copy on Nostr:', e);
@@ -236,26 +240,13 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={opened === 'delete'} onOpenChange={back}>
-        <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-          <AlertDialogHeader>
-            <AlertDialogTitle><FormattedMessage id="note.moreMenu.deleteConfirm.title" defaultMessage="Delete post?" /></AlertDialogTitle>
-            <AlertDialogDescription><FormattedMessage id="ankh.delete.description" defaultMessage="Relays stop serving it, but someone may have a copy." /></AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel><FormattedMessage id="common.cancel" defaultMessage="Cancel" /></AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                markDone();
-                void deletePost();
-              }}
-            >
-              <FormattedMessage id="note.moreMenu.deleteConfirm.confirm" defaultMessage="Delete" />
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeletePostDialogView
+        open={opened === 'delete'}
+        onOpenChange={back}
+        description={<FormattedMessage id="ankh.delete.description" defaultMessage="Relays stop serving it, but someone may have a copy." />}
+        isDeleting={isDeleting}
+        onDelete={() => void deletePost()}
+      />
     </>
   );
 }
