@@ -72,14 +72,24 @@ export function mixByTurns<N, A>(nostr: Timeline<N>, ankh: Timeline<A>): Mixed<N
   return nostr.hasMore ? { items, next: 'nostr' } : { items };
 }
 
+/** What `withoutCopies` has to know of an item: what it shows, and what that says it's a copy of, each by its URI. */
+export interface Shown {
+  uri?: string;
+  original?: string;
+}
+
 /**
- * Leaves out each Nostr item that's a copy of an Ankh one in the same list,
- * where the original is. `originalOf` gives the key of an item's original, if
- * it says that it has one: whether that's true doesn't matter, as what it says
- * it's a copy of is there to read.
+ * Leaves out each item that's a copy of what another in the same list shows.
+ * Whether it is one, only the item itself says. That doesn't matter, as what it
+ * says it's a copy of is there to read.
  */
-export function withoutCopies<N, A>(items: MixedItem<N, A>[], originalOf: (item: N) => string | undefined): MixedItem<N, A>[] {
-  const originals = new Set(items.flatMap((i) => (i.protocol === 'ankh' ? [i.key] : [])));
-  if (originals.size === 0) return items;
-  return items.filter((i) => i.protocol === 'ankh' || !originals.has(originalOf(i.item) ?? ''));
+export function withoutCopies<N, A>(items: MixedItem<N, A>[], shownBy: (item: MixedItem<N, A>) => Shown): MixedItem<N, A>[] {
+  const all = items.map((item) => ({ item, ...shownBy(item) }));
+  if (!all.some((i) => i.original)) return items;
+  const originals = new Map(all.flatMap((i) => (i.uri ? [[i.uri, i.original]] : [])));
+  return all.filter(({ uri, original, item }) => {
+    if (!original || !originals.has(original)) return true;
+    // Of two that each say they're a copy of the other, one stays.
+    return originals.get(original) === uri && item.protocol === 'nostr';
+  }).map(({ item }) => item);
 }

@@ -24,8 +24,9 @@ import { useEvent } from '@/hooks/useEvent';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { AnkhNotificationRow } from '@/ankh/components/AnkhNotificationRow';
 import { useAnkhNotifications } from '@/ankh/hooks/useAnkhNotifications';
-import { mixByTime } from '@/lib/mixedTimeline';
+import { mixByTime, withoutCopies, type Shown } from '@/lib/mixedTimeline';
 import { recordCopiedBy } from '@/ankh/lib/copies';
+import { tryUriOfEvent } from '@/ankh/lib/subject';
 import { uriOf } from '@ankh-protocol/ankh/record';
 import { useNotifications, type GroupedNotificationItem, type NotificationItem } from '@/hooks/useNotifications';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
@@ -461,15 +462,18 @@ export function NotificationsPage() {
     [ankh.items, activeTab],
   );
   const mixed = useMemo(() => {
-    // What someone wrote on both networks is one row, for what's on Ankh.
-    const onAnkh = new Set(ankhRows.flatMap((n) => (n.type === 'mention' || n.type === 'comment' ? [uriOf(n.records[0])] : [])));
-    const once = onAnkh.size === 0 ? rows : rows.filter((row) => row.type !== 'group' || !onAnkh.has(recordCopiedBy(row.group.actors[0].event) ?? ''));
     const { items, next } = mixByTime(
-      { items: once, timeOf: rowTime, keyOf: (row) => row.key, hasMore: !!user && !!hasNextPage },
+      { items: rows, timeOf: rowTime, keyOf: (row) => row.key, hasMore: !!user && !!hasNextPage },
       { items: ankhRows, timeOf: (n) => n.time, keyOf: (n) => n.key, hasMore: ankhHasMore },
     );
+    // What someone wrote on both networks is one row, for the original.
+    const shownBy = (i: (typeof items)[number]): Shown => {
+      if (i.protocol === 'ankh') return i.item.type === 'mention' || i.item.type === 'comment' ? { uri: uriOf(i.item.records[0]), original: i.item.records[0].source } : {};
+      const event = i.item.type === 'group' ? i.item.group.actors[0].event : undefined;
+      return event ? { uri: tryUriOfEvent(event), original: recordCopiedBy(event) } : {};
+    };
     return {
-      items,
+      items: withoutCopies(items, shownBy),
       hasMore: next !== undefined,
       isFetching: next === 'ankh' ? isFetchingAnkh : isFetchingNextPage,
       fetchNextPage: () => void (next === 'ankh' ? fetchAnkh() : fetchNextPage()),

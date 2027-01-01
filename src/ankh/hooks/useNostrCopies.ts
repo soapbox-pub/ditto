@@ -1,19 +1,28 @@
-// Finds the copy on Nostr of an Ankh record, and the record of a copy. Either
-// counts only if the copy's author is the record's, by a link that both signed.
+// Finds the same post on the other network, for what someone posted on both:
+// either may be the original (see `lib/copies.ts`). Two count as the same only if
+// they have the same author, by a link that both accounts signed.
 
+import { COMMENT_KIND, POST_KIND } from '@ankh-protocol/ankh/kinds';
+import type { Filter } from '@ankh-protocol/ankh/query';
 import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useNostr } from '@nostrify/react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
+import { fetchEventById, useEvent } from '@/hooks/useEvent';
+import { useNostrStorage } from '@/hooks/useNostrStorage';
 import { DITTO_RELAY } from '@/lib/appRelays';
-import { Batch } from '@/lib/batch';
+import { Batch, batches } from '@/lib/batch';
+import type { Copies } from '@/lib/replyTree';
 
+import { engine } from '../engine';
 import type { NostrLink } from '../engine/types';
-import { recordCopiedBy } from '../lib/copies';
-import { useAnkhRecord } from './useAnkhRecords';
-import { useFindNostrLink, useNostrLink, useNostrLinksOf } from './useNostrLinks';
+import { eventCopiedBy, recordCopiedBy } from '../lib/copies';
+import { nostrEventUri, tryUriOfEvent } from '../lib/subject';
+import { useAnkhRelays } from './useAnkh';
+import { useAnkhRecord, useFindAnkhRecord } from './useAnkhRecords';
+import { useAnkhLinks, useFindAnkhLinks, useFindNostrLink, useNostrLink, useNostrLinksOf } from './useNostrLinks';
 
 /** Posts and comments, written or spoken. */
 const COPY_KINDS = [1, 1111, 1222, 1244];
@@ -57,7 +66,25 @@ function copies(nostr: Pool): Batch<NostrEvent> {
   return batch;
 }
 
+/** The same the other way round: copies of events, by their ids and the identities that each may be by. */
+const recordCopies = batches(async (keys: string[], relays: string[]) => {
+  const asked = keys.map((key) => ({ key, source: nostrEventUri(key.split(' ')[0]), authors: key.split(' ').slice(1) }));
+  const { records } = await engine.query({
+    where: {
+      kind: { $in: [POST_KIND, COMMENT_KIND] },
+      author: { $in: [...new Set(asked.flatMap((a) => a.authors))] },
+      source: { $in: [...new Set(asked.map((a) => a.source))] },
+    } as Filter,
+    limit: 2 * keys.length,
+  }, relays);
+  const found = new Map<string, AnkhRecord>();
+  // The newest come first, and of several the first is the one that others have answered.
+  for (const { key, source, authors } of asked) for (const e of records) if (e.source === source && authors.includes(e.author)) found.set(key, e);
+  return found;
+});
+
 export const nostrCopyKey = (uri: string) => ['ankh', 'nostr-copy', uri];
+export const ankhCopyKey = (id: string) => ['ankh', 'ankh-copy', id];
 
 const copyQuery = (nostr: Pool, uri: string, link: NostrLink | null | undefined) => ({
   queryKey: nostrCopyKey(uri),
@@ -66,54 +93,108 @@ const copyQuery = (nostr: Pool, uri: string, link: NostrLink | null | undefined)
   retry: false,
 });
 
-const isBy = (copy: NostrEvent | null | undefined, link: NostrLink | null | undefined): copy is NostrEvent => !!copy && copy.pubkey === link?.pubkey;
+const ankhCopyQuery = (id: string, relays: string[], links: readonly NostrLink[]) => ({
+  queryKey: ankhCopyKey(id),
+  queryFn: async () => (await recordCopies(relays).get([id, ...links.map((l) => l.identity)].join(' '))) ?? null,
+  staleTime: STALE_MS,
+  retry: false,
+});
 
-/** The copy of a record on Nostr, if its author made one. */
-export function useNostrCopy(record: AnkhRecord | null | undefined): NostrEvent | undefined {
+const isBy = (event: NostrEvent | null | undefined, link: NostrLink | null | undefined): event is NostrEvent => !!event && event.pubkey === link?.pubkey;
+
+/** The same post on Nostr as a record, if its author posted it there. */
+export function useNostrVersion(record: AnkhRecord | null | undefined): NostrEvent | undefined {
   const { nostr } = useNostr();
   const { link } = useNostrLink(record?.author);
-  const { data } = useQuery({ ...copyQuery(nostr, record ? uriOf(record) : '', link), enabled: !!record && !!link });
-  return isBy(data, link) ? data : undefined;
+  const originalId = record ? eventCopiedBy(record) : undefined;
+  const { data: original } = useEvent(link ? originalId : undefined, undefined, link?.pubkey);
+  const { data: copy } = useQuery({ ...copyQuery(nostr, record ? uriOf(record) : '', link), enabled: !!record && !!link && !originalId });
+  const event = originalId ? original : copy;
+  return isBy(event, link) ? event : undefined;
 }
 
 /** The same, for when it's needed and not before. */
-export function useFindNostrCopy(): (record: AnkhRecord) => Promise<NostrEvent | undefined> {
+export function useFindNostrVersion(): (record: AnkhRecord) => Promise<NostrEvent | undefined> {
   const { nostr } = useNostr();
+  const { store } = useNostrStorage();
   const client = useQueryClient();
   const findLink = useFindNostrLink();
   return useCallback(async (record) => {
     const link = await findLink(record.author);
     if (!link) return undefined;
-    const copy = await client.fetchQuery(copyQuery(nostr, uriOf(record), link));
-    return isBy(copy, link) ? copy : undefined;
-  }, [nostr, client, findLink]);
+    const originalId = eventCopiedBy(record);
+    const event = originalId
+      ? await fetchEventById({ nostr, store, queryClient: client }, originalId, undefined, link.pubkey)
+      : await client.fetchQuery(copyQuery(nostr, uriOf(record), link));
+    return isBy(event, link) ? event : undefined;
+  }, [nostr, store, client, findLink]);
 }
 
-/** The URI of the record that an event is a copy of, if both are the same person's. */
-export function useCopiedUri(event: NostrEvent | undefined): string | undefined {
-  const uri = useMemo(() => event && recordCopiedBy(event), [event]);
-  const { link } = useNostrLink(uri && authorOf(uri));
-  return isBy(event, link) ? uri : undefined;
+/** The same post on Ankh as an event, by its URI. */
+export function useAnkhVersionUri(event: NostrEvent | undefined): string | undefined {
+  const relays = useAnkhRelays();
+  const original = useMemo(() => event && recordCopiedBy(event), [event]);
+  const { link } = useNostrLink(original && authorOf(original));
+  const mayHaveCopy = !!event && !original && COPY_KINDS.includes(event.kind);
+  const identities = useAnkhLinks(event?.pubkey, mayHaveCopy);
+  const { data: copy } = useQuery({ ...ankhCopyQuery(event?.id ?? '', relays, identities), enabled: mayHaveCopy && identities.length > 0 });
+  if (original) return isBy(event, link) ? original : undefined;
+  return mayHaveCopy && copy ? uriOf(copy) : undefined;
 }
 
 /** That record, once it's here. */
-export function useCopiedRecord(event: NostrEvent | undefined): AnkhRecord | undefined {
-  return useAnkhRecord(useCopiedUri(event)).data ?? undefined;
+export function useAnkhVersion(event: NostrEvent | undefined): AnkhRecord | undefined {
+  return useAnkhRecord(useAnkhVersionUri(event)).data ?? undefined;
 }
 
-/** Those of `events` that are copies of records, by their ids, with what each is a copy of. */
-export function useCopiesAmong(events: readonly NostrEvent[]): ReadonlyMap<string, string> {
-  const claims = useMemo(() => events.flatMap((event) => {
-    const uri = recordCopiedBy(event);
-    const author = uri && authorOf(uri);
-    return author ? [{ event, uri, author }] : [];
-  }), [events]);
-  const authors = useMemo(() => [...new Set(claims.map((c) => c.author))], [claims]);
-  const accounts = useNostrLinksOf(authors);
-  return useMemo(
-    () => new Map(claims.filter((c) => accounts.get(c.author) === c.event.pubkey).map((c) => [c.event.id, c.uri])),
-    [claims, accounts],
-  );
+/** The same, for when it's needed and not before. */
+export function useFindAnkhVersion(): (event: NostrEvent) => Promise<AnkhRecord | undefined> {
+  const relays = useAnkhRelays();
+  const client = useQueryClient();
+  const findRecord = useFindAnkhRecord();
+  const findNostrLink = useFindNostrLink();
+  const findAnkhLinks = useFindAnkhLinks();
+  return useCallback(async (event) => {
+    const original = recordCopiedBy(event);
+    const author = original && authorOf(original);
+    if (author) return isBy(event, await findNostrLink(author)) ? (await findRecord(original)) ?? undefined : undefined;
+    if (!COPY_KINDS.includes(event.kind)) return undefined;
+    const links = await findAnkhLinks(event.pubkey);
+    return links.length > 0 ? (await client.fetchQuery(ankhCopyQuery(event.id, relays, links))) ?? undefined : undefined;
+  }, [relays, client, findRecord, findNostrLink, findAnkhLinks]);
+}
+
+const NO_RECORDS: readonly AnkhRecord[] = [];
+
+/** Which of `events` and `records` are copies of others, by their URIs. A record's original has to be among `events`. */
+export function useCopiesAmong(events: readonly NostrEvent[], records: readonly AnkhRecord[] = NO_RECORDS): Copies {
+  const claims = useMemo(() => {
+    const onNostr = new Map(events.flatMap((event) => {
+      const uri = tryUriOfEvent(event);
+      return uri ? [[uri, event] as const] : [];
+    }));
+    return [
+      ...[...onNostr].flatMap(([copy, event]) => {
+        const original = recordCopiedBy(event);
+        const identity = original && authorOf(original);
+        return identity ? [{ copy, original, identity, pubkey: event.pubkey }] : [];
+      }),
+      ...records.flatMap((record) => {
+        const event = onNostr.get(record.source ?? '');
+        return event ? [{ copy: uriOf(record), original: record.source!, identity: record.author, pubkey: event.pubkey }] : [];
+      }),
+    ];
+  }, [events, records]);
+  const identities = useMemo(() => [...new Set(claims.map((c) => c.identity))], [claims]);
+  const accounts = useNostrLinksOf(identities);
+  return useMemo(() => {
+    const copies = new Map<string, string>();
+    for (const { copy, original, identity, pubkey } of claims) {
+      // Two that each say they're a copy of the other are still one post.
+      if (accounts.get(identity) === pubkey && copies.get(original) !== copy) copies.set(copy, original);
+    }
+    return copies;
+  }, [claims, accounts]);
 }
 
 /** What an event's stats count as answers, which spoken ones aren't among. */

@@ -63,16 +63,16 @@ export function useWithAnkhReplies(
 ): FlatReply[] {
   const uri = on === undefined ? undefined : typeof on === 'string' || on instanceof URL ? uriOfExternal(on) : tryUriOfEvent(on);
   const { comments } = useAnkhThread(uri);
-  const copies = useCopiesAmong(useMemo(() => replies.flatMap((r) => (r.firstSubReply ? [r.reply, r.firstSubReply] : [r.reply])), [replies]));
+  const copies = useCopiesAmong(useMemo(() => replies.flatMap((r) => (r.firstSubReply ? [r.reply, r.firstSubReply] : [r.reply])), [replies]), comments);
   return useMemo(() => withFlatAnkhReplies(uri, replies, comments, newestFirst, copies), [uri, replies, comments, newestFirst, copies]);
 }
 
-/** Everything said on Ankh about a record and its copy on Nostr, whichever of the two it answers. */
+/** Everything said on Ankh about a post that's on both networks, whichever of the two it answers. */
 export function useAnkhThreadOfBoth(uri: string | undefined, other: string | undefined, hints?: readonly string[]) {
   const [first, second] = [useAnkhThread(uri, hints), useAnkhThread(other)];
   const comments = useMemo(() => {
     if (second.comments.length === 0) return first.comments;
     return [...new Map([...first.comments, ...second.comments].map((e) => [e.id, e])).values()].sort((a, b) => timeOf(a) - timeOf(b));
   }, [first.comments, second.comments]);
-  return { comments, isLoading: first.isLoading, refetch: () => Promise.all([first.refetch(), ...(other ? [second.refetch()] : [])]) };
+  return { comments, isLoading: first.isLoading, refetch: () => Promise.all([...(uri ? [first.refetch()] : []), ...(other ? [second.refetch()] : [])]) };
 }

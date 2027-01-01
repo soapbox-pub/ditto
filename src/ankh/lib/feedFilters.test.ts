@@ -13,7 +13,7 @@ const refusal = (where: Filter) => hopeless({ where }, (kind) => {
 
 describe('feedFilter', () => {
   it('asks for what every relay takes', () => {
-    for (const choice of [{}, { withComments: true }, { topic: 'cats', withComments: true }, { text: 'cats' }, { media: 'image' as const, text: 'cats' }, { nostrKinds: [9802, 2003, 1068, 20] }]) {
+    for (const choice of [{}, { withComments: true }, { topic: 'cats', withComments: true }, { text: 'cats' }, { media: 'image' as const, text: 'cats' }, { nostrKinds: [9802, 2003, 1068, 20] }, { besideNostr: true }, { text: 'cats', besideNostr: true }]) {
       const where = feedFilter(choice)!;
       expect(() => checkQuery({ where })).not.toThrow();
       expect(refusal(where)).toBeUndefined();

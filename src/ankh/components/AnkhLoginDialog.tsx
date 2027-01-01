@@ -19,7 +19,7 @@ import type { AnkhAccount } from '../engine/types';
 import { getAnkhSigner } from '../extension';
 import { useAnkhRelays } from '../hooks/useAnkh';
 import { useAnkhLogin } from '../hooks/useAnkhLogin';
-import { describeAnkhError } from '../lib/errors';
+import { describeAnkhError, describeNostrSigning, NostrSigningError } from '../lib/errors';
 import { AnkhIcon } from './AnkhIcon';
 
 /** Waits for a signer on another device to take the link it shows. */
@@ -73,11 +73,13 @@ interface AnkhLoginDialogProps {
   onLogin: () => void;
   onSignupClick?: () => void;
   onNostrClick?: () => void;
+  /** Does something else with the account than put it in front. */
+  onAccount?: (account: AnkhAccount) => Promise<void>;
 }
 
-export function AnkhLoginDialog({ isOpen, onClose, onLogin, onSignupClick, onNostrClick }: AnkhLoginDialogProps) {
+export function AnkhLoginDialog({ isOpen, onClose, onLogin, onSignupClick, onNostrClick, onAccount }: AnkhLoginDialogProps) {
   const intl = useIntl();
-  const { enter, enterWith, enterByExtension } = useAnkhLogin();
+  const { enter, enterWith, enterByExtension } = useAnkhLogin(onAccount);
   const [secret, setSecret] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -86,7 +88,7 @@ export function AnkhLoginDialog({ isOpen, onClose, onLogin, onSignupClick, onNos
   const [shown, setShown] = useState(false);
 
   const failed = (e: unknown) => {
-    setError(describeAnkhError(intl, e));
+    setError(e instanceof NostrSigningError ? describeNostrSigning(intl, e).title : describeAnkhError(intl, e));
     setSigner(false);
   };
   const done = () => {

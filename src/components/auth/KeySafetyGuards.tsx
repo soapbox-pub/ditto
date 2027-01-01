@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
-import { useNostrLogin } from '@nostrify/react/login';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { type NLoginType, useNostrLogin } from '@nostrify/react/login';
 
+import { ankhAccountsWith } from '@/ankh/accounts';
+import { leaveAnkh } from '@/ankh/components/leaveAnkh';
 import { KeySafetyDialog } from '@/components/auth/KeySafetyDialog';
 import { useOnboarding } from '@/hooks/useOnboarding';
 import { clearKeyReminder, keySafetyMarker, snoozeKeyReminder, useKeySafetyMarker } from '@/lib/keyBackup';
-import { useLogoutRequest } from '@/lib/logoutRequest';
+import { type LogoutRequest, useLogoutRequest } from '@/lib/logoutRequest';
 
 /**
  * Answers {@link requestLogout}. Only an nsec login whose key signup made on
  * this device is held back: warned to back it up if that hasn't happened, or
- * given one last chance to copy it. Everything else goes at once.
+ * given one last chance to copy it. Everything else goes at once, unless there's
+ * an Ankh account that goes with it whose secret isn't saved yet.
  */
 export function LogoutGuard() {
   const request = useLogoutRequest();
@@ -17,26 +20,32 @@ export function LogoutGuard() {
   const login = request ? (request.loginId ? logins.find((l) => l.id === request.loginId) : logins[0]) : undefined;
   // Decided once per request, so backing up from inside the dialog doesn't log out.
   const [held, setHeld] = useState<typeof request>(null);
+  /** The request that's past that. */
+  const going = useRef<typeof request>(null);
   const nsecLogin = login?.type === 'nsec' && held === request ? login : undefined;
 
+  const logOut = useCallback(async (request: LogoutRequest, login: NLoginType) => {
+    going.current = request;
+    setHeld(null);
+    // They're one person's, who would otherwise find themselves still logged in, as the other.
+    if (!logins.some((l) => l.pubkey === login.pubkey && l.id !== login.id)) {
+      for (const identity of ankhAccountsWith(login.pubkey)) if (!(await leaveAnkh(identity))) return request.resolve(false);
+    }
+    // The account is going away; nothing left to remind it about.
+    if (login.type === 'nsec' && keySafetyMarker(login.pubkey)) clearKeyReminder(login.pubkey);
+    removeLogin(login.id);
+    request.resolve(true);
+  }, [logins, removeLogin]);
+
   useEffect(() => {
-    if (!request || held === request) return;
+    if (!request || held === request || going.current === request) return;
     if (!login) request.resolve(false);
     else if (login.type === 'nsec' && keySafetyMarker(login.pubkey)) setHeld(request);
-    else {
-      removeLogin(login.id);
-      request.resolve(true);
-    }
-  }, [request, held, login, removeLogin]);
+    else void logOut(request, login);
+  }, [request, held, login, logOut]);
 
   if (!request || !nsecLogin) return null;
 
-  const logOut = () => {
-    // The account is going away; nothing left to remind it about.
-    clearKeyReminder(nsecLogin.pubkey);
-    removeLogin(nsecLogin.id);
-    request.resolve(true);
-  };
   const cancel = () => request.resolve(false);
 
   return (
@@ -45,7 +54,7 @@ export function LogoutGuard() {
       onOpenChange={(open) => { if (!open) cancel(); }}
       nsec={nsecLogin.data.nsec}
       pubkey={nsecLogin.pubkey}
-      onLogout={logOut}
+      onLogout={() => void logOut(request, nsecLogin)}
     />
   );
 }

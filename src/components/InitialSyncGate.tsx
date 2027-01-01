@@ -37,6 +37,7 @@ import { usePrefetchWelcomePeople } from "@/hooks/useWelcomePeople";
 import { ProfileCard } from "@/components/ProfileCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Toaster } from "@/components/ui/toaster";
 import { useAppContext } from "@/hooks/useAppContext";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useEncryptedSettings, getLocalSettingsSync } from "@/hooks/useEncryptedSettings";
@@ -86,6 +87,9 @@ interface InitialSyncGateProps {
  * - Logged-in users see a sync spinner, then either proceed (settings found)
  *   or walk through a brief questionnaire (fresh account / new device with no settings).
  * - Also provides `useOnboarding().startSignup()` for triggering signup from anywhere.
+ *
+ * The app, which has the toaster, isn't there or can't be seen while someone
+ * signs up, so signup has one of its own.
  */
 export function InitialSyncGate({ children }: InitialSyncGateProps) {
   const { user } = useCurrentUser();
@@ -129,6 +133,7 @@ export function InitialSyncGate({ children }: InitialSyncGateProps) {
   if (signup === "ankh") {
     return (
       <OnboardingContext.Provider value={contextValue}>
+        <Toaster />
         <Suspense fallback={<SyncScreen phase="syncing" />}>
           <AnkhSignup
             onComplete={() => setSignup(undefined)}
@@ -144,6 +149,7 @@ export function InitialSyncGate({ children }: InitialSyncGateProps) {
   if (signupActive) {
     return (
       <OnboardingContext.Provider value={contextValue}>
+        <Toaster />
         {preloadApp && <div className="invisible">{children}</div>}
         <SetupQuestionnaire
           onComplete={handleSignupComplete}
@@ -179,6 +185,7 @@ export function InitialSyncGate({ children }: InitialSyncGateProps) {
   if (phase === "not-found") {
     return (
       <OnboardingContext.Provider value={contextValue}>
+        <Toaster />
         {preloadApp && <div className="invisible">{children}</div>}
         <SetupQuestionnaire
           onComplete={markComplete}
@@ -310,7 +317,7 @@ function SetupQuestionnaire({
   isSignup?: boolean;
   /** The new account is logged in, with the rest of signup still to come. */
   onCreated?: () => void;
-  /** Offers to sign up on Ankh instead, until there's a key. */
+  /** Offers to sign up on Ankh instead, before anything else is asked. */
   onAnkh?: () => void;
 }) {
   const intl = useIntl();
@@ -498,10 +505,10 @@ function SetupQuestionnaire({
             />
           )}
 
-          {onAnkh && (step === "theme" || step === "keygen") && (
+          {onAnkh && step === steps[0] && (
             <div className="relative z-10 mt-4 flex justify-center">
               <Button variant="link" size="sm" className="text-muted-foreground" onClick={onAnkh}>
-                <FormattedMessage id="onboarding.ankh" defaultMessage="Sign up with Ankh instead" />
+                <FormattedMessage id="onboarding.ankh" defaultMessage="Sign up with Ankh" />
               </Button>
             </div>
           )}
@@ -540,7 +547,7 @@ function KeygenStep({ onGenerate }: { onGenerate: () => void }) {
         <p className="text-muted-foreground text-sm leading-relaxed max-w-xs mx-auto">
           <FormattedMessage
             id="onboarding.keygen.description"
-            defaultMessage="Your identity on Nostr is a cryptographic key. We'll generate one for you now."
+            defaultMessage="It's on Nostr, so it belongs to you, not a company. Use it in other apps, and nobody can take it away."
           />
         </p>
       </div>
@@ -550,7 +557,7 @@ function KeygenStep({ onGenerate }: { onGenerate: () => void }) {
         className="w-full max-w-xs gap-2 rounded-full h-12"
         onClick={onGenerate}
       >
-        <FormattedMessage id="onboarding.keygen.generate" defaultMessage="Generate my key" />
+        <FormattedMessage id="onboarding.keygen.generate" defaultMessage="Create account" />
         <ChevronRight className="w-4 h-4" />
       </Button>
     </div>

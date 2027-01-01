@@ -8,14 +8,15 @@ import { useIntl } from 'react-intl';
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { NostrExternalReactionButton } from '@/components/ExternalReactionButton';
 import { RepostIcon } from '@/components/icons/RepostIcon';
+import { NoteMoreMenu } from '@/components/NoteMoreMenu';
 import { ReactionButton } from '@/components/ReactionButton';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
 import { RepostMenu } from '@/components/RepostMenu';
 import { impactLight } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 
-import { useFrontProtocol } from '../hooks/useAnkh';
-import { useNostrCopy } from '../hooks/useNostrCopies';
+import { useAnkhUser, useFrontProtocol } from '../hooks/useAnkh';
+import { useNostrVersion } from '../hooks/useNostrCopies';
 import { useRecordStats } from '../hooks/useRecordStats';
 import { AnkhMoreMenu } from './AnkhMoreMenu';
 import { AnkhReactionButton } from './AnkhReactionButton';
@@ -26,11 +27,12 @@ const BUTTON = 'flex items-center gap-1.5 p-2 rounded-full action-press text-mut
 
 export function AnkhActionBar({ record, className, children }: { record: AnkhRecord; className?: string; children?: ReactNode }) {
   const intl = useIntl();
-  // Nostr can answer and react to a record too, by its URI (NIP-22, NIP-25), and do anything with a copy of it. The rest needs Ankh.
+  // Whoever has Nostr in front acts on the same post there, if there is one, and otherwise on Ankh, if they're on it.
+  // Nostr can also answer and react to a record by its URI (NIP-22, NIP-25), but nothing else.
   const front = useFrontProtocol();
-  const itsCopy = useNostrCopy(record);
-  const copy = front === 'nostr' ? itsCopy : undefined;
-  const uri = uriOf(record);
+  const { me } = useAnkhUser();
+  const version = useNostrVersion(record);
+  const onNostr = front === 'nostr' ? version : undefined;
   const stats = useRecordStats(record);
   const [replying, setReplying] = useState(false);
   const [quoting, setQuoting] = useState(false);
@@ -63,20 +65,22 @@ export function AnkhActionBar({ record, className, children }: { record: AnkhRec
           <MessageCircle className="size-5" />
           <AnimatedCount value={stats.comments} className="text-sm" />
         </button>
-        {copy
-          ? <RepostMenu event={copy}>{repostButton}</RepostMenu>
+        {onNostr
+          ? <RepostMenu event={onNostr}>{repostButton}</RepostMenu>
           : <AnkhRepostMenu of={record} onQuote={() => setQuoting(true)}>{repostButton}</AnkhRepostMenu>}
-        {copy
-          ? <ReactionButton reactedEvent={copy} reactionCount={stats.reactions} />
-          : front === 'nostr'
-            ? <NostrExternalReactionButton identifier={uri} count={stats.reactions} />
+        {onNostr
+          ? <ReactionButton reactedEvent={onNostr} reactionCount={stats.reactions} />
+          : front === 'nostr' && !me
+            ? <NostrExternalReactionButton identifier={uriOf(record)} count={stats.reactions} />
             : <AnkhReactionButton to={record} reactionCount={stats.reactions} />}
         {children}
         <button type="button" title={intl.formatMessage({ id: 'postActionBar.more', defaultMessage: 'More' })} className={BUTTON} onClick={() => setMenu(true)}>
           <MoreHorizontal className="size-5" />
         </button>
       </div>
-      <AnkhMoreMenu record={record} open={menu} onOpenChange={setMenu} />
+      {onNostr && !me
+        ? <NoteMoreMenu event={onNostr} open={menu} onOpenChange={setMenu} />
+        : <AnkhMoreMenu record={record} open={menu} onOpenChange={setMenu} />}
       <ReplyComposeModal event={record} open={replying} onOpenChange={setReplying} />
       <ReplyComposeModal quotedEvent={record} open={quoting} onOpenChange={setQuoting} />
     </>

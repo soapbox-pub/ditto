@@ -35,6 +35,13 @@ import { mineKey, profileKey, profileTabsKey, profileThemeKey, recordKey, statsK
 /** The longest that a status may last. */
 const STATUS_LASTS_MS = 30 * 24 * 60 * 60_000;
 
+/** What a post is a copy of, and when that was posted. Its slot stays the same when it's tried again, so that there's only ever one. */
+export interface CopyOf {
+  source: string;
+  published: string;
+  slot: string;
+}
+
 /** The slot of a record that there's one of for each subject. */
 const slotOf = (definition: Definition, author: string, body: Body): string => slotFrom(definition, { author, body }) ?? cidOf(body);
 
@@ -105,15 +112,15 @@ export function useAnkhActions() {
       /** A custom emoji from its name and picture, as records have it. */
       customEmoji: async (name: string, url: string) => emojiFrom(name, url, me!, upload()),
 
-      async post(written: Written): Promise<AnkhRecord> {
-        const record = await send({ kind: POST_KIND, slot: newSlot(), body: postBody(written) });
+      async post(written: Written, copy?: CopyOf): Promise<AnkhRecord> {
+        const record = await send({ kind: POST_KIND, slot: newSlot(), ...copy, body: postBody(written) });
         void refreshLists();
         return record;
       },
-      async comment(parent: Subject, written: Written): Promise<AnkhRecord> {
-        const record = await send({ kind: COMMENT_KIND, slot: newSlot(), body: commentBody(parent, written) });
-        const key = statsKey(parent.uri);
-        client.setQueryData<Stats>(key, (s) => (s ? { ...s, comments: s.comments + 1 } : s));
+      async comment(parent: Subject, written: Written, copy?: CopyOf): Promise<AnkhRecord> {
+        const record = await send({ kind: COMMENT_KIND, slot: newSlot(), ...copy, body: commentBody(parent, written) });
+        // A copy's original is counted on its own network.
+        if (!copy) client.setQueryData<Stats>(statsKey(parent.uri), (s) => (s ? { ...s, comments: s.comments + 1 } : s));
         void client.invalidateQueries({ queryKey: ['ankh', 'thread'] });
         void refreshLists();
         return record;
@@ -133,7 +140,7 @@ export function useAnkhActions() {
         return record;
       },
       async edit(record: AnkhRecord, body: Body): Promise<AnkhRecord> {
-        const edited = await send({ kind: record.kind, slot: record.slot, published: record.published, body }, { replaces: record.id });
+        const edited = await send({ kind: record.kind, slot: record.slot, published: record.published, source: record.source, body }, { replaces: record.id });
         void refreshLists();
         void client.invalidateQueries({ queryKey: ['ankh', 'thread'] });
         return edited;

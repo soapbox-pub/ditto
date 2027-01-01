@@ -569,6 +569,7 @@ export function SearchPage() {
       follower: me,
       media: mediaType === 'images' ? 'image' : mediaType === 'videos' ? 'video' : undefined,
       withComments: includeReplies,
+      besideNostr: authorScope === 'anyone',
     });
   }, [activeTab, ankhText, queryBlocked, onlyDitto, platform, kindFilter, language, mediaType, authorScope, me, ankhFollows, includeReplies]);
   const ankhFeed = useAnkhFeed(ankhWhere, { curated: true });

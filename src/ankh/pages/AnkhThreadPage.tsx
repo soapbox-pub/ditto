@@ -8,7 +8,7 @@ import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { useAppContext } from '@/hooks/useAppContext';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { useThreadFocus } from '@/hooks/useThreadFocus';
-import { withAnkhReplies } from '@/lib/replyTree';
+import { withAnkhReplies, withPair } from '@/lib/replyTree';
 import { cn } from '@/lib/utils';
 
 import { AnkhAncestorsOf } from '../components/AnkhAncestors';
@@ -17,6 +17,7 @@ import { AnkhCardSkeleton, AnkhFocusedRecord } from '../components/AnkhRecordCar
 import { useAnkhRecord } from '../hooks/useAnkhRecords';
 import { useAnkhThreadOfBoth } from '../hooks/useAnkhThread';
 import { useNostrAnswers } from '../hooks/useNostrAnswers';
+import { useCopiesAmong } from '../hooks/useNostrCopies';
 import { asComment } from '../lib/bodies';
 import { nostrEventUri } from '../lib/subject';
 
@@ -26,8 +27,11 @@ export function AnkhThreadPage({ uri, relays }: { uri: string; relays: string[] 
   const { data: record, isLoading, refetch } = useAnkhRecord(uri, relays);
   const name = useAnkhName(record?.author);
   const onNostr = useNostrAnswers(uri, record);
-  const thread = useAnkhThreadOfBoth(uri, onNostr.copy && nostrEventUri(onNostr.copy.id), relays);
-  const replies = useMemo(() => withAnkhReplies(uri, onNostr.nodes, thread.comments, onNostr.copies), [uri, onNostr.nodes, thread.comments, onNostr.copies]);
+  const versionUri = onNostr.version && nostrEventUri(onNostr.version.id);
+  const thread = useAnkhThreadOfBoth(uri, versionUri, relays);
+  const among = useCopiesAmong(onNostr.events, thread.comments);
+  const copies = useMemo(() => withPair(among, versionUri, uri), [among, versionUri, uri]);
+  const replies = useMemo(() => withAnkhReplies(uri, onNostr.nodes, thread.comments, copies), [uri, onNostr.nodes, thread.comments, copies]);
   const comment = record ? asComment(record) : undefined;
   const title = record ? intl.formatMessage({ id: 'ankh.thread.title', defaultMessage: 'Post by {name}' }, { name }) : intl.formatMessage({ id: 'ankh.thread.untitled', defaultMessage: 'Post' });
 

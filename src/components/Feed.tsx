@@ -339,6 +339,7 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
       authors: ankhTab === 'follows' && me ? [me, ...ankhFollows] : undefined,
       follower: me,
       withComments: ankhTab === 'follows' && feedSettings.followsFeedShowReplies,
+      besideNostr: ankhTab === 'everyone',
     });
   }, [isCoreFeedTab, ankhTab, tagFilters, kinds, me, ankhFollows, ankhFollowsLoaded, feedSettings.followsFeedShowReplies]);
   const ankhFeed = useAnkhFeed(ankhWhere, { curated: ankhTab === 'everyone' });
@@ -385,7 +386,7 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
     since: launchScroll && launchSnapshot ? launchSnapshot.newest + 1 : undefined,
   });
 
-  const ankhArrivals = useAnkhArrivals(ankhWhere, !inUnderlay && !useDittoQuery && !isRelaySortedGlobal);
+  const ankhArrivals = useAnkhArrivals(ankhWhere, !inUnderlay && !useDittoQuery && !isRelaySortedGlobal, { withCopies: !user });
 
   // A feed restored at the user's old position isn't refreshed under them.
   // Refresh it once they make it back to the top (or tap the pill).

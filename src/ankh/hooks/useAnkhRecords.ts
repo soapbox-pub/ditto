@@ -6,12 +6,14 @@ import { COMMENT_KIND, PROFILE_KIND, REACTION_KIND, REPOST_KIND } from '@ankh-pr
 import type { Filter } from '@ankh-protocol/ankh/query';
 import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { engine } from '../engine';
 import type { AnkhPage } from '../engine/types';
 import { PROFILE_TABS_KIND, PROFILE_THEME_KIND, USER_STATUS_KIND } from '../kinds/definitions';
 import { batches } from '@/lib/batch';
 import { asProfile, asProfileTheme, asProfileTabs, asReaction, asRepost, asUserStatus, type ProfileBody, type ProfileTabBody, type ProfileThemeBody, type UserStatusBody } from '../lib/bodies';
+import { NO_NOSTR_COPIES } from '../lib/feedFilters';
 import { withHomes } from '../lib/homes';
 import { isRelayForAll } from '../lib/relayUrls';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
@@ -157,23 +159,31 @@ export function useAnkhProfileFromHomes(identity: string) {
  * A record by its URI. If Ditto's relays don't have it, those that whoever
  * named it says do are asked, and then its author's homes.
  */
+const recordQuery = (uri: string, relays: string[], hints: readonly string[] = []) => ({
+  queryKey: recordKey(uri),
+  queryFn: async (): Promise<AnkhRecord | null> => {
+    const found = await records(relays).get(uri);
+    if (found) return found;
+    const author = /^ankh:(did:key:[^/]+)\//.exec(uri)?.[1];
+    const homes = author ? await engine.homes(author, relays).catch(() => undefined) : undefined;
+    const more = [...new Set([...hints, ...(homes?.relays ?? [])])].filter((url) => isRelayForAll(url) && !relays.includes(url)).slice(0, 4);
+    if (more.length === 0) return null;
+    const { records: elsewhere } = await engine.query({ where: { 'meta.uri': uri }, limit: 1 }, more).catch(() => ({ records: [] }));
+    return elsewhere.find((e) => uriOf(e) === uri) ?? null;
+  },
+  staleTime: PROFILE_STALE_MS,
+});
+
 export function useAnkhRecord(uri: string | undefined, hints: readonly string[] = []) {
   const relays = useAnkhRelays();
-  return useQuery<AnkhRecord | null>({
-    queryKey: recordKey(uri ?? ''),
-    queryFn: async () => {
-      const found = await records(relays).get(uri!);
-      if (found) return found;
-      const author = /^ankh:(did:key:[^/]+)\//.exec(uri!)?.[1];
-      const homes = author ? await engine.homes(author, relays).catch(() => undefined) : undefined;
-      const more = [...new Set([...hints, ...(homes?.relays ?? [])])].filter((url) => isRelayForAll(url) && !relays.includes(url)).slice(0, 4);
-      if (more.length === 0) return null;
-      const { records: elsewhere } = await engine.query({ where: { 'meta.uri': uri! }, limit: 1 }, more).catch(() => ({ records: [] }));
-      return elsewhere.find((e) => uriOf(e) === uri) ?? null;
-    },
-    enabled: !!uri?.startsWith('ankh:'),
-    staleTime: PROFILE_STALE_MS,
-  });
+  return useQuery<AnkhRecord | null>({ ...recordQuery(uri ?? '', relays, hints), enabled: !!uri?.startsWith('ankh:') });
+}
+
+/** The same, for when it's needed and not before. */
+export function useFindAnkhRecord(): (uri: string) => Promise<AnkhRecord | null> {
+  const relays = useAnkhRelays();
+  const client = useQueryClient();
+  return useCallback((uri) => client.fetchQuery(recordQuery(uri, relays)), [client, relays]);
 }
 
 export function useMine(uri: string): Mine {
@@ -196,11 +206,15 @@ export interface Stats {
 
 const NO_STATS: Stats = { comments: 0, reposts: 0, reactions: 0 };
 
-/** How many people did what with each thing on a page: the largest counts that a relay gives, so nothing to rely on. */
+/**
+ * How many people did what with each thing on a page: the largest counts that a
+ * relay gives, so nothing to rely on. A comment that's a copy of one on Nostr
+ * isn't counted, as its original is there.
+ */
 const stats = batches(async (uris: string[], relays: string[]) => {
-  const count = (kind: string, path: string) => engine.counts({ kind, [path]: { $in: uris } }, path, relays);
+  const count = (kind: string, path: string, more: Filter = {}) => engine.counts({ kind, [path]: { $in: uris }, ...more } as Filter, path, relays);
   const [comments, reposts, reactions] = await Promise.all([
-    count(COMMENT_KIND, 'body.parent'), count(REPOST_KIND, 'body.subject'), count(REACTION_KIND, 'body.subject'),
+    count(COMMENT_KIND, 'body.parent', NO_NOSTR_COPIES), count(REPOST_KIND, 'body.subject'), count(REACTION_KIND, 'body.subject'),
   ]);
   return new Map(uris.map((uri, i) => [uri, { comments: comments[i] ?? 0, reposts: reposts[i] ?? 0, reactions: reactions[i] ?? 0 }]));
 });

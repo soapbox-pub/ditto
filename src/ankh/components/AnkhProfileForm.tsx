@@ -23,6 +23,7 @@ import { MAX_NAME, type ProfileBody } from '../lib/bodies';
 import { describeAnkhError } from '../lib/errors';
 import { prepareImage, type PreparedImage } from '../lib/images';
 import { profileBody, type AnkhProfileDraft } from '../lib/profile';
+import { nostrAccountOf, setNostrAccountOf } from '../nostrAccounts';
 import { AnkhPicture } from './AnkhPicture';
 
 function usePreview(image: PreparedImage | undefined): string | undefined {
@@ -132,6 +133,9 @@ export function AnkhProfileForm({ onDone }: { onDone?: () => void }) {
   const save = async () => {
     setBusy(true);
     try {
+      // From now on it's no longer what the Nostr one says.
+      const mine = nostrAccountOf(me);
+      if (mine?.profileOf !== undefined) setNostrAccountOf(me, { ...mine, profileOf: undefined });
       const said = now.name.trim() !== (profile.name ?? '') || now.content.trim() !== (profile.content ?? '');
       if (said || now.avatar || now.banner) {
         const body = await profileBody(me, now, profile, relays);

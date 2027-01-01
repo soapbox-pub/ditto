@@ -15,7 +15,7 @@ import { profileName } from '@/lib/getDisplayName';
 import { cn } from '@/lib/utils';
 
 import { bringToFront, switchAnkhAccount, useAnkhAccounts } from '../accounts';
-import { useAnkhUser } from '../hooks/useAnkh';
+import { useAnkhUser, useOtherAnkhAccounts } from '../hooks/useAnkh';
 import { personPath, shortIdentity } from '../lib/paths';
 import { AnkhAvatar, useAnkhName } from './AnkhPerson';
 import { AnkhStatusEditor } from './AnkhStatus';
@@ -37,12 +37,12 @@ export function AnkhAccountName({ identity, avatarClassName }: { identity: strin
   );
 }
 
-/** The Ankh accounts to switch to: all of them, or all but the one in front. */
-export function AnkhAccountRows({ all, onDone }: { all?: boolean; onDone: () => void }) {
-  const { accounts } = useAnkhAccounts();
+/** The Ankh accounts to switch to. */
+export function AnkhAccountRows({ onDone }: { onDone: () => void }) {
+  const others = useOtherAnkhAccounts();
   return (
     <>
-      {(all ? accounts : accounts.slice(1)).map(({ identity }) => (
+      {others.map(({ identity }) => (
         <button key={identity} type="button" className={ROW} onClick={() => { void switchAnkhAccount(identity); onDone(); }}>
           <AnkhAccountName identity={identity} avatarClassName="size-9" />
         </button>
@@ -117,7 +117,7 @@ export function AnkhAccountMenu({ onDone, onAddAccount, showSelf = true }: { onD
       <NostrAccountRows onDone={onDone} />
       <MenuDivider className="mx-4" />
       <button type="button" className={ROW} onClick={() => { onDone(); onAddAccount(); }}><Action icon={<UserPlus className="size-4" />}><FormattedMessage id="sidebar.addAccount" defaultMessage="Add another account" /></Action></button>
-      <button type="button" className={cn(ROW, 'text-destructive hover:bg-destructive/10')} onClick={() => { onDone(); leaveAnkh(account.identity); }}>
+      <button type="button" className={cn(ROW, 'text-destructive hover:bg-destructive/10')} onClick={() => { onDone(); void leaveAnkh(account.identity); }}>
         <LogOut className="size-4" /><span className="truncate font-medium"><FormattedMessage id="ankh.account.logOut" defaultMessage="Log out {name}" values={{ name: <bdi key="name">{name}</bdi> }} /></span>
       </button>
     </div>

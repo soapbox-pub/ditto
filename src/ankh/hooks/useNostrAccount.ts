@@ -1,6 +1,8 @@
 // The Nostr account that goes with the Ankh account in use: linking it, and
-// copying to it what's posted on Ankh.
+// copying to it what's posted on Ankh. For the other way round, see
+// `useAnkhCopying`.
 
+import { DELETION_KIND } from '@ankh-protocol/ankh/kinds';
 import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { NSecSigner, type NostrEvent, type NostrSigner } from '@nostrify/nostrify';
 import { useNostr } from '@nostrify/react';
@@ -32,19 +34,20 @@ import { resolveRecordScope, resolveReplyScope, type ReplyScope } from '@/lib/re
 
 import { engine } from '../engine';
 import type { NostrLink } from '../engine/types';
-import { copyOf, metadataOf, namedUrl, proxyTag, type CopiedQuote } from '../lib/copies';
+import { copyOf, metadataOf, namedUrl, proxyTag, recordCopiedBy, type CopiedQuote } from '../lib/copies';
 import { asProfile, type MediaBody, type ProfileBody } from '../lib/bodies';
 import type { Written } from '../lib/compose';
+import { NostrSigningError } from '../lib/errors';
 import { linkTemplate } from '../lib/nostrProof';
 import { ankhPath } from '../lib/paths';
 import { isRecord, type SubjectSource } from '../lib/subject';
+import { within } from '../lib/within';
 import { useAnkhAccounts } from '../accounts';
 import { setNostrAccountOf, useNostrAccounts, type NostrAccountOf } from '../nostrAccounts';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
 import { profileKey } from './useAnkhRecords';
-import { nostrCopyKey, useFindNostrCopy } from './useNostrCopies';
-import { nostrLinkKey, useFindNostrLink, useNostrLink } from './useNostrLinks';
-import { useAnkhActions } from './useAnkhActions';
+import { nostrCopyKey, useFindNostrVersion } from './useNostrCopies';
+import { keepNostrLink, useFindNostrLink, useNostrLink, useNostrLinksOf } from './useNostrLinks';
 
 const PUBLISH_MS = 8_000;
 /** How long a copy waits to find out who the people that it mentions are on Nostr. */
@@ -65,9 +68,6 @@ export interface Posted {
   /** What was recorded, if it's a voice message, whose sound is the only file. */
   voice?: VoiceRecording;
 }
-
-const within = <T,>(ms: number, promise: Promise<T>): Promise<T | undefined> =>
-  Promise.race([promise.catch(() => undefined), new Promise<undefined>((done) => setTimeout(done, ms))]);
 
 /** Publishes as any account that Ditto is logged in to, whichever is in use. */
 function usePublishAs() {
@@ -106,7 +106,7 @@ function usePublishAs() {
  * maybe linked, changed or unlinked on another device, so the link has the last word.
  * Posts go to both unless that was turned off here.
  */
-function useChosenAccount(): NostrAccountOf | undefined {
+export function useChosenAccount(): NostrAccountOf | undefined {
   const { me } = useAnkhUser();
   const { link, isLoading, isError } = useNostrLink(me);
   const kept = useNostrAccounts()[me ?? ''];
@@ -115,13 +115,6 @@ function useChosenAccount(): NostrAccountOf | undefined {
     if (isLoading || isError || (kept && kept.pubkey === linked)) return kept;
     return linked ? { pubkey: linked, post: true } : undefined;
   }, [isLoading, isError, kept, linked]);
-}
-
-/** The Nostr account that posts of the Ankh one in use are copied to, if they are. */
-export function useCopiedTo(): string | undefined {
-  const { users } = useCurrentUser();
-  const chosen = useChosenAccount();
-  return chosen?.post && users.some((u) => u.pubkey === chosen.pubkey) ? chosen.pubkey : undefined;
 }
 
 /** Copies posts to the Nostr account that goes with the Ankh one, unless that's turned off. */
@@ -133,7 +126,7 @@ export function useNostrCopying() {
   const origin = useShareOrigin();
   const publishAs = usePublishAs();
   const findLink = useFindNostrLink();
-  const findCopy = useFindNostrCopy();
+  const findVersion = useFindNostrVersion();
   const chosen = useChosenAccount();
   const signing = users.find((u) => u.pubkey === chosen?.pubkey);
 
@@ -141,14 +134,14 @@ export function useNostrCopying() {
     const pubkeyOf = async (identity: string) => (await within(PEOPLE_MS, findLink(identity)))?.pubkey;
 
     const quoteFor = async (quoted: AnkhRecord | NostrEvent): Promise<CopiedQuote> => {
-      const event = isRecord(quoted) ? await within(PEOPLE_MS, findCopy(quoted)) : quoted;
+      const event = isRecord(quoted) ? await within(PEOPLE_MS, findVersion(quoted)) : quoted;
       return event ? quoteOf(event) : { url: origin + ankhPath(uriOf(quoted as AnkhRecord)) };
     };
 
     const scopeFor = async (to: SubjectSource): Promise<ReplyScope> => {
       if (!isRecord(to)) return resolveReplyScope(to);
-      const copy = await within(PEOPLE_MS, findCopy(to));
-      return copy ? resolveReplyScope(copy) : resolveRecordScope(nostr, to);
+      const version = await within(PEOPLE_MS, findVersion(to));
+      return version ? resolveReplyScope(version) : resolveRecordScope(nostr, to);
     };
 
     /** Publishes a copy of what was just posted. */
@@ -180,9 +173,10 @@ export function useNostrCopying() {
 
     /** Deletes the copy of a record that was deleted, if there is one that this device can sign for. */
     const uncopy = async (record: AnkhRecord): Promise<void> => {
-      const event = await findCopy(record);
+      const event = await findVersion(record);
       const by = event && users.find((u) => u.pubkey === event.pubkey);
-      if (!event) return;
+      // An original stays when its copy goes.
+      if (!event || recordCopiedBy(event) !== uriOf(record)) return;
       if (!by) throw new Error('Not logged in to that Nostr account');
       await publishAs(by, { kind: 5, content: '', tags: [['e', event.id], ['k', String(event.kind)]] }, [event]);
       client.setQueryData(nostrCopyKey(uriOf(record)), null);
@@ -197,7 +191,7 @@ export function useNostrCopying() {
       copy,
       uncopy,
     };
-  }, [nostr, me, users, client, origin, publishAs, findLink, findCopy, chosen, signing]);
+  }, [nostr, me, users, client, origin, publishAs, findLink, findVersion, chosen, signing]);
 }
 
 /** NIP-A0: a voice message is the address of its sound. */
@@ -206,7 +200,7 @@ function voiceNote({ waveform, duration }: VoiceRecording, media: MediaBody): { 
   return { content: url, tags: [['imeta', `url ${url}`, `m ${media.type}`, `waveform ${waveform.join(' ')}`, `duration ${Math.round(duration)}`]] };
 }
 
-/** Links the Ankh account in use to a Nostr one, and takes that back. */
+/** Links an Ankh account that's here to a Nostr one, and takes that back. */
 export function useNostrLinking() {
   const { nostr } = useNostr();
   const { config } = useAppContext();
@@ -215,7 +209,6 @@ export function useNostrLinking() {
   const relays = useAnkhRelays();
   const client = useQueryClient();
   const publishAs = usePublishAs();
-  const { remove } = useAnkhActions();
   const accounts = useNostrAccounts();
 
   return useMemo(() => {
@@ -228,8 +221,10 @@ export function useNostrLinking() {
     };
 
     const sign = async (identity: string, { pubkey, signer }: Signing): Promise<NostrLink> => {
-      const event = await signer.signEvent(linkTemplate(identity));
-      if (event.pubkey !== pubkey) throw new Error('The signer signed as another account');
+      const event = await signer.signEvent(linkTemplate(identity)).catch((e: unknown) => {
+        throw new NostrSigningError(e);
+      });
+      if (event.pubkey !== pubkey) throw new NostrSigningError('The signer signed as another account');
       return { identity, pubkey, record: await engine.linkNostr(identity, event, relays) };
     };
 
@@ -284,8 +279,7 @@ export function useNostrLinking() {
           derived = accounts[identity]?.pubkey === which.pubkey && !!accounts[identity].derived;
         }
 
-        const link = await sign(identity, signing);
-        client.setQueryData<NostrLink | null>(nostrLinkKey(identity), link);
+        keepNostrLink(client, identity, await sign(identity, signing));
 
         if (accounts[identity] && accounts[identity].pubkey !== signing.pubkey) forget(identity);
         if (login) {
@@ -294,7 +288,9 @@ export function useNostrLinking() {
           if (logins.length === 0) keepConfigFor(login.pubkey);
           addLogin(login);
         }
-        setNostrAccountOf(identity, { pubkey: signing.pubkey, post: true, ...(derived ? { derived } : {}) });
+        // A relay that lost the link may have lost the profile too, so one that follows the Nostr account's is looked at again.
+        const follows = accounts[identity]?.pubkey === signing.pubkey && accounts[identity].profileOf !== undefined;
+        setNostrAccountOf(identity, { pubkey: signing.pubkey, post: true, ...(derived ? { derived } : {}), ...(follows ? { profileOf: 0 } : {}) });
 
         if (which === 'own') {
           const profile = client.getQueryData<AnkhRecord | null>(profileKey(identity));
@@ -305,8 +301,8 @@ export function useNostrLinking() {
 
       unlink: async (identity: string): Promise<void> => {
         const [link] = await engine.nostrLinks([identity], relays);
-        if (link) await remove(link.record);
-        client.setQueryData<NostrLink | null>(nostrLinkKey(identity), null);
+        if (link) await engine.publish(identity, { kind: DELETION_KIND, body: { addresses: [uriOf(link.record)] } }, relays);
+        keepNostrLink(client, identity, null);
         forget(identity);
       },
 
@@ -319,7 +315,7 @@ export function useNostrLinking() {
 
       forget,
     };
-  }, [nostr, config.appId, users, logins, addLogin, removeLogin, relays, client, publishAs, remove, accounts]);
+  }, [nostr, config.appId, users, logins, addLogin, removeLogin, relays, client, publishAs, accounts]);
 }
 
 /** Settings belong to a Nostr account once there is one, so the first one takes over those that are there. */
@@ -333,14 +329,28 @@ function keepConfigFor(pubkey: string): void {
   }
 }
 
-/** Lets go of the Nostr accounts of Ankh ones that were logged out. For one place in the app that's always there. */
+const NOBODY: string[] = [];
+
+/** Keeps note of which accounts here go together. For one place in the app that's always there. */
 export function useNostrLinkUpkeep(): void {
   const { forget } = useNostrLinking();
+  const { users } = useCurrentUser();
   const { accounts, ready } = useAnkhAccounts();
   const all = useNostrAccounts();
+
   // An account that was logged out takes the Nostr one that was made from its secret along.
   const gone = ready ? Object.keys(all).find((identity) => !accounts.some((a) => a.identity === identity)) : undefined;
   useEffect(() => {
     if (gone) forget(gone);
   }, [gone, forget]);
+
+  // Two that were linked on another device are one person here too, once both are logged in.
+  const unknown = useMemo(() => (users.length > 0 ? accounts.map((a) => a.identity).filter((identity) => !all[identity]) : NOBODY), [users.length, accounts, all]);
+  const links = useNostrLinksOf(unknown);
+  useEffect(() => {
+    for (const identity of unknown) {
+      const linked = users.find((u) => links.get(identity) === u.pubkey);
+      if (linked) setNostrAccountOf(identity, { pubkey: linked.pubkey, post: true });
+    }
+  }, [unknown, links, users]);
 }

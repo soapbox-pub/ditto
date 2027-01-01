@@ -17,6 +17,9 @@ const PICTURES: Filter = { kind: POST_KIND, 'body.media.variant': 'image' };
 const VIDEOS: Filter = { kind: POST_KIND, 'body.media.variant': 'video' };
 const kind = (k: string): Filter => ({ kind: k });
 
+/** What isn't a copy of something on Nostr. `;` is the character after `:`. */
+export const NO_NOSTR_COPIES: Filter = { source: { $not: { $gte: 'nostr:', $lt: 'nostr;' } } };
+
 /** For the pages of one sort of thing, which are named by Nostr's kinds: the same sort of thing on Ankh, where it has it. */
 const COUNTERPARTS: Record<number, Filter> = {
   20: PICTURES,
@@ -39,6 +42,8 @@ export interface AnkhFeedChoice {
   text?: string;
   media?: 'image' | 'video';
   withComments?: boolean;
+  /** Leaves out copies of Nostr posts, for a list by anyone that has Nostr's own: it's by Nostr's rules that the original is there or not. */
+  besideNostr?: boolean;
 }
 
 /** Those of `what` that are by one of `authors`. */
@@ -52,7 +57,7 @@ export function by(what: Filter, authors: string[], follower: string | undefined
 }
 
 /** The records of a feed, or undefined where Ankh has nothing of the sort. */
-export function feedFilter({ nostrKinds, authors, follower, topic, text, media, withComments }: AnkhFeedChoice): Filter | undefined {
+export function feedFilter({ nostrKinds, authors, follower, topic, text, media, withComments, besideNostr }: AnkhFeedChoice): Filter | undefined {
   let what: Filter;
   if (nostrKinds) {
     const found = [...new Set(nostrKinds.map((k) => COUNTERPARTS[k]).filter((f) => f !== undefined))];
@@ -68,5 +73,6 @@ export function feedFilter({ nostrKinds, authors, follower, topic, text, media, 
     ...(topic ? { 'body.topics': topic } : {}),
     ...(media ? { 'body.media.variant': media } : {}),
     ...(text ? { $text: text } : {}),
+    ...(besideNostr ? NO_NOSTR_COPIES : {}),
   };
 }

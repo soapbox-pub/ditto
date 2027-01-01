@@ -10,6 +10,7 @@ import { containsBlockedCodeword, containsBlockedTerm } from '@/lib/blockedTerms
 import { engine } from '../engine';
 import type { AnkhPage } from '../engine/types';
 import { asRepost, timeOf, warningOf } from '../lib/bodies';
+import { eventCopiedBy } from '../lib/copies';
 import { feedFilter } from '../lib/feedFilters';
 import { withHomes } from '../lib/homes';
 import { useAnkhMutes } from './useAnkhMutes';
@@ -17,9 +18,6 @@ import { AUTHORS, keepPage } from './useAnkhRecords';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
 
 const PAGE_SIZE = 20;
-
-/** The key of a record's item in a feed. */
-export const ankhFeedKey = (uri: string): string => `ankh:${uri}`;
 
 /** A record in a feed, once, however many people reposted it. */
 export interface AnkhFeedItem {
@@ -95,7 +93,7 @@ export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated
         if (!showMuted && (isMuted(e) || (shown && isMuted(shown)))) continue;
         if (shown && (containsBlockedCodeword(shown.body.content as string | undefined) || (curated && warningOf(shown)))) continue;
         const item = byUri.get(uri);
-        if (!item) byUri.set(uri, { key: ankhFeedKey(uri), time: timeOf(e), uri, record: shown, reposts: repost ? [e] : [] });
+        if (!item) byUri.set(uri, { key: `ankh:${uri}`, time: timeOf(e), uri, record: shown, reposts: repost ? [e] : [] });
         else if (repost) item.reposts.push(e);
         else item.record = e;
       }
@@ -106,8 +104,12 @@ export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated
   return { ...query, items };
 }
 
-/** How many records that `where` finds were published since the feed was last read, for a button that shows them. */
-export function useAnkhArrivals(where: Filter | undefined, enabled: boolean) {
+/**
+ * How many records that `where` finds were published since the feed was last
+ * read, for a button that shows them. Without `withCopies`, copies of Nostr
+ * posts aren't among them, for a feed that has those and counts them itself.
+ */
+export function useAnkhArrivals(where: Filter | undefined, enabled: boolean, { withCopies = true }: { withCopies?: boolean } = {}) {
   const relays = useAnkhRelays();
   const { me } = useAnkhUser();
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
@@ -117,15 +119,15 @@ export function useAnkhArrivals(where: Filter | undefined, enabled: boolean) {
     reset();
     if (!key) return;
     return engine.follow(JSON.parse(key) as Filter, relays, (e) => {
-      if (e.author !== me && !warningOf(e)) setIds((seen) => (seen.has(e.id) ? seen : new Set(seen).add(e.id)));
+      if (e.author !== me && !warningOf(e) && (withCopies || !eventCopiedBy(e))) setIds((seen) => (seen.has(e.id) ? seen : new Set(seen).add(e.id)));
     });
-  }, [key, relays, me, reset]);
+  }, [key, relays, me, withCopies, reset]);
   return { count: ids.size, reset };
 }
 
 /** What anyone wrote with a hashtag. */
 export function useAnkhTopicFeed(tag: string | undefined) {
   const topic = tag?.toLowerCase();
-  const where = useMemo(() => (topic && !containsBlockedTerm(topic) ? feedFilter({ topic, withComments: true }) : undefined), [topic]);
+  const where = useMemo(() => (topic && !containsBlockedTerm(topic) ? feedFilter({ topic, withComments: true, besideNostr: true }) : undefined), [topic]);
   return useAnkhFeed(where, { curated: true });
 }

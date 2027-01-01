@@ -18,6 +18,7 @@ import { formatSecret, newSeed, parseSecret } from '@ankh-protocol/ankh/seed';
 import type { CallSigner } from '@ankh-protocol/ankh/transports';
 import { fileAt, FILE_OPERATIONS, takesType, typeOfBytes } from '@ankh-protocol/ankh/uploads';
 import { keyAllows, keyRecordIsValid } from '@ankh-protocol/ankh/keys';
+import type { Filter } from '@ankh-protocol/ankh/query';
 import { leastWork, type Bits } from '@ankh-protocol/ankh/work';
 
 import { knownKinds, NOSTR_LINK_KIND } from '../kinds/definitions';
@@ -349,11 +350,14 @@ async function publish(author: string, draft: AnkhDraft, relays: string[], { rep
   const homes = await homesOf(author, relays).catch(() => undefined);
   const own = unique([...(homes?.relays ?? []), ...(homesOnly && homes ? [] : relays)]);
 
+  const published = draft.published ?? at;
   let record = await sign(author, {
     kind: draft.kind,
     body: draft.body,
-    published: draft.published ?? at,
-    ...(draft.slot === undefined ? {} : { slot: draft.slot, updated: at }),
+    published,
+    ...(draft.source === undefined ? {} : { source: draft.source }),
+    // A copy is as old as what it copies, and hasn't changed since.
+    ...(draft.slot === undefined ? {} : { slot: draft.slot, updated: replaces ? at : published }),
     ...(draft.lasts === undefined ? {} : { expires: timestamp(Date.parse(at) + draft.lasts) }),
   }, own);
   // Only now, as its signer may have another key.
@@ -381,6 +385,9 @@ const MAX_TOLD = 16;
 // ---------------------------------------------------------------------------
 // Nostr accounts (see `lib/nostrProof.ts`)
 
+/** The most identities that are read of each Nostr account. Anyone can name one, and only its signature says whose it is. */
+const MOST_IDENTITIES = 8;
+
 /** Checking a signature takes a few milliseconds, and people's links hardly change. */
 const linksChecked = new Map<string, NostrLink | undefined>();
 
@@ -391,6 +398,11 @@ function linkOf(record: AnkhRecord): NostrLink | undefined {
     linksChecked.set(record.id, pubkey ? { identity: record.author, pubkey, record } : undefined);
   }
   return linksChecked.get(record.id);
+}
+
+async function linksWhere(where: Filter, most: number, relays: readonly string[]): Promise<NostrLink[]> {
+  const { records } = await reader.page({ where: { kind: NOSTR_LINK_KIND, slot: '', ...where }, limit: Math.min(200, most) }, unique(relays));
+  return records.filter((e) => e.kind === NOSTR_LINK_KIND).map(linkOf).filter((link) => link !== undefined);
 }
 
 // ---------------------------------------------------------------------------
@@ -436,6 +448,8 @@ async function readAtMost(res: Response, most: number): Promise<Uint8Array> {
 // ---------------------------------------------------------------------------
 
 let invitation: { remote: RemoteSigner; connected: Promise<Connected>; keep: { identity?: string } } | undefined;
+/** An account that isn't introduced everywhere yet. */
+let unfinished: LocalAccount | undefined;
 
 const ops: Ops = {
   hold(list) {
@@ -452,8 +466,11 @@ const ops: Ops = {
   },
 
   async create(relays) {
-    const account = await introduce(newSeed(), relays);
+    const account = (unfinished ??= await issue(newSeed(), relays));
+    accounts.set(account.identity, account);
+    await deliver(account.keyRecord, relays, account);
     await publish(account.identity, { kind: HOMES_KIND, slot: '', body: { relays: relays.slice(0, 3) } }, relays);
+    unfinished = undefined;
     return account;
   },
   async restore(secret, relays) {
@@ -575,8 +592,12 @@ const ops: Ops = {
     return Array.from({ length: Math.max(0, ...counts.map((c) => c.length)) }, (_, i) => Math.max(...counts.map((c) => c[i] ?? 0)));
   },
   async nostrLinks(identities, relays) {
-    const { records } = await reader.page({ where: { kind: NOSTR_LINK_KIND, slot: '', author: { $in: identities } }, limit: Math.min(200, identities.length) }, unique(relays));
-    return records.filter((e) => e.kind === NOSTR_LINK_KIND && identities.includes(e.author)).map(linkOf).filter((link) => link !== undefined);
+    const links = await linksWhere({ author: { $in: identities } }, identities.length, relays);
+    return links.filter((l) => identities.includes(l.identity));
+  },
+  async ankhLinks(pubkeys, relays) {
+    const links = await linksWhere({ 'body.subject': { $in: pubkeys.map(nostrPerson) } }, MOST_IDENTITIES * pubkeys.length, relays);
+    return links.filter((l) => pubkeys.includes(l.pubkey));
   },
   async linkNostr(author, event, relays) {
     const body = { subject: nostrPerson(event.pubkey), proof: proofOf(event) };

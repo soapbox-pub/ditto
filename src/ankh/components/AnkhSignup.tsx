@@ -1,4 +1,5 @@
-// Joining Ditto with an Ankh account: a theme, who you are, your secret.
+// Joining Ditto with an Ankh account: what that is, a theme, who you are, your
+// secret.
 
 import { PROFILE_KIND } from '@ankh-protocol/ankh/kinds';
 import { useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,7 @@ import { profileName } from '@/lib/getDisplayName';
 import * as nip19 from '@/lib/nip19';
 import { beginSignupThemeCapture, endSignupThemeCapture, takeSignupThemeDraft } from '@/lib/signupTheme';
 
-import { addAnkhAccount, useAnkhAccounts } from '../accounts';
+import { addAnkhAccount, MAIN_PROTOCOL, useAnkhAccounts } from '../accounts';
 import { engine } from '../engine';
 import type { LocalAccount } from '../engine/types';
 import { useAnkhRelays } from '../hooks/useAnkh';
@@ -26,10 +27,12 @@ import { useNostrLinking } from '../hooks/useNostrAccount';
 import { describeAnkhError } from '../lib/errors';
 import { publishLooks } from '../lib/publishLooks';
 import { profileBody, type AnkhProfileDraft } from '../lib/profile';
+import { AnkhExperiment } from './AnkhExperiment';
+import { AnkhIcon } from './AnkhIcon';
 import { AnkhProfileFields } from './AnkhProfileForm';
 import { AnkhSecret } from './AnkhSecret';
 
-type Step = 'theme' | 'profile' | 'secret';
+type Step = 'about' | 'theme' | 'profile' | 'secret';
 
 interface AnkhSignupProps {
   onComplete: () => void;
@@ -44,13 +47,20 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
   const { user, metadata } = useCurrentUserProfile();
   const { config } = useAppContext();
   const { accounts } = useAnkhAccounts();
-  // The theme belongs to the Nostr account that's logged in, if one is.
-  const [steps] = useState<Step[]>(user ? ['profile', 'secret'] : ['theme', 'profile', 'secret']);
+  const [steps] = useState<Step[]>([
+    // Whoever takes the smaller of two choices should know what it is.
+    ...(MAIN_PROTOCOL === 'ankh' ? [] : ['about' as const]),
+    // The theme belongs to the Nostr account that's logged in, if one is.
+    ...(user ? [] : ['theme' as const]),
+    'profile', 'secret',
+  ]);
   const [step, setStep] = useState<Step>(steps[0]);
+  const goOn = () => setStep(steps[steps.indexOf(step) + 1]);
   const [draft, setDraft] = useState<AnkhProfileDraft>({ name: '', content: '' });
   const [made, setMade] = useState<LocalAccount>();
   const [busy, setBusy] = useState(false);
-  const [onNostrToo, setOnNostrToo] = useState(false);
+  // Most people are on the main network, so a newcomer who isn't would have few to talk to.
+  const [onNostrToo, setOnNostrToo] = useState(!user && MAIN_PROTOCOL === 'nostr');
   const { link } = useNostrLinking();
   const nostrName = user && (profileName(metadata) || `${nip19.npubEncode(user.pubkey).slice(0, 12)}…`);
   const account = accounts.find((a): a is LocalAccount => a.via === 'here' && a.identity === made?.identity);
@@ -78,7 +88,7 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
       if (Object.keys(body).length > 0) {
         client.setQueryData(profileKey(mine.identity), await engine.publish(mine.identity, { kind: PROFILE_KIND, slot: '', body }, relays));
       }
-      const theme = steps[0] === 'theme' && config.autoShareTheme && config.theme === 'custom' ? config.customTheme : undefined;
+      const theme = steps.includes('theme') && config.autoShareTheme && config.theme === 'custom' ? config.customTheme : undefined;
       if (draft.shape || theme) {
         // The account is fine without it, and it can be set later.
         const looks = await publishLooks(mine.identity, { shape: draft.shape || null, theme }, relays).catch((e) => console.error('Failed to publish the look of a new profile:', e));
@@ -111,6 +121,17 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
       </div>
       <div className="flex flex-1 flex-col overflow-y-auto">
         <div key={step} className="mx-auto my-auto w-full max-w-md space-y-8 px-6 py-12 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-4 motion-safe:duration-300">
+          {step === 'about' && (
+            <>
+              <div className="flex flex-col items-center gap-4 text-center">
+                <AnkhIcon className="size-16 text-primary" />
+                <h1 className="text-2xl font-bold tracking-tight"><FormattedMessage id="onboarding.ankh" defaultMessage="Sign up with Ankh" /></h1>
+                <AnkhExperiment />
+                <p className="text-sm text-muted-foreground"><FormattedMessage id="ankh.signup.about" defaultMessage="Ankh is a new network we're building, with accounts made to withstand quantum computers. Few people are on it yet, and while we're testing, what's there may be erased." /></p>
+              </div>
+              <Button size="lg" className={next} onClick={goOn}><FormattedMessage id="ankh.signup.continue" defaultMessage="Continue" /><ChevronRight className="size-4" /></Button>
+            </>
+          )}
           {step === 'theme' && (
             <>
               <div className="flex flex-col items-center gap-4 text-center">
@@ -118,7 +139,7 @@ export function AnkhSignup({ onComplete, onCancel, onNostr }: AnkhSignupProps) {
                 <h1 className="text-2xl font-bold tracking-tight"><FormattedMessage id="ankh.signup.theme" defaultMessage="Pick a look" /></h1>
               </div>
               <ThemePicker />
-              <Button size="lg" className={next} onClick={() => setStep('profile')}><FormattedMessage id="ankh.signup.continue" defaultMessage="Continue" /><ChevronRight className="size-4" /></Button>
+              <Button size="lg" className={next} onClick={goOn}><FormattedMessage id="ankh.signup.continue" defaultMessage="Continue" /><ChevronRight className="size-4" /></Button>
             </>
           )}
           {step === 'profile' && (

@@ -26,6 +26,8 @@ import {
   Copy,
 } from 'lucide-react';
 import { useAnkhUser } from '@/ankh/hooks/useAnkh';
+import { useAnkhCopying } from '@/ankh/hooks/useAnkhCopying';
+import { describeAnkhError } from '@/ankh/lib/errors';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { usePresence } from '@/hooks/usePresence';
 import {
@@ -69,6 +71,7 @@ import { getFeedKindInfo } from '@/lib/extraKinds';
 import { encodeEventAddress } from '@/lib/encodeEvent';
 import { isReplaceableLikeKind } from '@/lib/eventKinds';
 import { getNsiteSubdomain, isNsiteKind } from '@/lib/nsiteSubdomain';
+import { ToastAction } from '@/components/ui/toast';
 import { toast } from '@/hooks/useToast';
 import { impactLight } from '@/lib/haptics';
 import { primeOcarina } from '@/lib/ocarinaAudio';
@@ -117,6 +120,7 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
   const { user } = useCurrentUser();
   const { config } = useAppContext();
   const { mutate: deleteEvent, isPending: isDeleting } = useDeleteEvent();
+  const { uncopy } = useAnkhCopying();
   const { feedSettings, updateFeedSettings } = useFeedSettings();
   const { updateSettings } = useEncryptedSettings();
 
@@ -261,6 +265,25 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
   }, [isOwnPost, event, blossomServers, profileMetadata?.picture, profileMetadata?.banner]);
   const [deleteMedia, setDeleteMedia] = useState(false);
 
+  /** The copy on Ankh of a post that's deleted, if there is one. */
+  const deleteCopy = () => {
+    const title = intl.formatMessage({ id: 'note.moreMenu.copyStays', defaultMessage: 'Ankh may still have a copy' });
+    uncopy(event).then((isGone) => {
+      if (!isGone) toast({ title, description: intl.formatMessage({ id: 'note.moreMenu.copyNeedsLogin', defaultMessage: 'Log in to your Ankh account to delete it there.' }) });
+    }, (error: unknown) => {
+      console.warn('Failed to delete a copy on Ankh:', error);
+      toast({
+        title,
+        description: describeAnkhError(intl, error),
+        action: (
+          <ToastAction altText={intl.formatMessage({ id: 'ankh.copy.retry', defaultMessage: 'Try again' })} onClick={deleteCopy}>
+            <FormattedMessage id="ankh.copy.retry" defaultMessage="Try again" />
+          </ToastAction>
+        ),
+      });
+    });
+  };
+
   const handleDelete = () => {
     const dTag = event.tags.find(([name]) => name === 'd')?.[1];
     const mediaToDelete = deleteMedia && user ? postBlobs : undefined;
@@ -270,6 +293,7 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
         onSuccess: () => {
           setDeleteConfirmOpen(false);
           toast({ title: intl.formatMessage({ id: 'note.moreMenu.postDeleted', defaultMessage: 'Post deleted' }) });
+          deleteCopy();
           // Only once the post itself is gone, so a failed delete never leaves a post with broken media.
           if (mediaToDelete && user && mediaToDelete.hashes.length > 0) {
             deleteBlobs(mediaToDelete.hashes, [...blossomServers, ...mediaToDelete.origins], user.signer)

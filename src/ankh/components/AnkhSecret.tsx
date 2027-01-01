@@ -10,7 +10,7 @@ import { toast } from '@/hooks/useToast';
 
 import { markSecretSaved, removeAnkhAccount, useAnkhAccounts } from '../accounts';
 import type { LocalAccount } from '../engine/types';
-import { useLeaving, leaveAnkh } from './leaveAnkh';
+import { useLeaving } from './leaveAnkh';
 
 /** An account's secret, with a button to copy it. Copying it counts as having saved it. */
 export function AnkhSecret({ account }: { account: LocalAccount }) {
@@ -62,7 +62,7 @@ export function AnkhSecret({ account }: { account: LocalAccount }) {
 export function AnkhLogoutGuard() {
   const leaving = useLeaving();
   const { accounts } = useAnkhAccounts();
-  const account = accounts.find((a) => a.identity === leaving);
+  const account = accounts.find((a) => a.identity === leaving?.identity);
   const held = account?.via === 'here' && !account.saved;
   // Once it's held, saving the secret must not log the user out under their hands.
   const [holding, setHolding] = useState(false);
@@ -71,28 +71,28 @@ export function AnkhLogoutGuard() {
     if (!leaving) return setHolding(false);
     if (held) return setHolding(true);
     if (holding) return;
-    leaveAnkh(undefined);
     if (account) void removeAnkhAccount(account.identity);
+    leaving.done(true);
   }, [leaving, held, holding, account]);
 
-  if (!holding || account?.via !== 'here') return null;
+  if (!leaving || !holding || account?.via !== 'here') return null;
   return (
-    <Dialog open onOpenChange={() => leaveAnkh(undefined)}>
+    <Dialog open onOpenChange={() => leaving.done(false)}>
       <DialogContent className="max-w-sm">
-        <DialogTitle><FormattedMessage id="ankh.logout.title" defaultMessage="Save your secret first" /></DialogTitle>
-        <DialogDescription><FormattedMessage id="ankh.logout.description" defaultMessage="It's the only way back into this account, and only this device has it. Nobody can reset it for you." /></DialogDescription>
+        <DialogTitle><FormattedMessage id="ankh.logout.title" defaultMessage="Save your Ankh secret first" /></DialogTitle>
+        <DialogDescription><FormattedMessage id="ankh.logout.description" defaultMessage="It's the only way back into your Ankh account, and only this device has it. Nobody can reset it for you." /></DialogDescription>
         <AnkhSecret account={account} />
         <Button
           variant="ghost"
           className="rounded-full text-destructive"
           onClick={() => {
-            leaveAnkh(undefined);
             void removeAnkhAccount(account.identity);
+            leaving.done(true);
           }}
         >
           {account.saved
             ? <FormattedMessage id="ankh.logout.now" defaultMessage="Log out" />
-            : <FormattedMessage id="ankh.logout.anyway" defaultMessage="Log out and lose the account" />}
+            : <FormattedMessage id="ankh.logout.anyway" defaultMessage="Log out and lose the Ankh account" />}
         </Button>
       </DialogContent>
     </Dialog>

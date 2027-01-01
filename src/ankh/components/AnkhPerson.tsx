@@ -4,7 +4,7 @@ import { useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 
-import { FollowButtonView } from '@/components/FollowButton';
+import { FollowButton, FollowButtonView } from '@/components/FollowButton';
 import { HoverCardTrigger } from '@/components/ProfileHoverCard';
 import { StatusLine } from '@/components/UserStatus';
 import { AvatarInitial } from '@/components/AvatarInitial';
@@ -14,14 +14,16 @@ import { isValidAvatarShape, shapedAvatarBorderStyle } from '@/lib/avatarShape';
 import { impactMedium } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 
-import { useAnkhUser } from '../hooks/useAnkh';
+import { useAnkhUser, useFrontProtocol } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useMyAnkhFollows } from '../hooks/useAnkhFollows';
 import { useAnkhProfile, useAnkhProfileTheme, useAnkhStatus } from '../hooks/useAnkhRecords';
+import { useNostrLink } from '../hooks/useNostrLinks';
 import { asFollow } from '../lib/bodies';
 import { personPath, shortIdentity } from '../lib/paths';
 import { AnkhPicture } from './AnkhPicture';
 import { AnkhStatus } from './AnkhStatus';
+import { askForAnkh } from './askForAnkh';
 
 /** What to call someone: the name they gave, or "Anonymous". */
 export function useAnkhName(identity: string | undefined): string {
@@ -108,10 +110,14 @@ export function AnkhAvatarLink({ identity, className }: { identity: string; clas
 export function AnkhFollowButton({ identity, className }: { identity: string; className?: string }) {
   const intl = useIntl();
   const { me } = useAnkhUser();
+  const front = useFrontProtocol();
+  // Whoever is only on Nostr follows them there, if they're there too.
+  const onNostr = useNostrLink(front === 'nostr' && !me ? identity : undefined);
   const { records, isLoaded } = useMyAnkhFollows();
   const { follow, unfollow, attempt } = useAnkhActions();
   const [busy, setBusy] = useState(false);
-  if (!me || me === identity) return null;
+  if (!front || me === identity) return null;
+  if (onNostr.link) return <FollowButton pubkey={onNostr.link.pubkey} className={className} />;
   const mine = records.find((e) => asFollow(e)?.subject === identity);
 
   const toggle = async () => {
@@ -126,12 +132,13 @@ export function AnkhFollowButton({ identity, className }: { identity: string; cl
   return (
     <FollowButtonView
       isFollowing={!!mine}
-      isPending={busy || !isLoaded}
+      isPending={busy || onNostr.isLoading || (!!me && !isLoaded)}
       className={className}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        void toggle();
+        if (me) void toggle();
+        else askForAnkh();
       }}
     />
   );

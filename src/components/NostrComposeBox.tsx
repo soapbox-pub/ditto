@@ -1,5 +1,5 @@
 import { profileName } from '@/lib/getDisplayName';
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 import * as nip19 from '@/lib/nip19';
@@ -7,7 +7,10 @@ import { useNostr } from '@nostrify/react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 
-import { useFindNostrCopy } from '@/ankh/hooks/useNostrCopies';
+import { useAnkhCopying, type PostedOnNostr } from '@/ankh/hooks/useAnkhCopying';
+import { useFindNostrVersion } from '@/ankh/hooks/useNostrCopies';
+import { newSlot } from '@/ankh/lib/compose';
+import { describeAnkhError } from '@/ankh/lib/errors';
 import { isRecord } from '@/ankh/lib/subject';
 
 import { AvatarInitial } from '@/components/AvatarInitial';
@@ -122,10 +125,12 @@ interface NostrComposeBoxProps extends ComposeLayoutProps {
   onSuccess?: () => void;
   replyTo?: NostrEvent | AnkhRecord | ExternalReplyRoot;
   quotedEvent?: NostrEvent;
+  /** Never copied to Ankh, as it wouldn't show there. */
+  onlyNostr?: boolean;
 }
 
 /** Ditto's composer, writing Nostr events. */
-export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: NostrComposeBoxProps) {
+export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, onlyNostr, ...layout }: NostrComposeBoxProps) {
   const { user, metadata, imeta: userImeta, event: userEvent, isLoading: isProfileLoading } = useCurrentUserProfile();
   const avatarShape = getAvatarShape(metadata);
   const userProfileUrl = useProfileUrl(user?.pubkey ?? '', metadata);
@@ -135,13 +140,15 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
     [userEvent?.content],
   );
   const { nostr } = useNostr();
-  const findCopy = useFindNostrCopy();
+  const findVersion = useFindNostrVersion();
   const scopeOf = async (target: NostrEvent | AnkhRecord | ExternalReplyRoot): Promise<ReplyScope> => {
     if (!isRecord(target)) return resolveReplyScope(target);
     // Whoever reads the same post on Nostr sees an answer to it only there.
-    const copy = await findCopy(target).catch(() => undefined);
-    return copy ? resolveReplyScope(copy) : resolveRecordScope(nostr, target);
+    const version = await findVersion(target).catch(() => undefined);
+    return version ? resolveReplyScope(version) : resolveRecordScope(nostr, target);
   };
+  const ankh = useAnkhCopying();
+  const copies = onlyNostr ? undefined : ankh.copies;
   const { mutateAsync: createEvent, isPending } = useNostrPublish();
   const { mutateAsync: postComment, isPending: isCommentPending } = usePostComment();
   const { mutateAsync: uploadFile } = useUploadFile();
@@ -161,7 +168,10 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
   const [webxdcUuids, setWebxdcUuids] = useState<Map<string, string>>(new Map());
   /** Maps .xdc URLs to extracted metadata (name + icon URL). */
   const [webxdcMetas, setWebxdcMetas] = useState<Map<string, WebxdcMeta>>(new Map());
+  /** The files themselves, by the same URLs, for a copy of the post on Ankh. */
+  const files = useRef<ReadonlyMap<string, File>>(new Map());
   const handleReset = useCallback(() => {
+    files.current = new Map();
     setUploadedFileGroups(new Map());
     setWebxdcUuids(new Map());
     setWebxdcMetas(new Map());
@@ -180,6 +190,22 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
       variant: 'destructive',
     });
   }, [intl, toast]);
+
+  /** Copies what was posted to Ankh. Nothing waits for it: the post is out, and stays that way if this fails. */
+  const copyToAnkh = (posted: PostedOnNostr): void => {
+    ankh.copy(posted).catch((error: unknown) => {
+      console.warn('Failed to copy a post to Ankh:', error);
+      toast({
+        title: intl.formatMessage({ id: 'compose.copy.failed', defaultMessage: 'Posted on Nostr, but not on Ankh' }),
+        description: describeAnkhError(intl, error),
+        action: (
+          <ToastAction altText={intl.formatMessage({ id: 'ankh.copy.retry', defaultMessage: 'Try again' })} onClick={() => copyToAnkh(posted)}>
+            <FormattedMessage id="ankh.copy.retry" defaultMessage="Try again" />
+          </ToastAction>
+        ),
+      });
+    });
+  };
 
   // Build a stable localStorage key based on compose context.
   // Different contexts (new post, reply, quote) each get their own draft slot.
@@ -299,6 +325,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
 
     // Store the full NIP-94 tags for later use in imeta
     setUploadedFileGroups((prev) => new Map(prev).set(url, tags));
+    files.current = new Map(files.current).set(url, uploadableFile);
 
     // For .xdc files, generate a UUID and extract manifest metadata
     if (isXdc) {
@@ -374,12 +401,13 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
       return false;
     }
 
+    let published: NostrEvent;
     try {
       if (replyTo) {
         // Every voice reply is a NIP-22 voice comment (kind 1244), whatever it
         // replies to — postComment handles the root scope, the rebroadcast,
         // and inserting it into the open thread.
-        await postComment({
+        published = await postComment({
           ...await scopeOf(replyTo),
           content: audioUrl,
           tags: [imetaTag],
@@ -387,7 +415,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
         });
       } else {
         // Root voice message (kind 1222)
-        await createEvent({
+        published = await createEvent({
           kind: 1222,
           content: audioUrl,
           tags: [imetaTag],
@@ -398,6 +426,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
       showPublishErrorToast(error);
       return false;
     }
+    if (copies) copyToAnkh({ event: published, text: '', files: new Map(), sensitive: false, replyTo, voice: recording, slot: newSlot() });
 
     notificationSuccess();
     toast({
@@ -428,6 +457,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
     if (!user) return false;
 
     let published: NostrEvent;
+    const text = canonicalizeLinks(content);
     /** The NIP-22 thread root, which isn't always the event being replied to. */
     let threadRoot: NostrEvent | URL | `#${string}` | undefined;
 
@@ -459,7 +489,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
         tags.push(['p', pk]);
       }
 
-      let finalContent = canonicalizeLinks(content);
+      let finalContent = text;
       if (quotedEvent) {
         const { uri, tag } = quoteOf(quotedEvent);
         tags.push(tag);
@@ -490,6 +520,7 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
       showPublishErrorToast(error);
       return false;
     }
+    if (copies) copyToAnkh({ event: published, text, files: files.current, sensitive: spoiler, replyTo, quoted: quotedEvent, slot: newSlot() });
 
     try {
       // Rebroadcast the quoted event alongside the new note (best-effort).
@@ -555,7 +586,10 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: 
     }
 
     notificationSuccess();
-    toast({ title: intl.formatMessage({ id: 'compose.toast.pollPublished', defaultMessage: 'Poll published!' }) });
+    toast({
+      title: intl.formatMessage({ id: 'compose.toast.pollPublished', defaultMessage: 'Poll published!' }),
+      description: copies ? intl.formatMessage({ id: 'compose.copy.noPolls', defaultMessage: "It's only on Nostr: polls aren't copied to Ankh." }) : undefined,
+    });
     return true;
   };
 

@@ -6,7 +6,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 
 import { AnkhReactionButton } from '@/ankh/components/AnkhReactionButton';
 import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
-import { useCopiedRecord } from '@/ankh/hooks/useNostrCopies';
+import { useAnkhVersion } from '@/ankh/hooks/useNostrCopies';
 import { ReactionButtonView } from '@/components/ReactionButtonView';
 import { RenderResolvedEmoji } from '@/components/CustomEmoji';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
@@ -30,12 +30,12 @@ interface ReactionButtonProps {
   filledHeart?: boolean;
 }
 
-/** Reacts to a Nostr event, as whichever account is in front. On Ankh, a copy's original is what's reacted to. */
+/** Reacts to a Nostr event, as whichever account is in front. An Ankh one reacts to the same post on Ankh, if it's there. */
 export function ReactionButton({ reactedEvent, ...view }: ReactionButtonProps) {
   const front = useFrontProtocol();
-  const original = useCopiedRecord(front === 'ankh' ? reactedEvent : undefined);
+  const version = useAnkhVersion(front === 'ankh' ? reactedEvent : undefined);
   return front === 'ankh'
-    ? <AnkhReactionButton to={original ?? reactedEvent} {...view} />
+    ? <AnkhReactionButton to={version ?? reactedEvent} {...view} />
     : <NostrReactionButton reactedEvent={reactedEvent} {...view} />;
 }
 

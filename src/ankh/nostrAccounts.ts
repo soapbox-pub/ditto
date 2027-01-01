@@ -8,10 +8,15 @@ const STORAGE_KEY = 'ankh:nostr-accounts';
 
 export interface NostrAccountOf {
   pubkey: string;
-  /** Whether what's posted on Ankh is copied to it. */
+  /** Whether what's posted on the network that's in front is copied to the other. */
   post: boolean;
   /** It's made from the Ankh account's secret, and Ditto logged in to it, so it goes when that account does. */
   derived?: boolean;
+  /**
+   * The Ankh profile says what this account's does, as of then: when that was
+   * published, in seconds. It's kept so until the Ankh one is changed by itself.
+   */
+  profileOf?: number;
 }
 
 type Accounts = Readonly<Record<string, NostrAccountOf>>;
@@ -41,6 +46,8 @@ function set(next: Accounts): void {
   accounts = next;
   for (const listener of listeners) listener();
 }
+
+export const nostrAccountOf = (identity: string): NostrAccountOf | undefined => accounts[identity];
 
 /** Sets the Nostr account of an Ankh one, or forgets it. */
 export function setNostrAccountOf(identity: string, account: NostrAccountOf | undefined): void {

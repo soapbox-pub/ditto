@@ -1,9 +1,10 @@
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useCallback, useMemo } from 'react';
 
-import { ankhFeedKey, type AnkhFeedItem, type useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
+import type { AnkhFeedItem, useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
 import { recordCopiedBy } from '@/ankh/lib/copies';
-import { mixByTime, mixByTurns, withoutCopies, type MixedItem } from '@/lib/mixedTimeline';
+import { tryUriOfEvent } from '@/ankh/lib/subject';
+import { mixByTime, mixByTurns, withoutCopies, type MixedItem, type Shown } from '@/lib/mixedTimeline';
 
 interface NostrSide<N> {
   items: readonly N[];
@@ -53,12 +54,13 @@ export function useMixedFeed<N>(
       { items: ankh.items, timeOf: ankhTime, keyOf: ankhKey, hasMore: ankhHasMore },
     ] as const;
     const all = order === 'time' ? mixByTime(...sides, keepNostr) : mixByTurns(...sides);
-    const originalOf = (item: N) => {
-      const event = eventOf(item);
-      const uri = event && recordCopiedBy(event);
-      return uri && ankhFeedKey(uri);
+    const shownBy = (i: MixedItem<N, AnkhFeedItem>): Shown => {
+      // Who reposted a copy is worth a row, wherever the original is.
+      if (i.protocol === 'ankh') return { uri: i.item.uri, original: i.item.reposts.length > 0 ? undefined : i.item.record?.source };
+      const event = eventOf(i.item);
+      return event ? { uri: tryUriOfEvent(event), original: recordCopiedBy(event) } : {};
     };
-    return { ...all, items: withoutCopies(all.items, originalOf) };
+    return { ...all, items: withoutCopies(all.items, shownBy) };
   }, [items, timeOf, keyOf, eventOf, hasNextPage, ankh.items, ankhHasMore, order, keepNostr]);
 
   const { next } = mixed;
