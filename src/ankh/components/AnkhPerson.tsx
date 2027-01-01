@@ -2,9 +2,9 @@
 
 import { useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
-import { useState, type ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 
-import { FollowButton, FollowButtonView } from '@/components/FollowButton';
+import { FollowButton, FollowButtonView, ProfileFollowButtonView } from '@/components/FollowButton';
 import { PersonRowView } from '@/components/PersonRow';
 import { HoverCardTrigger, ProfileHoverCardView } from '@/components/ProfileHoverCard';
 import { AvatarInitial } from '@/components/AvatarInitial';
@@ -97,7 +97,14 @@ export function AnkhAvatarLink({ identity, className }: { identity: string; clas
   );
 }
 
-export function AnkhFollowButton({ identity, className }: { identity: string; className?: string }) {
+interface AnkhFollowButtonProps {
+  identity: string;
+  className?: string;
+  /** Whether it's the one on their own page. */
+  onPage?: boolean;
+}
+
+export function AnkhFollowButton({ identity, className, onPage }: AnkhFollowButtonProps) {
   const intl = useIntl();
   const { me } = useAnkhUser();
   const front = useFrontProtocol();
@@ -106,8 +113,8 @@ export function AnkhFollowButton({ identity, className }: { identity: string; cl
   const { records, isLoaded } = useMyAnkhFollows();
   const { follow, unfollow, attempt } = useAnkhActions();
   const [busy, setBusy] = useState(false);
-  if (!front || me === identity) return null;
-  if (onNostr.link) return <FollowButton pubkey={onNostr.link.pubkey} className={className} />;
+  if (me === identity || (!front && !onPage)) return null;
+  if (onNostr.link) return <FollowButton pubkey={onNostr.link.pubkey} className={className} onPage={onPage} />;
   const mine = records.find((e) => asFollow(e)?.subject === identity);
 
   const toggle = async () => {
@@ -119,19 +126,17 @@ export function AnkhFollowButton({ identity, className }: { identity: string; cl
     toast({ title: mine ? intl.formatMessage({ id: 'followButton.unfollowed', defaultMessage: 'Unfollowed' }) : intl.formatMessage({ id: 'followButton.followed', defaultMessage: 'Followed' }) });
   };
 
-  return (
-    <FollowButtonView
-      isFollowing={!!mine}
-      isPending={busy || onNostr.isLoading || (!!me && !isLoaded)}
-      className={className}
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (me) void toggle();
-        else askForAnkh();
-      }}
-    />
-  );
+  const button = {
+    isFollowing: !!mine,
+    isPending: busy || onNostr.isLoading || (!!me && !isLoaded),
+    onClick: (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (me) void toggle();
+      else askForAnkh();
+    },
+  };
+  return onPage ? <ProfileFollowButtonView {...button} disabled={!front} /> : <FollowButtonView {...button} className={className} />;
 }
 
 interface AnkhPersonRowProps {

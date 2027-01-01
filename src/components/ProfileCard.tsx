@@ -9,6 +9,7 @@ import { CheckCircle2, Pencil, Plus, ImagePlus, SmilePlus, X as XIcon } from 'lu
 import { AvatarShapePicker } from '@/components/AvatarShapePicker';
 import { BioContent } from '@/components/BioContent';
 import { FallbackImage } from '@/components/FallbackImage';
+import { BannerGradient } from '@/components/ProfileHeader';
 import { cn } from '@/lib/utils';
 import { getNip05Domain, formatNip05Display } from '@/lib/nip05';
 import { useNip05Verify } from '@/hooks/useNip05Verify';
@@ -204,7 +205,7 @@ export function ProfileCard({
         {/* An <img> rather than a CSS background so a dead Blossom server can
             be detected and the banner walked to a mirror. */}
         <FallbackImage src={bannerUrl} imeta={imeta?.banner} gated={gated} className="absolute inset-0 size-full object-cover" />
-        {!metadata.banner && <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-primary/5" />}
+        {!metadata.banner && <BannerGradient />}
         {editable && !metadata.banner && (
           <div className="absolute inset-0 flex items-center justify-center">
             <Plus className="size-6 text-muted-foreground" strokeWidth={4} />

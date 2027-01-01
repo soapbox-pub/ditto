@@ -12,6 +12,7 @@ import { useNostr } from '@nostrify/react';
 import { HorizontalScroll } from '@/components/discovery/HorizontalScroll';
 import { ThemePhone } from '@/components/onboarding/ThemePhone';
 import { ArticleContent } from '@/components/ArticleContent';
+import { BannerGradient, HorizonBanner } from '@/components/ProfileHeader';
 import { FallbackImage } from '@/components/FallbackImage';
 import { Nip05Badge } from '@/components/Nip05Badge';
 import { NoteCard } from '@/components/NoteCard';
@@ -924,22 +925,17 @@ function PersonSheetBody({ pubkey, selected, onToggle }: { pubkey: string; selec
   return (
     <RouterIsland>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="planet-horizon-banner relative h-32">
-          <div className="planet-horizon bg-secondary">
-            <FallbackImage
-              src={metadata?.banner}
-              imeta={data?.imeta?.banner}
-              placeholder={null}
-              fadeIn
-              className="relative size-full object-cover"
-              decoding="async"
-              fallback={<div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-primary/5" />}
-            />
-          </div>
-          <svg className="planet-horizon-rim pointer-events-none" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 0Q50 2 100 0" fill="none" className="stroke-primary/45" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-          </svg>
-        </div>
+        <HorizonBanner className="h-32">
+          <FallbackImage
+            src={metadata?.banner}
+            imeta={data?.imeta?.banner}
+            placeholder={null}
+            fadeIn
+            className="relative size-full object-cover"
+            decoding="async"
+            fallback={<BannerGradient />}
+          />
+        </HorizonBanner>
 
         <div className="border-b border-border-subtle px-4 pb-4">
           <div className="relative mb-3 -mt-12 flex items-start justify-between">

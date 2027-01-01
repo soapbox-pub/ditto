@@ -59,12 +59,12 @@ export interface LayoutOptions {
    */
   hideBottomNav?: boolean;
   /**
-   * Pubkey of the profile the page shows. With `topBarTitleVisible`, the
-   * mobile top bar swaps its logo for this profile's avatar and name (once
-   * the page's own header has scrolled away).
+   * Pubkey or Ankh identity of the profile the page shows. With
+   * `topBarTitleVisible`, the mobile top bar swaps its logo for this
+   * profile's avatar and name (once the page's own header has scrolled away).
    */
-  topBarPubkey?: string;
-  /** Whether the mobile top bar shows the `topBarPubkey` profile instead of the logo. */
+  topBarPerson?: string;
+  /** Whether the mobile top bar shows the `topBarPerson` profile instead of the logo. */
   topBarTitleVisible?: boolean;
 }
 
@@ -73,7 +73,7 @@ const LAYOUT_KEYS: (keyof LayoutOptions)[] = [
   'showFAB', 'fabKind', 'fabHref', 'onFabClick', 'fabIcon',
   'wrapperClassName', 'rightSidebar', 'scrollContainer',
   'noOverscroll', 'noMaxWidth', 'hasSubHeader', 'noArcs',
-  'hideTopBar', 'hideBottomNav', 'topBarPubkey', 'topBarTitleVisible',
+  'hideTopBar', 'hideBottomNav', 'topBarPerson', 'topBarTitleVisible',
 ];
 
 /** Shallow-compare two LayoutOptions objects. */

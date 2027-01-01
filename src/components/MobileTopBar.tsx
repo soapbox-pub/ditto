@@ -1,6 +1,7 @@
-import { useCallback } from 'react';
+import { type ReactNode, useCallback } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useIntl } from 'react-intl';
+import { AnkhAvatar, useAnkhName } from '@/ankh/components/AnkhPerson';
 import { DittoLogo } from '@/components/DittoLogo';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { AvatarInitial } from '@/components/AvatarInitial';
@@ -16,16 +17,16 @@ interface MobileTopBarProps {
   onAvatarClick: () => void;
   /** When true, a SubHeaderBar with an arc follows immediately below — the bar is flat here to avoid doubling up. */
   hasSubHeader?: boolean;
-  /** Profile whose avatar and name can stand in for the logo (see `titleVisible`). */
-  titlePubkey?: string;
-  /** Show the `titlePubkey` profile in place of the logo. */
+  /** Pubkey or Ankh identity whose avatar and name can stand in for the logo (see `titleVisible`). */
+  titlePerson?: string;
+  /** Show the `titlePerson` profile in place of the logo. */
   titleVisible?: boolean;
 }
 
-export function MobileTopBar({ onAvatarClick, hasSubHeader, titlePubkey, titleVisible }: MobileTopBarProps) {
+export function MobileTopBar({ onAvatarClick, hasSubHeader, titlePerson, titleVisible }: MobileTopBarProps) {
   const location = useLocation();
   const arc = topBarArcPaths(hasSubHeader ? 1 : 0);
-  const showTitle = !!titlePubkey && !!titleVisible;
+  const showTitle = !!titlePerson && !!titleVisible;
 
   const handleLogoClick = useCallback((e: React.MouseEvent) => {
     if (location.pathname === '/') {
@@ -76,7 +77,9 @@ export function MobileTopBar({ onAvatarClick, hasSubHeader, titlePubkey, titleVi
             >
               <DittoLogo size={28} />
             </Link>
-            {titlePubkey && <TopBarTitle pubkey={titlePubkey} visible={showTitle} />}
+            {titlePerson && (titlePerson.startsWith('did:')
+              ? <AnkhTopBarTitle identity={titlePerson} visible={showTitle} />
+              : <NostrTopBarTitle pubkey={titlePerson} visible={showTitle} />)}
           </div>
 
           {/* Right: spacer for symmetry */}
@@ -88,12 +91,7 @@ export function MobileTopBar({ onAvatarClick, hasSubHeader, titlePubkey, titleVi
 }
 
 /** A profile's avatar and name, rising into the top bar; tapping it scrolls back to the top. */
-function TopBarTitle({ pubkey, visible }: { pubkey: string; visible: boolean }) {
-  const intl = useIntl();
-  const author = useAuthor(pubkey);
-  const metadata = author.data?.metadata;
-  const name = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-
+function TopBarTitle({ avatar, name, visible }: { avatar: ReactNode; name: ReactNode; visible: boolean }) {
   return (
     <button
       type="button"
@@ -106,15 +104,34 @@ function TopBarTitle({ pubkey, visible }: { pubkey: string; visible: boolean }) 
         !visible && 'opacity-0 translate-y-3 pointer-events-none',
       )}
     >
-      <Avatar shape={getAvatarShape(metadata)} className="size-6 shrink-0">
-        <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt="" />
-        <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
-          <AvatarInitial name={name} id={pubkey} />
-        </AvatarFallback>
-      </Avatar>
-      <span className="text-sm font-bold truncate">
-        {author.data?.event ? <EmojifiedText tags={author.data.event.tags}>{name}</EmojifiedText> : name}
-      </span>
+      {avatar}
+      <span className="text-sm font-bold truncate">{name}</span>
     </button>
   );
+}
+
+function NostrTopBarTitle({ pubkey, visible }: { pubkey: string; visible: boolean }) {
+  const intl = useIntl();
+  const author = useAuthor(pubkey);
+  const metadata = author.data?.metadata;
+  const name = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
+
+  return (
+    <TopBarTitle
+      visible={visible}
+      avatar={(
+        <Avatar shape={getAvatarShape(metadata)} className="size-6 shrink-0">
+          <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt="" />
+          <AvatarFallback className="bg-primary/20 text-primary text-[10px]">
+            <AvatarInitial name={name} id={pubkey} />
+          </AvatarFallback>
+        </Avatar>
+      )}
+      name={author.data?.event ? <EmojifiedText tags={author.data.event.tags}>{name}</EmojifiedText> : name}
+    />
+  );
+}
+
+function AnkhTopBarTitle({ identity, visible }: { identity: string; visible: boolean }) {
+  return <TopBarTitle visible={visible} avatar={<AnkhAvatar identity={identity} className="size-6 shrink-0 text-[10px]" />} name={useAnkhName(identity)} />;
 }

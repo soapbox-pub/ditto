@@ -90,16 +90,16 @@ export function keepPage(client: QueryClient, { records, included }: AnkhPage): 
  * be someone. It's empty as well if it's `blocked`, when nothing by them may be
  * shown either.
  */
-export function useAnkhProfile(identity: string | undefined): { profile: ProfileBody; record: AnkhRecord | undefined; blocked: boolean; isLoading: boolean } {
+export function useAnkhProfile(identity: string | undefined): { profile: ProfileBody; record: AnkhRecord | undefined; blocked: boolean; isLoading: boolean; hasFailed: boolean } {
   const relays = useAnkhRelays();
   const valid = !!identity && isIdentity(identity);
-  const { data, isLoading } = useQuery<AnkhRecord | null>({
+  const { data, isLoading, failureCount } = useQuery<AnkhRecord | null>({
     queryKey: profileKey(identity ?? ''),
     queryFn: async () => (await people(relays).get(identity!))?.profile ?? null,
     enabled: valid,
     staleTime: PROFILE_STALE_MS,
   });
-  return { ...readProfile(data), record: data ?? undefined, isLoading };
+  return { ...readProfile(data), record: data ?? undefined, isLoading, hasFailed: failureCount > 0 };
 }
 
 /** How someone's profile looks, if they chose that. */
@@ -158,7 +158,8 @@ export function useAnkhProfileFromHomes(identity: string) {
     staleTime: PROFILE_STALE_MS,
     retry: false,
   });
-  return { ...profile, isLoading: profile.isLoading || elsewhere.isLoading };
+  // While relays don't answer, their page says so, so it isn't kept waiting for a name.
+  return { ...profile, isLoading: (profile.isLoading || elsewhere.isLoading) && !profile.hasFailed };
 }
 
 /**

@@ -238,7 +238,7 @@
   }
 
   /* Profile banner. Pull to refresh (--ptr-*, see PullToRefresh) stretches
-     it and blurs it; scrolling (--profile-scroll, 0–1, set by ProfilePage)
+     it and blurs it; scrolling (--profile-scroll, 0–1, set by useProfileHeader)
      lets it drift, blur and dim while the avatar shrinks, as on phones. */
   .profile-banner {
     height: calc(9rem + var(--ptr-pull, 0px));
@@ -269,7 +269,7 @@
     /* Where the browser can, the scroll drives these itself. Setting
        --profile-scroll from script read the scroll position every frame,
        forcing a layout, and restyled the whole page it's set on. The range
-       is ProfilePage's PROFILE_SCROLL_RANGE_PX. */
+       is SCROLL_RANGE_PX in useProfileHeader. */
     @supports (animation-timeline: scroll()) {
       .profile-scroll-linked .profile-banner-scroll {
         animation: profile-banner-scroll linear both;

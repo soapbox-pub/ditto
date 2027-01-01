@@ -24,7 +24,7 @@ export function ExternalIdentityLinks({ identities, website, className }: Extern
   if (identities.length === 0 && !website) return null;
 
   return (
-    <ul className={cn('flex flex-wrap items-center gap-x-4 gap-y-1', className)}>
+    <ProfileLinks className={className}>
       {website && (
         <ProfileLink
           url={website}
@@ -47,8 +47,12 @@ export function ExternalIdentityLinks({ identities, website, className }: Extern
           />
         );
       })}
-    </ul>
+    </ProfileLinks>
   );
+}
+
+export function ProfileLinks({ className, children }: { className?: string; children: ReactNode }) {
+  return <ul className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden', className)}>{children}</ul>;
 }
 
 interface ProfileLinkProps {
@@ -58,7 +62,8 @@ interface ProfileLinkProps {
   fallback: ReactNode;
 }
 
-function ProfileLink({ url, label, title, fallback }: ProfileLinkProps) {
+/** One of someone's pages elsewhere, in a list of them. */
+export function ProfileLink({ url, label, title, fallback }: ProfileLinkProps) {
   return (
     <li className="min-w-0 max-w-full">
       <a

@@ -1,5 +1,5 @@
 import { profileName } from '@/lib/getDisplayName';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { defineMessages, FormattedMessage, useIntl, type IntlShape } from 'react-intl';
 import { useInView } from '@/hooks/useInView';
@@ -7,7 +7,7 @@ import { useNostr } from '@nostrify/react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import * as nip19 from '@/lib/nip19';
-import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, QrCode, Loader2, Trash2, RotateCcw, MessageSquare, Heart, Mail, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
+import { Zap, Link2, Share2, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, QrCode, Loader2, Trash2, RotateCcw, MessageSquare, Heart, Mail, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
 
 import { LazyFeedItem } from '@/components/LazyFeedItem';
 import { AvatarInitial } from '@/components/AvatarInitial';
@@ -22,9 +22,13 @@ import { parseBadgeDefinition, pickBadgeImage } from '@/lib/parseBadgeDefinition
 import { getAvatarShape } from '@/lib/avatarShape';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { PeopleDialogView } from '@/components/PeopleDialog';
 import { PersonRow } from '@/components/PersonRow';
+import {
+  BannerGradient, FollowsYou, ProfileBanner, ProfileEditButton, ProfileHeaderSkeleton, ProfileInfoSkeleton, ProfileMenuHeaderView, ProfileMenuView, ProfileMoreButton,
+  ProfileName, ProfileStat, ProfileStats, ProfileTopRow,
+} from '@/components/ProfileHeader';
+import { ProfileFollowButtonView } from '@/components/FollowButton';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { ProfileRightSidebar } from '@/components/ProfileRightSidebar';
 import { ExternalIdentityLinks } from '@/components/ExternalIdentityLinks';
@@ -53,6 +57,7 @@ import { useMuteList } from '@/hooks/useMuteList';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useProfileFeed, useProfileLikes as useProfileLikesInfinite, useTabFeed, filterByTab } from '@/hooks/useProfileFeed';
 import type { ProfileTab as CoreProfileTab } from '@/hooks/useProfileFeed';
+import { useProfileHeader } from '@/hooks/useProfileHeader';
 import { useProfileMedia } from '@/hooks/useProfileMedia';
 import { MediaCollage, MediaCollageSkeleton } from '@/components/MediaCollage';
 import { useProfileSupplementary } from '@/hooks/useProfileData';
@@ -103,7 +108,6 @@ import { ProfileTabEditModal } from '@/components/ProfileTabEditModal';
 import { useResolveTabFilter } from '@/hooks/useResolveTabFilter';
 import type { ProfileTab, ProfileTabsData, TabFilter, TabVarDef } from '@/lib/profileTabsEvent';
 import { loadBundledFont } from '@/lib/fonts';
-import { formatNumber } from '@/lib/formatNumber';
 import { NoTabsEmptyState } from '@/components/NoTabsEmptyState';
 import { ProfileTabBar, type ProfileTabItem } from '@/components/ProfileTabBar';
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
@@ -116,7 +120,6 @@ import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import { parseWalletField } from '@/lib/walletFields';
 import { WalletField } from '@/components/WalletField';
 import { themeEventToConfig } from '@/lib/themeEvent';
-import { PageUnderlayContext } from '@/contexts/PageUnderlayContext';
 import { parseAddr } from '@/lib/parseAddr';
 import { impactLight, impactMedium } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
@@ -316,177 +319,161 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
 
   return (
   <>
-    <AdaptiveDialog open={open} onOpenChange={onOpenChange}>
-      <AdaptiveDialogContent
-        className="max-w-md max-h-[85dvh] p-0 rounded-2xl [&>button]:hidden"
-        overlayScrollbar
-        aria-describedby={undefined}
-      >
-        <AdaptiveDialogTitle className="sr-only">
-          <FormattedMessage id="profile.menu.title" defaultMessage="Profile options" />
-        </AdaptiveDialogTitle>
-
-        {/* Who the menu is about, its banner flush with the sheet's top and
-            sides like the post menu's post preview. */}
-        <div className="pb-4">
-          <ProfileMenuHeader pubkey={pubkey} displayName={displayName} />
-        </div>
-
-        {/* Quick actions — the most-used things you do to a profile, as round buttons. */}
-        <QuickActions>
+    <ProfileMenuView open={open} onOpenChange={onOpenChange} header={<ProfileMenuHeader pubkey={pubkey} displayName={displayName} />}>
+      {/* Quick actions — the most-used things you do to a profile, as round buttons. */}
+      <QuickActions>
+        <QuickAction
+          icon={<Link2 className="size-5" />}
+          label={intl.formatMessage({ id: 'profile.menu.copyLinkShort', defaultMessage: 'Copy link' })}
+          ariaLabel={intl.formatMessage({ id: 'profile.menu.copyLink', defaultMessage: 'Copy profile link' })}
+          onClick={handleCopyLink}
+        />
+        {canShare() && (
           <QuickAction
-            icon={<Link2 className="size-5" />}
-            label={intl.formatMessage({ id: 'profile.menu.copyLinkShort', defaultMessage: 'Copy link' })}
-            ariaLabel={intl.formatMessage({ id: 'profile.menu.copyLink', defaultMessage: 'Copy profile link' })}
-            onClick={handleCopyLink}
+            icon={<Share2 className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.share', defaultMessage: 'Share' })}
+            onClick={handleShare}
           />
-          {canShare() && (
-            <QuickAction
-              icon={<Share2 className="size-5" />}
-              label={intl.formatMessage({ id: 'profile.menu.share', defaultMessage: 'Share' })}
-              onClick={handleShare}
-            />
-          )}
-          {isOwnProfile && (
-            <QuickAction
-              icon={<QrCode className="size-5" />}
-              label={intl.formatMessage({ id: 'profile.menu.qrCode', defaultMessage: 'QR code' })}
-              ariaLabel={intl.formatMessage({ id: 'profile.shareFollowLink', defaultMessage: 'Share follow link' })}
-              onClick={handleFollowQR}
-            />
-          )}
-          {user && !isOwnProfile && (
-            <QuickAction
-              icon={<Mail className="size-5" />}
-              label={intl.formatMessage({ id: 'letters.write', defaultMessage: 'Write a letter' })}
-              onClick={handleWriteLetter}
-            />
-          )}
-          {!isOwnProfile && (
-            <QuickAction
-              icon={<ArmadaIcon className="size-5" />}
-              label={intl.formatMessage({ id: 'profile.menu.messageShort', defaultMessage: 'Message' })}
-              ariaLabel={intl.formatMessage({ id: 'profile.menu.messageOnArmada', defaultMessage: 'Message on Armada' })}
-              onClick={handleMessageOnArmada}
-            />
-          )}
-        </QuickActions>
-
-        {/* Everything here is about this one profile, so the rows sit in one
-            unlabelled group; only mute and report are set apart below it. */}
-        <MenuDivider />
-
-        <div className="py-1">
-          {/* Lists are Nostr's, so someone with only an Ankh account has none. */}
-          {(user || !me) && (
-            <MenuItem
-              icon={<ListPlus className="size-5" />}
-              label={intl.formatMessage({ id: 'profile.menu.addToList', defaultMessage: 'Add to list' })}
-              onClick={handleAddToList}
-            />
-          )}
-          <MenuItem
-            icon={isInSidebar ? <Trash2 className="size-5" /> : <PanelLeft className="size-5" />}
-            label={isInSidebar
-              ? intl.formatMessage({ id: 'profile.menu.removeFromSidebar', defaultMessage: 'Remove from sidebar' })
-              : intl.formatMessage({ id: 'profile.menu.addToSidebar', defaultMessage: 'Add to sidebar' })}
-            onClick={handleToggleSidebar}
-          />
-          {/* Top 8 (kind 18678). Shown even when the Top 8 is full — hiding the
-              row would leave no explanation for why; the failed add toasts
-              "your Top 8 is full" and points at the Top 8 page instead. */}
-          {user && !isOwnProfile && (
-            <MenuItem
-              icon={<Crown className="size-5" />}
-              label={inTop8
-                ? intl.formatMessage({ id: 'profile.menu.removeFromTop8', defaultMessage: 'Remove from Top 8' })
-                : intl.formatMessage({ id: 'profile.menu.addToTop8', defaultMessage: 'Add to Top 8' })}
-              onClick={handleToggleTop8}
-            />
-          )}
-          {/* Love List (kind 15683). */}
-          {showLove && (
-            <MenuItem
-              icon={loved ? <HeartMinus className="size-5" /> : <HeartPlus className="size-5" />}
-              label={loved
-                ? intl.formatMessage({ id: 'profile.menu.removeFromLoveList', defaultMessage: 'Remove from Love List' })
-                : intl.formatMessage({ id: 'profile.menu.addToLoveList', defaultMessage: 'Add to Love List' })}
-              onClick={handleToggleLove}
-            />
-          )}
-          {showZap && (
-            <MenuItem
-              icon={<Zap className="size-5" />}
-              label={intl.formatMessage({ id: 'profile.menu.zap', defaultMessage: 'Zap' })}
-              onClick={handleZap}
-            />
-          )}
-          {user && !isOwnProfile && (
-            <MenuItem
-              icon={<Award className="size-5" />}
-              label={intl.formatMessage({ id: 'profile.menu.awardBadge', defaultMessage: 'Award badge' })}
-              onClick={handleGiveBadge}
-            />
-          )}
-          {isOwnProfile && (
-            <MenuItem
-              icon={<RotateCcw className="size-5" />}
-              label={intl.formatMessage({ id: 'profile.menu.recovery', defaultMessage: 'Profile recovery' })}
-              onClick={handleRecovery}
-            />
-          )}
-        </div>
-
-        {!isOwnProfile && (
-          <>
-            <MenuDivider />
-            <div className="py-1">
-              <MenuItem
-                icon={<VolumeX className="size-5" />}
-                label={userMuted
-                  ? intl.formatMessage({ id: 'profile.menu.unmute', defaultMessage: 'Unmute @{name}' }, { name: displayName })
-                  : intl.formatMessage({ id: 'profile.menu.mute', defaultMessage: 'Mute @{name}' }, { name: displayName })}
-                onClick={handleMuteUser}
-              />
-              <MenuItem
-                icon={<Flag className="size-5" />}
-                label={intl.formatMessage({ id: 'profile.menu.report', defaultMessage: 'Report @{name}' }, { name: displayName })}
-                onClick={handleReport}
-                destructive
-              />
-            </div>
-          </>
         )}
-
-        <MenuDivider />
-
-        {/* Advanced — the raw key and event, folded away until asked for. */}
-        <MenuAdvanced
-          label={<FormattedMessage id="profile.menu.advanced" defaultMessage="Advanced" />}
-          open={advancedOpen}
-          onOpenChange={setAdvancedOpen}
-        >
-          <MenuItem
-            icon={<ClipboardCopy className="size-5" />}
-            label={intl.formatMessage({ id: 'profile.menu.copyPubkey', defaultMessage: 'Copy public key' })}
-            onClick={handleCopyPubkey}
+        {isOwnProfile && (
+          <QuickAction
+            icon={<QrCode className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.qrCode', defaultMessage: 'QR code' })}
+            ariaLabel={intl.formatMessage({ id: 'profile.shareFollowLink', defaultMessage: 'Share follow link' })}
+            onClick={handleFollowQR}
           />
-          {authorEvent && (
+        )}
+        {user && !isOwnProfile && (
+          <QuickAction
+            icon={<Mail className="size-5" />}
+            label={intl.formatMessage({ id: 'letters.write', defaultMessage: 'Write a letter' })}
+            onClick={handleWriteLetter}
+          />
+        )}
+        {!isOwnProfile && (
+          <QuickAction
+            icon={<ArmadaIcon className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.messageShort', defaultMessage: 'Message' })}
+            ariaLabel={intl.formatMessage({ id: 'profile.menu.messageOnArmada', defaultMessage: 'Message on Armada' })}
+            onClick={handleMessageOnArmada}
+          />
+        )}
+      </QuickActions>
+
+      {/* Everything here is about this one profile, so the rows sit in one
+          unlabelled group; only mute and report are set apart below it. */}
+      <MenuDivider />
+
+      <div className="py-1">
+        {/* Lists are Nostr's, so someone with only an Ankh account has none. */}
+        {(user || !me) && (
+          <MenuItem
+            icon={<ListPlus className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.addToList', defaultMessage: 'Add to list' })}
+            onClick={handleAddToList}
+          />
+        )}
+        <MenuItem
+          icon={isInSidebar ? <Trash2 className="size-5" /> : <PanelLeft className="size-5" />}
+          label={isInSidebar
+            ? intl.formatMessage({ id: 'profile.menu.removeFromSidebar', defaultMessage: 'Remove from sidebar' })
+            : intl.formatMessage({ id: 'profile.menu.addToSidebar', defaultMessage: 'Add to sidebar' })}
+          onClick={handleToggleSidebar}
+        />
+        {/* Top 8 (kind 18678). Shown even when the Top 8 is full — hiding the
+            row would leave no explanation for why; the failed add toasts
+            "your Top 8 is full" and points at the Top 8 page instead. */}
+        {user && !isOwnProfile && (
+          <MenuItem
+            icon={<Crown className="size-5" />}
+            label={inTop8
+              ? intl.formatMessage({ id: 'profile.menu.removeFromTop8', defaultMessage: 'Remove from Top 8' })
+              : intl.formatMessage({ id: 'profile.menu.addToTop8', defaultMessage: 'Add to Top 8' })}
+            onClick={handleToggleTop8}
+          />
+        )}
+        {/* Love List (kind 15683). */}
+        {showLove && (
+          <MenuItem
+            icon={loved ? <HeartMinus className="size-5" /> : <HeartPlus className="size-5" />}
+            label={loved
+              ? intl.formatMessage({ id: 'profile.menu.removeFromLoveList', defaultMessage: 'Remove from Love List' })
+              : intl.formatMessage({ id: 'profile.menu.addToLoveList', defaultMessage: 'Add to Love List' })}
+            onClick={handleToggleLove}
+          />
+        )}
+        {showZap && (
+          <MenuItem
+            icon={<Zap className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.zap', defaultMessage: 'Zap' })}
+            onClick={handleZap}
+          />
+        )}
+        {user && !isOwnProfile && (
+          <MenuItem
+            icon={<Award className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.awardBadge', defaultMessage: 'Award badge' })}
+            onClick={handleGiveBadge}
+          />
+        )}
+        {isOwnProfile && (
+          <MenuItem
+            icon={<RotateCcw className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.recovery', defaultMessage: 'Profile recovery' })}
+            onClick={handleRecovery}
+          />
+        )}
+      </div>
+
+      {!isOwnProfile && (
+        <>
+          <MenuDivider />
+          <div className="py-1">
             <MenuItem
-              icon={<FileJson className="size-5" />}
-              label={intl.formatMessage({ id: 'profile.menu.viewJson', defaultMessage: 'View Event JSON' })}
-              onClick={handleViewEventJson}
+              icon={<VolumeX className="size-5" />}
+              label={userMuted
+                ? intl.formatMessage({ id: 'profile.menu.unmute', defaultMessage: 'Unmute @{name}' }, { name: displayName })
+                : intl.formatMessage({ id: 'profile.menu.mute', defaultMessage: 'Mute @{name}' }, { name: displayName })}
+              onClick={handleMuteUser}
             />
-          )}
-        </MenuAdvanced>
+            <MenuItem
+              icon={<Flag className="size-5" />}
+              label={intl.formatMessage({ id: 'profile.menu.report', defaultMessage: 'Report @{name}' }, { name: displayName })}
+              onClick={handleReport}
+              destructive
+            />
+          </div>
+        </>
+      )}
 
-        <MenuDivider />
+      <MenuDivider />
 
-        <MenuCloseButton onClick={close}>
-          <FormattedMessage id="widgets.common.close" defaultMessage="Close" />
-        </MenuCloseButton>
-      </AdaptiveDialogContent>
-    </AdaptiveDialog>
+      {/* Advanced — the raw key and event, folded away until asked for. */}
+      <MenuAdvanced
+        label={<FormattedMessage id="profile.menu.advanced" defaultMessage="Advanced" />}
+        open={advancedOpen}
+        onOpenChange={setAdvancedOpen}
+      >
+        <MenuItem
+          icon={<ClipboardCopy className="size-5" />}
+          label={intl.formatMessage({ id: 'profile.menu.copyPubkey', defaultMessage: 'Copy public key' })}
+          onClick={handleCopyPubkey}
+        />
+        {authorEvent && (
+          <MenuItem
+            icon={<FileJson className="size-5" />}
+            label={intl.formatMessage({ id: 'profile.menu.viewJson', defaultMessage: 'View Event JSON' })}
+            onClick={handleViewEventJson}
+          />
+        )}
+      </MenuAdvanced>
+
+      <MenuDivider />
+
+      <MenuCloseButton onClick={close}>
+        <FormattedMessage id="widgets.common.close" defaultMessage="Close" />
+      </MenuCloseButton>
+    </ProfileMenuView>
 
     <ReportDialog pubkey={pubkey} open={reportOpen} onOpenChange={setReportOpen} />
 
@@ -538,58 +525,39 @@ function ProfileMoreMenu({ pubkey, displayName, open, onOpenChange, isOwnProfile
   );
 }
 
-/**
- * The profile menu's header: who it's about, laid out like the top of their
- * profile page — the horizon banner running to the sheet's top and sides,
- * with their avatar over its curve and their name below.
- */
+/** The profile menu's header: who it's about. */
 function ProfileMenuHeader({ pubkey, displayName }: { pubkey: string; displayName: string }) {
   const author = useAuthor(pubkey);
   const metadata = author.data?.metadata;
   const authorEvent = author.data?.event;
   const banner = sanitizeUrl(metadata?.banner);
-  const gradient = <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-primary/5" />;
 
   return (
-    <div>
-      <div className="planet-horizon-banner relative h-24">
-        <div className="planet-horizon bg-secondary">
-          {banner ? (
-            <FallbackImage
-              src={banner}
-              imeta={author.data?.imeta?.banner}
-              placeholder={null}
-              fadeIn
-              className="relative size-full object-cover"
-              decoding="async"
-              fallback={gradient}
-            />
-          ) : gradient}
-        </div>
-        <svg className="planet-horizon-rim pointer-events-none" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0Q50 2 100 0" fill="none" className="stroke-primary/45" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-        </svg>
-      </div>
-
-      <div className="relative -mt-10 px-4">
-        {author.isLoading ? (
-          <Skeleton className="size-16 rounded-full border-4 border-background" />
-        ) : (
-          <Avatar shape={getAvatarShape(metadata)} className="size-16 border-4 border-background">
-            <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt="" />
-            <AvatarFallback className="bg-primary/20 text-lg text-primary"><AvatarInitial name={displayName} id={pubkey} /></AvatarFallback>
-          </Avatar>
-        )}
-        <div className="mt-2 flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-lg font-bold">
-            {authorEvent ? <EmojifiedText tags={authorEvent.tags}>{displayName}</EmojifiedText> : displayName}
-          </span>
-          {metadata?.nip05 && (
-            <VerifiedNip05Text nip05={metadata.nip05} pubkey={pubkey} className="truncate text-sm text-muted-foreground" />
-          )}
-        </div>
-      </div>
-    </div>
+    <ProfileMenuHeaderView
+      banner={banner && (
+        <FallbackImage
+          src={banner}
+          imeta={author.data?.imeta?.banner}
+          placeholder={null}
+          fadeIn
+          className="relative size-full object-cover"
+          decoding="async"
+          fallback={<BannerGradient />}
+        />
+      )}
+      avatar={author.isLoading ? (
+        <Skeleton className="size-16 rounded-full border-4 border-background" />
+      ) : (
+        <Avatar shape={getAvatarShape(metadata)} className="size-16 border-4 border-background">
+          <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt="" />
+          <AvatarFallback className="bg-primary/20 text-lg text-primary"><AvatarInitial name={displayName} id={pubkey} /></AvatarFallback>
+        </Avatar>
+      )}
+      name={authorEvent ? <EmojifiedText tags={authorEvent.tags}>{displayName}</EmojifiedText> : displayName}
+      address={metadata?.nip05 && (
+        <VerifiedNip05Text nip05={metadata.nip05} pubkey={pubkey} className="truncate text-sm text-muted-foreground" />
+      )}
+    />
   );
 }
 
@@ -809,15 +777,6 @@ export function ProfileImageLightbox({ imageUrl, imeta, onClose }: { imageUrl: s
 
 const FOLLOWERS_PAGE_SIZE = 20;
 
-/** Scroll distance (px) over which the profile header settles into its scrolled state. */
-const PROFILE_SCROLL_RANGE_PX = 120;
-
-/** Whether CSS can drive the scroll-linked header itself (see index.css). */
-const SCROLL_TIMELINES = typeof CSS !== 'undefined' && CSS.supports?.('animation-timeline: scroll()') === true;
-
-/** How long the banner takes to spring back after a pull (the `.ptr-follow` transition). */
-const PULL_SPRING_BACK_MS = 450;
-
 interface FollowersPage {
   pubkeys: string[];
   oldestTimestamp: number | undefined;
@@ -1035,21 +994,7 @@ export function ProfilePage() {
   if (!bodyMounted) {
     return (
       <main className="flex-1 min-w-0 relative">
-        <div className="planet-horizon-banner profile-banner relative">
-          <div className="planet-horizon bg-secondary">
-            <Skeleton className="w-full h-full rounded-none" />
-          </div>
-        </div>
-        <div className="px-4 pb-4">
-          <div className="relative -mt-12 md:-mt-16 mb-3">
-            <Skeleton className="size-24 md:size-32 rounded-full border-4 border-background" />
-          </div>
-          <div className="space-y-2">
-            <Skeleton className="h-6 w-40" />
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-4 w-64" />
-          </div>
-        </div>
+        <ProfileHeaderSkeleton />
       </main>
     );
   }
@@ -1388,8 +1333,6 @@ function ProfilePageInner() {
   const applyProfileTheme = !profileBlocked && (showCustomProfileThemes || isOwnProfile);
   const { setActiveTheme, clearActiveTheme, isPending: isPublishingTheme } = usePublishTheme();
   usePaintedProfileTheme(profileThemeConfig, { enabled: applyProfileTheme, settled: profileThemeQuery.isFetched });
-  const inUnderlay = useContext(PageUnderlayContext);
-
   const pinnedIds = useMemo(() => supplementary?.pinnedIds ?? [], [supplementary?.pinnedIds]);
 
   const { data: pinnedEvents = [], isLoading: pinnedEventsLoading } = useQuery({
@@ -1612,25 +1555,7 @@ function ProfilePageInner() {
     });
   }, [queryClient, pubkey]);
 
-  // A pull to refresh lands on the feed: once the refresh is in (and the
-  // banner has sprung back), the page glides down to the tabs. Unless the
-  // user has scrolled off in the meantime.
-  const tabsAnchorRef = useRef<HTMLDivElement>(null);
-  const handlePullRefresh = useCallback(async () => {
-    await Promise.all([
-      handleRefresh(),
-      new Promise((resolve) => setTimeout(resolve, PULL_SPRING_BACK_MS)),
-    ]);
-    const anchor = tabsAnchorRef.current;
-    if (!anchor || window.scrollY > 0) return;
-    // Scrolling down slides the top bar away, so the tabs stick just under the
-    // device's safe area (the top bar's top padding), not under the bar.
-    const topBar = document.querySelector('.push-transition-top-bar');
-    const safeAreaTop = topBar ? parseFloat(getComputedStyle(topBar).paddingTop) || 0 : 0;
-    const top = window.scrollY + anchor.getBoundingClientRect().top - safeAreaTop;
-    const reduceMotion = prefersReducedMotion();
-    window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
-  }, [handleRefresh]);
+  const header = useProfileHeader(handleRefresh);
 
   const openWallCompose = useCallback(() => setWallComposeOpen(true), []);
 
@@ -1639,59 +1564,13 @@ function ProfilePageInner() {
     setSidebarMediaUrl(url);
   }, [intl, selectTab]);
 
-  // Scroll-linked header: the banner drifts and blurs and the avatar shrinks
-  // as the page scrolls. Browsers with scroll-driven animations do it in CSS
-  // (`.profile-scroll-linked`); elsewhere CSS reads --profile-scroll, 0–1
-  // (see index.css), written per frame without re-rendering the page.
-  const mainRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (inUnderlay || SCROLL_TIMELINES) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const progress = Math.min(Math.max(window.scrollY / PROFILE_SCROLL_RANGE_PX, 0), 1);
-      // On the two elements that read it, not the page: a custom property
-      // changed on <main> restyles everything under it, every frame.
-      mainRef.current?.querySelectorAll<HTMLElement>('.profile-banner-scroll, .profile-avatar-shrink')
-        .forEach((el) => el.style.setProperty('--profile-scroll', progress.toFixed(3)));
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [inUnderlay]);
-
-  // Once the name scrolls up under the top bar, the top bar shows it instead.
-  const [nameEl, setNameEl] = useState<HTMLElement | null>(null);
-  const [nameScrolledAway, setNameScrolledAway] = useState(false);
-  useEffect(() => {
-    if (!nameEl || typeof IntersectionObserver === 'undefined') return;
-    // Measured, not assumed: the bar's height includes the device's safe area.
-    const topBar = document.querySelector('.push-transition-top-bar');
-    const clearance = Math.round(topBar?.getBoundingClientRect().bottom ?? 0);
-    const observer = new IntersectionObserver(
-      ([entry]) => setNameScrolledAway(!entry.isIntersecting && entry.boundingClientRect.top < clearance),
-      { rootMargin: `${-clearance}px 0px 0px 0px` },
-    );
-    observer.observe(nameEl);
-    return () => {
-      observer.disconnect();
-      setNameScrolledAway(false);
-    };
-  }, [nameEl]);
-
   useLayoutOptions(pubkey && !profileBlocked ? {
     rightSidebar: <ProfileRightSidebar fields={fields} pubkey={pubkey} onMediaClick={handleSidebarMediaClick} />,
     showFAB: !(activeTab === 'wall' && !profileFollowsMe),
     onFabClick: activeTab === 'wall' ? openWallCompose : undefined,
     hasSubHeader: true,
-    topBarPubkey: pubkey,
-    topBarTitleVisible: nameScrolledAway,
+    topBarPerson: pubkey,
+    topBarTitleVisible: header.isNameAway,
   } : {});
 
   if (!pubkey) {
@@ -1699,16 +1578,7 @@ function ProfilePageInner() {
     if (isNip05Param && nip05Loading) {
       return (
         <main className="flex-1 min-w-0">
-          <div className="planet-horizon-banner profile-banner relative">
-            <div className="planet-horizon bg-secondary animate-pulse" />
-          </div>
-          <div className="px-4 pb-4">
-            <div className="flex justify-between items-start -mt-12 md:-mt-16 mb-3">
-              <Skeleton className="size-24 md:size-32 rounded-full border-4 border-background" />
-            </div>
-            <Skeleton className="h-6 w-40 mt-2" />
-            <Skeleton className="h-4 w-56 mt-2" />
-          </div>
+          <ProfileHeaderSkeleton />
         </main>
       );
     }
@@ -1751,7 +1621,7 @@ function ProfilePageInner() {
   }
 
   return (
-    <main ref={mainRef} className={cn('flex-1 min-w-0 relative', !inUnderlay && 'profile-scroll-linked')}>
+    <main ref={header.pageRef} className={cn('flex-1 min-w-0 relative', header.pageClass)}>
       {/* Love List celebration — hearts rain down over the top of the profile
           when this profile is added to the Love List. Anchored to the top
           third of the page so the sprinkle covers the header. */}
@@ -1769,205 +1639,125 @@ function ProfilePageInner() {
           <BirthdayRain />
         </div>
       )}
-      <PullToRefresh onRefresh={handlePullRefresh} indicator="none">
-        {/* Banner — the sky above the profile's planet horizon. Pulling down
-            to refresh stretches it and blurs it; it clears as the refresh lands. */}
-          <div className="planet-horizon-banner profile-banner ptr-follow relative">
-            <div className="planet-horizon bg-secondary">
-              <div className="profile-banner-scroll absolute inset-0">
-                <div className="profile-banner-pull ptr-follow absolute inset-0">
-                  {author.isLoading ? (
-                    <Skeleton className="w-full h-full rounded-none" />
-                  ) : (
-                    <>
-                    {isValidBlurhash(bannerImeta?.blurhash) && (
-                      <BlurhashPlaceholder hash={bannerImeta.blurhash} className="absolute inset-0" />
-                    )}
-                    <FallbackImage
-                      src={metadata?.banner}
-                      imeta={bannerImeta}
-                      placeholder={null}
-                      fadeIn
-                      className="relative w-full h-full object-cover cursor-pointer"
-                      onClick={() => setLightboxImage(metadata!.banner!)}
-                      decoding="async"
-                      fallback={<div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-primary/5" />}
-                    />
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-            <svg className="planet-horizon-rim pointer-events-none" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M0 0Q50 2 100 0" fill="none" className="stroke-primary/45" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-            </svg>
-            {/* Pull-to-refresh spinner, over the stretched banner */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 top-mobile-bar flex items-center justify-center sidebar:hidden" aria-hidden="true">
-              <div
-                className="ptr-follow flex items-center justify-center size-9 rounded-full bg-background/70 backdrop-blur-sm shadow-sm"
-                style={{
-                  opacity: 'var(--ptr-progress)',
-                  transform: 'scale(calc(0.5 + var(--ptr-progress) * 0.5)) rotate(calc(var(--ptr-progress) * 270deg))',
-                }}
-              >
-                <Loader2 className="size-4 text-primary group-data-[ptr=refreshing]/ptr:animate-spin" />
-              </div>
-            </div>
+      <PullToRefresh onRefresh={header.onPull} indicator="none">
+          <ProfileBanner
+            over={(
+              <>
+                {isOwnProfile ? (
+                  <OwnProfileTheme
+                    published={profileThemeConfig}
+                    onPublish={(themeConfig) => setActiveTheme({ themeConfig }).then(() => true, () => false)}
+                    onRemove={() => clearActiveTheme().then(() => true, () => false)}
+                    isPending={isPublishingTheme}
+                  />
+                ) : profileThemeConfig && (
+                  <VisitedProfileTheme name={displayName} theme={profileThemeConfig} />
+                )}
 
-            {isOwnProfile ? (
-              <OwnProfileTheme
-                published={profileThemeConfig}
-                onPublish={(themeConfig) => setActiveTheme({ themeConfig }).then(() => true, () => false)}
-                onRemove={() => clearActiveTheme().then(() => true, () => false)}
-                isPending={isPublishingTheme}
-              />
-            ) : profileThemeConfig && (
-              <VisitedProfileTheme name={displayName} theme={profileThemeConfig} />
+                {/* Wish happy birthday — top left of the banner (someone else's birthday only),
+                    clear of the theme button in the top right and the status bubble and
+                    avatar along the bottom edge. */}
+                {!isOwnProfile && birthdayNpub && (
+                  <Button
+                    variant="outline"
+                    className="absolute top-3 left-3 z-10 max-w-[calc(100%-4.5rem)] rounded-full font-bold backdrop-blur-sm border-amber-400/60 bg-background/70 text-amber-700 can-hover:bg-background/85 can-hover:text-amber-800 dark:text-amber-400 dark:can-hover:text-amber-300"
+                    onClick={() => setBirthdayComposeOpen(true)}
+                    disabled={!front}
+                    title={front ? undefined : intl.formatMessage({ id: 'profile.birthday.loginHint', defaultMessage: 'Log in to wish a happy birthday' })}
+                    aria-label={intl.formatMessage({ id: 'profile.birthday.wish', defaultMessage: 'Wish {name} a Happy Birthday!' }, { name: displayName })}
+                  >
+                    <Cake className="size-4 mr-2 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      <FormattedMessage id="profile.birthday.wish" defaultMessage="Wish {name} a Happy Birthday!" values={{ name: displayName }} />
+                    </span>
+                  </Button>
+                )}
+              </>
             )}
-
-            {/* Wish happy birthday — top left of the banner (someone else's birthday only),
-                clear of the theme button in the top right and the status bubble and
-                avatar along the bottom edge. */}
-            {!isOwnProfile && birthdayNpub && (
-              <Button
-                variant="outline"
-                className="absolute top-3 left-3 z-10 max-w-[calc(100%-4.5rem)] rounded-full font-bold backdrop-blur-sm border-amber-400/60 bg-background/70 text-amber-700 can-hover:bg-background/85 can-hover:text-amber-800 dark:text-amber-400 dark:can-hover:text-amber-300"
-                onClick={() => setBirthdayComposeOpen(true)}
-                disabled={!front}
-                title={front ? undefined : intl.formatMessage({ id: 'profile.birthday.loginHint', defaultMessage: 'Log in to wish a happy birthday' })}
-                aria-label={intl.formatMessage({ id: 'profile.birthday.wish', defaultMessage: 'Wish {name} a Happy Birthday!' }, { name: displayName })}
-              >
-                <Cake className="size-4 mr-2 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  <FormattedMessage id="profile.birthday.wish" defaultMessage="Wish {name} a Happy Birthday!" values={{ name: displayName }} />
-                </span>
-              </Button>
+          >
+            {author.isLoading ? (
+              <Skeleton className="w-full h-full rounded-none" />
+            ) : (
+              <>
+                {isValidBlurhash(bannerImeta?.blurhash) && (
+                  <BlurhashPlaceholder hash={bannerImeta.blurhash} className="absolute inset-0" />
+                )}
+                <FallbackImage
+                  src={metadata?.banner}
+                  imeta={bannerImeta}
+                  placeholder={null}
+                  fadeIn
+                  className="relative w-full h-full object-cover cursor-pointer"
+                  onClick={() => setLightboxImage(metadata!.banner!)}
+                  decoding="async"
+                  fallback={<BannerGradient />}
+                />
+              </>
             )}
-          </div>
+          </ProfileBanner>
 
           {/* Profile info */}
           <div className="@container px-4 pb-4">
           {author.isLoading ? (
-            <>
-              <div className="flex justify-between items-start -mt-12 md:-mt-16 mb-3">
-                <Skeleton className="size-24 md:size-32 rounded-full border-4 border-background" />
-              </div>
-              <div className="space-y-2">
-                <Skeleton className="h-6 w-40" />
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className="h-4 w-full mt-2" />
-                <Skeleton className="h-4 w-3/4" />
-              </div>
-            </>
+            <ProfileInfoSkeleton />
           ) : (
             <div className={cn(sawProfileSkeleton && 'motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300')}>
-              <div className="flex justify-between items-start -mt-12 md:-mt-16 mb-3">
-                <div className="relative">
-                  {/* Shrinks towards its bottom-left corner as the page scrolls */}
-                  <div className="profile-avatar-shrink relative">
-                    <button
-                      className="focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full"
-                      onClick={() => metadata?.picture && setLightboxImage(metadata.picture)}
-                      disabled={!metadata?.picture}
-                    >
-                      <Avatar shape={avatarShape} outlined className={cn('size-24 md:size-32', metadata?.picture && 'cursor-pointer')}>
-                        <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} loading="eager" />
-                        <AvatarFallback className="bg-primary/20 text-primary text-2xl md:text-3xl">
-                          <AvatarInitial name={displayName} id={pubkey} />
-                        </AvatarFallback>
-                      </Avatar>
-                    </button>
-
-                    {/* Birthday party hat — perched on the avatar's head,
-                        tilted like it was pulled on in a hurry. */}
-                    {isBirthday && (
-                      <div className="pointer-events-none absolute -top-5 right-0 md:-top-7 md:right-1 z-10 rotate-[18deg]">
-                        <PartyHat className="size-12 md:size-16 drop-shadow-md" />
-                      </div>
-                    )}
+              <ProfileTopRow
+                avatar={(
+                  <Avatar shape={avatarShape} outlined className={cn('size-24 md:size-32', metadata?.picture && 'cursor-pointer')}>
+                    <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} loading="eager" />
+                    <AvatarFallback className="bg-primary/20 text-primary text-2xl md:text-3xl">
+                      <AvatarInitial name={displayName} id={pubkey} />
+                    </AvatarFallback>
+                  </Avatar>
+                )}
+                onOpenAvatar={metadata?.picture ? () => setLightboxImage(metadata.picture!) : undefined}
+                // Birthday party hat — perched on the avatar's head,
+                // tilted like it was pulled on in a hurry.
+                hat={isBirthday && (
+                  <div className="pointer-events-none absolute -top-5 right-0 md:-top-7 md:right-1 z-10 rotate-[18deg]">
+                    <PartyHat className="size-12 md:size-16 drop-shadow-md" />
                   </div>
-
-                  {/* NIP-38 */}
-                  {feedSettings.showUserStatuses !== false && profileStatus.status && (
-                    <StatusBubble><NostrStatus status={profileStatus.status} url={profileStatus.url} tags={profileStatus.tags} /></StatusBubble>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 mt-14 md:mt-20">
-                  {/* More menu */}
+                )}
+                // NIP-38
+                status={feedSettings.showUserStatuses !== false && profileStatus.status && (
+                  <StatusBubble><NostrStatus status={profileStatus.status} url={profileStatus.url} tags={profileStatus.tags} /></StatusBubble>
+                )}
+              >
+                <ProfileMoreButton onClick={() => setMoreMenuOpen(true)} />
+                {/* NIP-5A root site, if they've published one */}
+                <ProfileNsiteButton pubkey={pubkey} displayName={displayName} />
+                {/* Follow QR code button (own profile only) */}
+                {isOwnProfile && (
                   <Button
                     variant="outline"
                     size="icon"
                     className="rounded-full size-10"
-                    onClick={() => setMoreMenuOpen(true)}
-                    title={intl.formatMessage({ id: 'profile.moreOptions', defaultMessage: 'More options' })}
+                    title={intl.formatMessage({ id: 'profile.shareFollowLink', defaultMessage: 'Share follow link' })}
+                    onClick={() => setFollowQROpen(true)}
                   >
-                    <MoreHorizontal className="size-5" />
+                    <QrCode className="size-5" />
                   </Button>
-                  {/* NIP-5A root site, if they've published one */}
-                  <ProfileNsiteButton pubkey={pubkey} displayName={displayName} />
-                  {/* Follow QR code button (own profile only) */}
-                  {isOwnProfile && (
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      className="rounded-full size-10"
-                      title={intl.formatMessage({ id: 'profile.shareFollowLink', defaultMessage: 'Share follow link' })}
-                      onClick={() => setFollowQROpen(true)}
-                    >
-                      <QrCode className="size-5" />
-                    </Button>
-                  )}
-                  {isOwnProfile ? (
-                    <Link to="/settings/profile">
-                      <Button variant="outline" className="rounded-full font-bold">
-                        <FormattedMessage id="profile.editProfile" defaultMessage="Edit profile" />
-                      </Button>
-                    </Link>
-                  ) : (
-                    <Button
-                      className={cn(
-                        'relative rounded-full font-bold motion-safe:active:scale-95',
-                        isFollowing && 'bg-transparent border border-border text-foreground can-hover:bg-destructive/10 can-hover:text-destructive can-hover:border-destructive/50',
-                      )}
-                      variant={isFollowing ? 'outline' : 'default'}
-                      onClick={handleToggleFollow}
-                      disabled={followPending || !front}
-                    >
-                      {/* The label holds the button's width while the spinner shows */}
-                      <span className={cn(followPending && 'invisible')}>
-                        {isFollowing ? (
-                          <FormattedMessage id="profile.unfollow" defaultMessage="Unfollow" />
-                        ) : (
-                          <FormattedMessage id="profile.follow" defaultMessage="Follow" />
-                        )}
-                      </span>
-                      {followPending && <Loader2 className="absolute size-4 animate-spin" aria-hidden="true" />}
-                    </Button>
-                  )}
-                </div>
-              </div>
+                )}
+                {isOwnProfile
+                  ? <ProfileEditButton to="/settings/profile" />
+                  : <ProfileFollowButtonView isFollowing={isFollowing} isPending={followPending} disabled={!front} onClick={handleToggleFollow} />}
+              </ProfileTopRow>
 
-              <div className="flex items-center gap-2 min-w-0">
-                <h2
-                  ref={setNameEl}
-                  className="text-xl font-bold truncate"
-                  style={applyProfileTheme && profileThemeConfig ? { fontFamily: 'var(--title-font-family)' } : undefined}
-                >
-                  {metadataEvent ? (
-                    <EmojifiedText tags={metadataEvent.tags}>{displayName}</EmojifiedText>
-                  ) : displayName}
-                </h2>
-                {lovesYou ? (
+              <ProfileName
+                nameRef={header.nameRef}
+                isThemed={applyProfileTheme && !!profileThemeConfig}
+                note={lovesYou ? (
                   <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-pink-500/10 px-2 py-0.5 text-xs font-medium text-pink-600 dark:text-pink-400">
                     <Heart className="size-3 fill-current" aria-hidden="true" />
                     <FormattedMessage id="profile.lovesYou" defaultMessage="Loves you" />
                   </span>
-                ) : !isOwnProfile && profileFollowsMe ? (
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    <FormattedMessage id="profile.followsYou" defaultMessage="Follows you" />
-                  </span>
-                ) : null}
-              </div>
+                ) : !isOwnProfile && profileFollowsMe && <FollowsYou />}
+              >
+                {metadataEvent ? (
+                  <EmojifiedText tags={metadataEvent.tags}>{displayName}</EmojifiedText>
+                ) : displayName}
+              </ProfileName>
               {metadata?.nip05 && (
                 <Nip05Badge nip05={metadata.nip05} pubkey={pubkey ?? ''} className="text-sm text-muted-foreground" />
               )}
@@ -1980,44 +1770,29 @@ function ProfilePageInner() {
                 className="mt-1"
               />
 
-               {/* Followers / Following / Loved counts */}
-               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2">
-                {followersCount > 0 && (
-                  <button
-                    className="flex items-center gap-1 hover:opacity-80 transition-opacity"
-                    onClick={() => setFollowersModalOpen(true)}
-                    title={intl.formatMessage({ id: 'profile.stats.followersTitle', defaultMessage: '{count} followers' }, { count: followersCount })}
-                  >
-                    <span className="text-sm font-bold tabular-nums text-primary">{formatNumber(followersCount)}</span>
-                    <span className="text-sm text-muted-foreground">
-                      <FormattedMessage id="profile.stats.followers" defaultMessage="followers" />
-                    </span>
-                  </button>
-                )}
-                {profileFollowing && profileFollowing.count > 0 && pubkey && (
-                  <Link
-                    to={`/${nip19.naddrEncode({ kind: 3, pubkey, identifier: '' })}`}
-                    className="flex items-center gap-1 hover:opacity-80 transition-opacity"
-                    title={intl.formatMessage({ id: 'profile.stats.followingTitle', defaultMessage: '{count} following' }, { count: profileFollowing.count })}
-                  >
-                    <span className="text-sm font-bold tabular-nums text-primary">{formatNumber(profileFollowing.count)}</span>
-                    <span className="text-sm text-muted-foreground">
-                      <FormattedMessage id="profile.stats.following" defaultMessage="following" />
-                    </span>
-                  </Link>
-                )}
-                {lovedCount > 0 && pubkey && (
-                  <Link
-                    to={`/${nip19.naddrEncode({ kind: LOVE_LIST_KIND, pubkey, identifier: '' })}`}
-                    className="flex items-center gap-1 hover:opacity-80 transition-opacity"
-                    title={intl.formatMessage({ id: 'profile.stats.lovedTitle', defaultMessage: '{count} loved' }, { count: lovedCount })}
-                  >
-                    <span className="text-sm font-bold tabular-nums text-primary">{formatNumber(lovedCount)}</span>
-                    <span className="text-sm text-muted-foreground">
-                      <FormattedMessage id="profile.stats.loved" defaultMessage="loved" />
-                    </span>
-                  </Link>
-                )}
+              {/* Followers / Following / Loved counts */}
+              <ProfileStats>
+                <ProfileStat
+                  count={followersCount}
+                  title={intl.formatMessage({ id: 'profile.stats.followersTitle', defaultMessage: '{count} followers' }, { count: followersCount })}
+                  onClick={() => setFollowersModalOpen(true)}
+                >
+                  <FormattedMessage id="profile.stats.followers" defaultMessage="{count, plural, one {follower} other {followers}}" values={{ count: followersCount }} />
+                </ProfileStat>
+                <ProfileStat
+                  count={profileFollowing.count}
+                  title={intl.formatMessage({ id: 'profile.stats.followingTitle', defaultMessage: '{count} following' }, { count: profileFollowing.count })}
+                  to={`/${nip19.naddrEncode({ kind: 3, pubkey, identifier: '' })}`}
+                >
+                  <FormattedMessage id="profile.stats.following" defaultMessage="following" />
+                </ProfileStat>
+                <ProfileStat
+                  count={lovedCount}
+                  title={intl.formatMessage({ id: 'profile.stats.lovedTitle', defaultMessage: '{count} loved' }, { count: lovedCount })}
+                  to={`/${nip19.naddrEncode({ kind: LOVE_LIST_KIND, pubkey, identifier: '' })}`}
+                >
+                  <FormattedMessage id="profile.stats.loved" defaultMessage="loved" />
+                </ProfileStat>
                 {/* Top 8 (kind 18678). The grid itself lives in the right
                     sidebar on desktop and inline below on mobile, so this is a
                     plain link rather than another count. */}
@@ -2035,7 +1810,7 @@ function ProfilePageInner() {
                 )}
                 {/* Posting streak (kind 13473), seeded by useProfileSupplementary */}
                 {pubkey && <StreakBadge pubkey={pubkey} fetch={false} />}
-              </div>
+              </ProfileStats>
               {isOwnProfile && pubkey && <StreakAtRisk pubkey={pubkey} className="mt-2" />}
 
               {metadata?.about && (
@@ -2138,7 +1913,7 @@ function ProfilePageInner() {
         )}
 
         {/* Tabs */}
-        <div ref={tabsAnchorRef} aria-hidden="true" />
+        <div ref={header.tabsRef} aria-hidden="true" />
         {/* Hidden, not left out, until the header above it has its real
             height: a profile's bio, fields and badges make it several times
             the skeleton's, and everything painted below shifted down. */}
