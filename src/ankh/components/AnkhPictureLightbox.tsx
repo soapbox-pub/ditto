@@ -25,7 +25,7 @@ export function AnkhPictureLightbox({ picture, filename, onClose }: AnkhPictureL
     try {
       const blob = await engine.file({ url, cid, size, type, ...(secret ? { secret } : {}) });
       const ext = EXT_BY_MIME[type];
-      await downloadBinaryFile(ext ? `.` : filename, new Uint8Array(await blob.arrayBuffer()));
+      await downloadBinaryFile(ext ? `${filename}.${ext}` : filename, new Uint8Array(await blob.arrayBuffer()));
     } catch {
       toast({ title: intl.formatMessage({ id: 'ankh.media.failed', defaultMessage: 'This file could not be loaded.' }), variant: 'destructive' });
     }
