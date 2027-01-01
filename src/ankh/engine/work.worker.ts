@@ -1,6 +1,6 @@
 // One of the threads that work.ts shares proof of work out to.
 
-import { mine } from '@ankh/ref/work';
+import { mine } from '@ankh-protocol/ankh/work';
 
 import type { WorkShare } from './work';
 

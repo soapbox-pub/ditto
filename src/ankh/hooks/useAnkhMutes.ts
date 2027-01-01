@@ -1,8 +1,8 @@
 // Whom and what the reader muted (upstream's kinds/mute.md). Only they and
 // their relays know, so it's asked for as them.
 
-import { MUTE_KIND } from '@ankh/ref/kinds';
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { MUTE_KIND } from '@ankh-protocol/ankh/kinds';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 

@@ -9,7 +9,7 @@
 // `KindPreview.tsx` from `PlannedDrawing.tsx`, and its definition, if it isn't upstream's, to `definitions.ts`.
 // Until then nobody has records of one that's Ditto's, so it may still change.
 
-import { ENCRYPTION_KEY_DEFINITION, kindOf, WRAP_DEFINITION, type Definition } from '@ankh/ref/kinds';
+import { ENCRYPTION_KEY_DEFINITION, kindOf, WRAP_DEFINITION, type Definition } from '@ankh-protocol/ankh/kinds';
 
 import badgeAward from './definitions/badge-award.json';
 import badge from './definitions/badge.json';

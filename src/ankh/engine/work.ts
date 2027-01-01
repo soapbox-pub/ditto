@@ -1,6 +1,6 @@
 // Proof of work for relays, on as many threads as it's worth.
 
-import { mine, type Bits, type Proof, type Proofs, withProof, workOf } from '@ankh/ref/work';
+import { mine, type Bits, type Proof, type Proofs, withProof, workOf } from '@ankh-protocol/ankh/work';
 
 /** Work of fewer bits takes less time than starting threads. */
 const WORTH_THREADS: Bits = { hashwx: 18 };

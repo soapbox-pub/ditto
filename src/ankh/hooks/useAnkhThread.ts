@@ -1,7 +1,7 @@
 // The conversation under a record, or under something of another protocol.
 
-import { COMMENT_KIND } from '@ankh/ref/kinds';
-import type { AnkhRecord } from '@ankh/ref/record';
+import { COMMENT_KIND } from '@ankh-protocol/ankh/kinds';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';

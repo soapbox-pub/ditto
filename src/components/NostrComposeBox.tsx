@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import * as nip19 from '@/lib/nip19';
 import { useNostr } from '@nostrify/react';
 import type { NostrEvent } from '@nostrify/nostrify';
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 
 import { useFindNostrCopy } from '@/ankh/hooks/useNostrCopies';
 import { isRecord } from '@/ankh/lib/subject';

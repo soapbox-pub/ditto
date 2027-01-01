@@ -2,8 +2,8 @@
 // `/` and what follows `ankh:` in a URI (spec 02 §5), which starts with a DID,
 // as no other path does.
 
-import { formatLink, parseAddress, parseLink, parseRecordUri } from '@ankh/ref/address';
-import { isIdentity } from '@ankh/ref/algs';
+import { formatLink, parseAddress, parseLink, parseRecordUri } from '@ankh-protocol/ankh/address';
+import { isIdentity } from '@ankh-protocol/ankh/algs';
 
 const ROOT = '/';
 /** Where these pages were at first. Links to them there have been posted, so they redirect. */

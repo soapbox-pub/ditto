@@ -1,4 +1,4 @@
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { asComment, timeOf } from '@/ankh/lib/bodies';

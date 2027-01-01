@@ -1,7 +1,7 @@
 // What was said on Nostr about Ankh records, which it names by their URIs
 // (NIP-22 comments on NIP-73 identifiers).
 
-import type { AnkhRecord } from '@ankh/ref/record';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useMemo } from 'react';
 
 import { useComments } from '@/hooks/useComments';

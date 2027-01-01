@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 
 import { AnkhQuote } from '@/ankh/components/AnkhRecordCard';
 import { isRecord } from '@/ankh/lib/subject';

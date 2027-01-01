@@ -1,12 +1,12 @@
 // What only an account's root signs: key records and erasures. A signature takes
 // seconds, or a minute on a slow phone, so it's made on a thread of its own.
 
-import { signer } from '@ankh/ref/algs';
-import { keySeeds } from '@ankh/ref/derive';
-import { ERASURE_KIND } from '@ankh/ref/kinds';
-import type { Filter } from '@ankh/ref/query';
-import { createKeyRecord, createRecord, type AnkhRecord } from '@ankh/ref/record';
-import { parseSecret } from '@ankh/ref/seed';
+import { signer } from '@ankh-protocol/ankh/algs';
+import { keySeeds } from '@ankh-protocol/ankh/derive';
+import { ERASURE_KIND } from '@ankh-protocol/ankh/kinds';
+import type { Filter } from '@ankh-protocol/ankh/query';
+import { createKeyRecord, createRecord, type AnkhRecord } from '@ankh-protocol/ankh/record';
+import { parseSecret } from '@ankh-protocol/ankh/seed';
 
 export type RootTask =
   /** A version of the record of a signing key. */

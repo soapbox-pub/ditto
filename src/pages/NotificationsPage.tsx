@@ -26,7 +26,7 @@ import { AnkhNotificationRow } from '@/ankh/components/AnkhNotificationRow';
 import { useAnkhNotifications } from '@/ankh/hooks/useAnkhNotifications';
 import { mixByTime } from '@/lib/mixedTimeline';
 import { recordCopiedBy } from '@/ankh/lib/copies';
-import { uriOf } from '@ankh/ref/record';
+import { uriOf } from '@ankh-protocol/ankh/record';
 import { useNotifications, type GroupedNotificationItem, type NotificationItem } from '@/hooks/useNotifications';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useNotificationFlood } from '@/hooks/useNotificationFlood';

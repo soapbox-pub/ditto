@@ -1,9 +1,9 @@
 // A record's plain text, with what its facets mark (upstream's
 // kinds/fields.md#facets): mentions, links, topics, custom emoji and styles.
 
-import { isIdentity } from '@ankh/ref/algs';
-import { facetsOf, type Facet } from '@ankh/ref/facets';
-import type { Body } from '@ankh/ref/record';
+import { isIdentity } from '@ankh-protocol/ankh/algs';
+import { facetsOf, type Facet } from '@ankh-protocol/ankh/facets';
+import type { Body } from '@ankh-protocol/ankh/record';
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 

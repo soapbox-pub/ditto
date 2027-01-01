@@ -1,4 +1,4 @@
-import type { Body } from '@ankh/ref/record';
+import type { Body } from '@ankh-protocol/ankh/record';
 
 import { StatusEditorView, type StatusEditorProps } from '@/components/UserStatus';
 

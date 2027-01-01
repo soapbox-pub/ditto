@@ -1,6 +1,6 @@
 // What's above an answer in its thread, on whichever network each of it is.
 
-import type { AnkhRecord } from '@ankh/ref/record';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 
 import { ExternalContentPreview, ProfilePreview } from '@/components/ExternalContentHeader';
 import { NoteCard } from '@/components/NoteCard';

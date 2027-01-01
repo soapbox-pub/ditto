@@ -2,8 +2,8 @@
 // size in pixels and a ThumbHash (upstream's kinds/media.md). Drawing one again
 // also leaves out what the camera added, such as where it was taken.
 
-import { b64u } from '@ankh/ref/codec';
-import { MAX_AVATAR_BYTES, MAX_IMAGE_BYTES } from '@ankh/ref/kinds';
+import { b64u } from '@ankh-protocol/ankh/codec';
+import { MAX_AVATAR_BYTES, MAX_IMAGE_BYTES } from '@ankh-protocol/ankh/kinds';
 import { rgbaToThumbHash } from 'thumbhash';
 
 export interface PreparedImage {

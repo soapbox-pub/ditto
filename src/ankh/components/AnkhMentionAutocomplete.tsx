@@ -1,4 +1,4 @@
-import type { AnkhRecord } from '@ankh/ref/record';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import * as nip19 from '@/lib/nip19';
 import { useMemo, useState } from 'react';

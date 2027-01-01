@@ -1,9 +1,9 @@
 // Whom someone follows by Ankh records: people on Ankh, and on Nostr.
 
-import { isIdentity } from '@ankh/ref/algs';
-import { FOLLOW_KIND } from '@ankh/ref/kinds';
-import type { Filter } from '@ankh/ref/query';
-import type { AnkhRecord } from '@ankh/ref/record';
+import { isIdentity } from '@ankh-protocol/ankh/algs';
+import { FOLLOW_KIND } from '@ankh-protocol/ankh/kinds';
+import type { Filter } from '@ankh-protocol/ankh/query';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 

@@ -1,7 +1,7 @@
 // The Ankh accounts logged in on this device. They are kept apart from Nostr's
 // logins: neither knows of the other, and either may be there alone.
 
-import { SIGNING_KEY_KIND } from '@ankh/ref/kinds';
+import { SIGNING_KEY_KIND } from '@ankh-protocol/ankh/kinds';
 import { useSyncExternalStore } from 'react';
 
 import { secureStorage } from '@/lib/secureStorage';

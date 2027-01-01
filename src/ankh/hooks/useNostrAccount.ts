@@ -1,7 +1,7 @@
 // The Nostr account that goes with the Ankh account in use: linking it, and
 // copying to it what's posted on Ankh.
 
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { NSecSigner, type NostrEvent, type NostrSigner } from '@nostrify/nostrify';
 import { useNostr } from '@nostrify/react';
 import { NLogin, useNostrLogin } from '@nostrify/react/login';

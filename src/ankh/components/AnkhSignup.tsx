@@ -1,6 +1,6 @@
 // Joining Ditto with an Ankh account: a theme, who you are, your secret.
 
-import { PROFILE_KIND } from '@ankh/ref/kinds';
+import { PROFILE_KIND } from '@ankh-protocol/ankh/kinds';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';

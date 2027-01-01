@@ -1,7 +1,7 @@
 // The post menu, for Ankh records. It's laid out as Nostr's (`NoteMoreMenu`),
 // less what Ankh has no way to do.
 
-import { isAddressable, uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { isAddressable, uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { AtSign, Bell, BellOff, Copy, FileJson, Flag, Link, Pencil, Share2, StickyNote, Trash2, VolumeX } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';

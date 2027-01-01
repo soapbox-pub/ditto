@@ -1,7 +1,7 @@
 // The kinds of Ankh record that Ditto uses or is to use, and a page about each with its whole
 // definition: enough for another app to read and write the same.
 
-import { slotFrom, type Definition, type Type } from '@ankh/ref/kinds';
+import { slotFrom, type Definition, type Type } from '@ankh-protocol/ankh/kinds';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Check, Copy, FileJson } from 'lucide-react';
 import { useState, type ReactNode } from 'react';

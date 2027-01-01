@@ -1,6 +1,6 @@
 // Relays' URLs (spec 07 §1.1): an origin and `/`, with nothing after it.
 
-import { isRelayUrl } from '@ankh/ref/address';
+import { isRelayUrl } from '@ankh-protocol/ankh/address';
 
 /** Is this the URL of a relay that anyone can use? One on this machine or at a `.onion` address may be `http`, which a web app can't use. */
 export const isRelayForAll = (x: unknown): x is string => isRelayUrl(x) && x.startsWith('https:');

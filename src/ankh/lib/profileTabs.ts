@@ -1,10 +1,10 @@
 // The tabs of a profile: each is a small feed (`kinds/definitions/profile-tabs.json`).
 
-import { isIdentity } from '@ankh/ref/algs';
-import { cidOf } from '@ankh/ref/codec';
-import { COMMENT_KIND, DELETION_KIND, POST_KIND, REPOST_KIND } from '@ankh/ref/kinds';
-import type { Filter } from '@ankh/ref/query';
-import { uriOf, type AnkhRecord, type Body } from '@ankh/ref/record';
+import { isIdentity } from '@ankh-protocol/ankh/algs';
+import { cidOf } from '@ankh-protocol/ankh/codec';
+import { COMMENT_KIND, DELETION_KIND, POST_KIND, REPOST_KIND } from '@ankh-protocol/ankh/kinds';
+import type { Filter } from '@ankh-protocol/ankh/query';
+import { uriOf, type AnkhRecord, type Body } from '@ankh-protocol/ankh/record';
 
 import { engine } from '../engine';
 import { ARTICLE_KIND, HIGHLIGHT_KIND, PROFILE_TABS_KIND } from '../kinds/definitions';

@@ -1,7 +1,7 @@
 // All the kinds that the pages under /ankh/kinds are about: those Ditto uses, and
 // those it's to use for what it does on Nostr. Only those pages load this.
 
-import { kindOf, standardKinds } from '@ankh/ref/kinds';
+import { kindOf, standardKinds } from '@ankh-protocol/ankh/kinds';
 
 import { PLANNED, type PlannedName } from './planned';
 import { ENTRIES, type Entry, type KindGroup, type UsedName } from './registry';

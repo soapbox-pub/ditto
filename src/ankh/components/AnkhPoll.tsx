@@ -1,4 +1,4 @@
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';

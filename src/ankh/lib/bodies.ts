@@ -4,9 +4,9 @@
 
 import {
   COMMENT_KIND, FOLLOW_KIND, POST_KIND, PROFILE_KIND, REACTION_KIND, REPOST_KIND,
-} from '@ankh/ref/kinds';
-import type { Facet } from '@ankh/ref/facets';
-import type { AnkhRecord } from '@ankh/ref/record';
+} from '@ankh-protocol/ankh/kinds';
+import type { Facet } from '@ankh-protocol/ankh/facets';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 
 import type { FileRef } from '../engine/types';
 import { ARTICLE_KIND, knownKinds, POLL_KIND, PROFILE_TABS_KIND, PROFILE_THEME_KIND, USER_STATUS_KIND } from '../kinds/definitions';

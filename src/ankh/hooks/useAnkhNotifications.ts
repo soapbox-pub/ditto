@@ -1,9 +1,9 @@
 // What happened to the reader on Ankh (upstream's docs/feeds.md#notifications):
 // what mentions them, whatever its kind, and follows of them.
 
-import { FOLLOW_KIND } from '@ankh/ref/kinds';
-import type { Filter } from '@ankh/ref/query';
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { FOLLOW_KIND } from '@ankh-protocol/ankh/kinds';
+import type { Filter } from '@ankh-protocol/ankh/query';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 

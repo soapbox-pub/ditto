@@ -2,7 +2,7 @@
 
 import {
   COMMENT_KIND, POST_KIND, REPOST_KIND,
-} from '@ankh/ref/kinds';
+} from '@ankh-protocol/ankh/kinds';
 import { useQuery } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';

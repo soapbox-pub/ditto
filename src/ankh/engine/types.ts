@@ -1,6 +1,6 @@
-import type { Filter } from '@ankh/ref/query';
-import type { AnkhRecord, Body } from '@ankh/ref/record';
-import type { ConnectionState } from '@ankh/ref/connections';
+import type { Filter } from '@ankh-protocol/ankh/query';
+import type { AnkhRecord, Body } from '@ankh-protocol/ankh/record';
+import type { ConnectionState } from '@ankh-protocol/ankh/connections';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 /** An Ankh query, as relays take it (spec 08). */

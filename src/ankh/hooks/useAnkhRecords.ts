@@ -1,10 +1,10 @@
 // Single records and their authors' profiles, asked for in batches, and the
 // cache that feeds fill with what came along with them.
 
-import { isIdentity } from '@ankh/ref/algs';
-import { COMMENT_KIND, PROFILE_KIND, REACTION_KIND, REPOST_KIND } from '@ankh/ref/kinds';
-import type { Filter } from '@ankh/ref/query';
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { isIdentity } from '@ankh-protocol/ankh/algs';
+import { COMMENT_KIND, PROFILE_KIND, REACTION_KIND, REPOST_KIND } from '@ankh-protocol/ankh/kinds';
+import type { Filter } from '@ankh-protocol/ankh/query';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { engine } from '../engine';

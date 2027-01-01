@@ -2,10 +2,10 @@
 // checked once, and kept without its signature, which is most of its 12 KB and
 // needs no checking again.
 
-import { currentOf } from '@ankh/ref/backend';
-import { keyRecordIsValid, type KeyState } from '@ankh/ref/keys';
-import { SIGNING_KEY_DEFINITION, SIGNING_KEY_KIND } from '@ankh/ref/kinds';
-import { allowOf, issuedKey, revocationOf, sinceOf, untilOf, type AnkhRecord } from '@ankh/ref/record';
+import { currentOf } from '@ankh-protocol/ankh/backend';
+import { keyRecordIsValid, type KeyState } from '@ankh-protocol/ankh/keys';
+import { SIGNING_KEY_DEFINITION, SIGNING_KEY_KIND } from '@ankh-protocol/ankh/kinds';
+import { allowOf, issuedKey, revocationOf, sinceOf, untilOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 
 /** How long a key record is used before asking again whether it was revoked. */
 const FRESH_MS = 6 * 60 * 60 * 1000;

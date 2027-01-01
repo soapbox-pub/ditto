@@ -1,4 +1,4 @@
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 
 import { useExternalTally } from '@/hooks/useExternalReactions';
 import { useEventStats } from '@/hooks/useTrending';

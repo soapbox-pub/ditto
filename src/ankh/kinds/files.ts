@@ -3,7 +3,7 @@
 // §4.1), which a host of static files needs to say what they are. A file is the
 // exact bytes that its name is the hash of, so whoever gets one can check it.
 
-import { definitionBytes } from '@ankh/ref/kinds';
+import { definitionBytes } from '@ankh-protocol/ankh/kinds';
 
 import { REGISTRY } from './all';
 

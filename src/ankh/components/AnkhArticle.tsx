@@ -1,4 +1,4 @@
-import type { AnkhRecord } from '@ankh/ref/record';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 import type { Components } from 'react-markdown';
 import Markdown from 'react-markdown';
 import { useMemo } from 'react';

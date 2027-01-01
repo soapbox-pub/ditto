@@ -1,13 +1,13 @@
 // Everything a user does on Ankh. Each shows at once, and is taken back if no
 // relay accepts it.
 
-import { isIdentity } from '@ankh/ref/algs';
-import { cidOf } from '@ankh/ref/codec';
+import { isIdentity } from '@ankh-protocol/ankh/algs';
+import { cidOf } from '@ankh-protocol/ankh/codec';
 import {
   COMMENT_KIND, DELETION_KIND, FOLLOW_KIND, HOMES_KIND, MUTE_KIND, POST_KIND, PROFILE_KIND, REACTION_DEFINITION, REACTION_KIND, REPORT_KIND, REPOST_DEFINITION, REPOST_KIND,
   FOLLOW_DEFINITION, slotFrom, type Definition,
-} from '@ankh/ref/kinds';
-import { isAddressable, uriOf, type AnkhRecord, type Body } from '@ankh/ref/record';
+} from '@ankh-protocol/ankh/kinds';
+import { isAddressable, uriOf, type AnkhRecord, type Body } from '@ankh-protocol/ankh/record';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useIntl } from 'react-intl';

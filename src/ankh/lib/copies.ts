@@ -3,7 +3,7 @@
 // written from what the user typed, at the same time as the record, and never
 // made out of a record.
 
-import { cidHash, hex } from '@ankh/ref/codec';
+import { cidHash, hex } from '@ankh-protocol/ankh/codec';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { extractHashtags } from '@/lib/hashtag';

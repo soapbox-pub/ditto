@@ -1,7 +1,7 @@
 // Files as Ankh records take them (upstream's kinds/media.md), from those that
 // Ditto's composer and pickers give: read, made to fit, and uploaded.
 
-import { MAX_AVATAR_BYTES, MAX_IMAGE_BYTES } from '@ankh/ref/kinds';
+import { MAX_AVATAR_BYTES, MAX_IMAGE_BYTES } from '@ankh-protocol/ankh/kinds';
 
 import type { AttachmentStage } from '@/components/AttachmentProgress';
 import { readFileMeta, type FileMeta } from '@/lib/fileMetadata';

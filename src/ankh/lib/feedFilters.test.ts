@@ -1,5 +1,5 @@
-import { checkDefinition, COMMENT_KIND } from '@ankh/ref/kinds';
-import { checkQuery, hopeless, type Filter } from '@ankh/ref/query';
+import { checkDefinition, COMMENT_KIND } from '@ankh-protocol/ankh/kinds';
+import { checkQuery, hopeless, type Filter } from '@ankh-protocol/ankh/query';
 import { describe, expect, it } from 'vitest';
 
 import { HIGHLIGHT_KIND, knownKinds, POLL_KIND } from '../kinds/definitions';

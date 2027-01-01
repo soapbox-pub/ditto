@@ -1,7 +1,7 @@
 // Feeds of Ankh records, newest first, page by page.
 
-import type { Filter } from '@ankh/ref/query';
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import type { Filter } from '@ankh-protocol/ankh/query';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 

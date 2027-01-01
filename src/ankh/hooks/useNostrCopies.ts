@@ -1,7 +1,7 @@
 // Finds the copy on Nostr of an Ankh record, and the record of a copy. Either
 // counts only if the copy's author is the record's, by a link that both signed.
 
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { useNostr } from '@nostrify/react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useQuery, useQueryClient } from '@tanstack/react-query';

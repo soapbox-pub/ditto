@@ -1,4 +1,4 @@
-import { FOLLOW_KIND } from '@ankh/ref/kinds';
+import { FOLLOW_KIND } from '@ankh-protocol/ankh/kinds';
 import { useQuery } from '@tanstack/react-query';
 import { Copy, FileJson, Flag, Link2, MapPin, MoreHorizontal, Share2, VolumeX } from 'lucide-react';
 import * as nip19 from '@/lib/nip19';

@@ -1,6 +1,6 @@
 // What a reader can do with an Ankh record: Ditto's row of buttons under a post.
 
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { MessageCircle, MoreHorizontal } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useIntl } from 'react-intl';

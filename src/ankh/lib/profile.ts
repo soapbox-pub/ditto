@@ -1,4 +1,4 @@
-import type { Body } from '@ankh/ref/record';
+import type { Body } from '@ankh-protocol/ankh/record';
 
 import { engine } from '../engine';
 import type { PictureBody, ProfileBody } from './bodies';

@@ -1,8 +1,8 @@
 // The page's side of the Ankh worker: starts it when it's first needed, and
 // turns messages into promises.
 
-import type { ConnectionState } from '@ankh/ref/connections';
-import type { AnkhRecord } from '@ankh/ref/record';
+import type { ConnectionState } from '@ankh-protocol/ankh/connections';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 
 import type { AnkhEngine, EngineFailure, FromWorker, ToWorker } from './types';
 

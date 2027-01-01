@@ -1,5 +1,5 @@
 // The kinds that Ditto uses beside those that it takes from upstream
-// (`@ankh/ref/kinds`), which has only what social apps need from the first day.
+// (`@ankh-protocol/ankh/kinds`), which has only what social apps need from the first day.
 // A kind is the hash of its definition, so any app can make one, and relays
 // take it at once.
 //
@@ -14,7 +14,7 @@
 // Only those that Ditto uses are here, as every page loads this file. The rest
 // of `definitions/` is for `planned.ts`.
 
-import { kindOf, standardKinds, type Definition, type KindLookup } from '@ankh/ref/kinds';
+import { kindOf, standardKinds, type Definition, type KindLookup } from '@ankh-protocol/ankh/kinds';
 
 import app from './definitions/app.json';
 import article from './definitions/article.json';

@@ -1,7 +1,7 @@
 // Ditto's composer, writing Ankh records: posts, comments, quotes, polls and
 // edits. What's answered or quoted may be on Ankh, on Nostr, or a web page.
 
-import { uriOf, type AnkhRecord, type Body } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord, type Body } from '@ankh-protocol/ankh/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';

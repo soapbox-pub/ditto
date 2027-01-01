@@ -1,4 +1,4 @@
-import { uriOf } from '@ankh/ref/record';
+import { uriOf } from '@ankh-protocol/ankh/record';
 import { AtSign, MessageCircle, UserPlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';

@@ -1,17 +1,17 @@
 // Reading from several relays: ask all, check everything as if no other had
 // sent it, and merge (upstream's docs/feeds.md#from-several-relays).
 
-import { CONTEXT, keyTypeName, verify } from '@ankh/ref/algs';
-import { currentOf } from '@ankh/ref/backend';
-import { RelayClient, RelayError } from '@ankh/ref/client';
-import { isObject } from '@ankh/ref/codec';
-import { queryTarget } from '@ankh/ref/http';
-import { isForFilesAlone } from '@ankh/ref/info';
-import { keyAllows, resolveKey, type KeyState } from '@ankh/ref/keys';
-import { isRootSigned, SIGNING_KEY_KIND } from '@ankh/ref/kinds';
-import { checkRecord, isAddressable, isSigned, uriOf, type AnkhRecord } from '@ankh/ref/record';
-import { validateRecord } from '@ankh/ref/validate';
-import type { Filter } from '@ankh/ref/query';
+import { CONTEXT, keyTypeName, verify } from '@ankh-protocol/ankh/algs';
+import { currentOf } from '@ankh-protocol/ankh/backend';
+import { RelayClient, RelayError } from '@ankh-protocol/ankh/client';
+import { isObject } from '@ankh-protocol/ankh/codec';
+import { queryTarget } from '@ankh-protocol/ankh/http';
+import { isForFilesAlone } from '@ankh-protocol/ankh/info';
+import { keyAllows, resolveKey, type KeyState } from '@ankh-protocol/ankh/keys';
+import { isRootSigned, SIGNING_KEY_KIND } from '@ankh-protocol/ankh/kinds';
+import { checkRecord, isAddressable, isSigned, uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
+import { validateRecord } from '@ankh-protocol/ankh/validate';
+import type { Filter } from '@ankh-protocol/ankh/query';
 
 import { knownKinds } from '../kinds/definitions';
 import { KeyRing } from './keys';

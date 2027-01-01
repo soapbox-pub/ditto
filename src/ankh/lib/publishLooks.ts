@@ -1,6 +1,6 @@
-import { cidOf } from '@ankh/ref/codec';
-import { DELETION_KIND } from '@ankh/ref/kinds';
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { cidOf } from '@ankh-protocol/ankh/codec';
+import { DELETION_KIND } from '@ankh-protocol/ankh/kinds';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 
 import { engine } from '../engine';
 import { PROFILE_THEME_KIND } from '../kinds/definitions';

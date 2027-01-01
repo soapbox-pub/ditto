@@ -1,4 +1,4 @@
-import { PROFILE_KIND } from '@ankh/ref/kinds';
+import { PROFILE_KIND } from '@ankh-protocol/ankh/kinds';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { containsBlockedTerm } from '@/lib/blockedTerms';

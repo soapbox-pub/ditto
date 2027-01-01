@@ -1,7 +1,7 @@
-import { relayUrlFrom } from '@ankh/ref/address';
-import { isIdentity } from '@ankh/ref/algs';
-import { PROFILE_KIND } from '@ankh/ref/kinds';
-import { allowOf, untilOf } from '@ankh/ref/record';
+import { relayUrlFrom } from '@ankh-protocol/ankh/address';
+import { isIdentity } from '@ankh-protocol/ankh/algs';
+import { PROFILE_KIND } from '@ankh-protocol/ankh/kinds';
+import { allowOf, untilOf } from '@ankh-protocol/ankh/record';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';

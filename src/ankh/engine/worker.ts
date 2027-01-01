@@ -2,22 +2,22 @@
 // work, publishing and files. It runs in a worker, as a root signature takes
 // over a second and checking a page of records tens of milliseconds.
 
-import { openAnkhKey, parseAnkhKey, type AnkhKey, type OpenedKey } from '@ankh/ref/ankh-key';
-import { createSigningKey, signer, type Signer } from '@ankh/ref/algs';
-import { authHeader, createAuth, RELAY_OPERATIONS } from '@ankh/ref/auth';
-import type { ConnectionState } from '@ankh/ref/connections';
-import { RelayError, workFor, type RelayClient } from '@ankh/ref/client';
-import { AnkhError, b64u, hex, rawCid, timestamp } from '@ankh/ref/codec';
-import { derivationKey, nostrKeyPair } from '@ankh/ref/derive';
-import { decryptFile, encryptedFileSize } from '@ankh/ref/files';
-import { AUTH_DEFINITION, AUTH_KIND, HOMES_KIND, POST_KIND, SIGNING_KEY_KIND } from '@ankh/ref/kinds';
-import { isForFilesAlone } from '@ankh/ref/info';
-import { allowOf, checkRecord, createRecord, issuedKey, limitedSigner, revocationOf, sinceOf, untilOf, type AnkhRecord } from '@ankh/ref/record';
-import { RemoteSigner, type Connected } from '@ankh/ref/remote';
-import { formatSecret, newSeed, parseSecret } from '@ankh/ref/seed';
-import { fileAt, FILE_OPERATIONS, takesType, typeOfBytes } from '@ankh/ref/uploads';
-import { keyAllows } from '@ankh/ref/keys';
-import { leastWork, type Bits } from '@ankh/ref/work';
+import { openAnkhKey, parseAnkhKey, type AnkhKey, type OpenedKey } from '@ankh-protocol/ankh/ankh-key';
+import { createSigningKey, signer, type Signer } from '@ankh-protocol/ankh/algs';
+import { authHeader, createAuth, RELAY_OPERATIONS } from '@ankh-protocol/ankh/auth';
+import type { ConnectionState } from '@ankh-protocol/ankh/connections';
+import { RelayError, workFor, type RelayClient } from '@ankh-protocol/ankh/client';
+import { AnkhError, b64u, hex, rawCid, timestamp } from '@ankh-protocol/ankh/codec';
+import { derivationKey, nostrKeyPair } from '@ankh-protocol/ankh/derive';
+import { decryptFile, encryptedFileSize } from '@ankh-protocol/ankh/files';
+import { AUTH_DEFINITION, AUTH_KIND, HOMES_KIND, POST_KIND, SIGNING_KEY_KIND } from '@ankh-protocol/ankh/kinds';
+import { isForFilesAlone } from '@ankh-protocol/ankh/info';
+import { allowOf, checkRecord, createRecord, issuedKey, limitedSigner, revocationOf, sinceOf, untilOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
+import { RemoteSigner, type Connected } from '@ankh-protocol/ankh/remote';
+import { formatSecret, newSeed, parseSecret } from '@ankh-protocol/ankh/seed';
+import { fileAt, FILE_OPERATIONS, takesType, typeOfBytes } from '@ankh-protocol/ankh/uploads';
+import { keyAllows } from '@ankh-protocol/ankh/keys';
+import { leastWork, type Bits } from '@ankh-protocol/ankh/work';
 
 import { knownKinds, NOSTR_LINK_KIND } from '../kinds/definitions';
 import { linkedPubkey, nostrPerson, proofOf } from '../lib/nostrProof';

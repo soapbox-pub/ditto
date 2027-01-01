@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { AnkhRecord } from '@ankh/ref/record';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { AnkhComposeBox } from '@/ankh/components/AnkhComposeBox';

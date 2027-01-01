@@ -1,9 +1,9 @@
 // What a user types, as the body of a post or a comment: plain text, with
 // facets that mark ranges of it (upstream's kinds/fields.md#facets).
 
-import { isIdentity } from '@ankh/ref/algs';
-import { urlForm } from '@ankh/ref/kinds';
-import type { Body } from '@ankh/ref/record';
+import { isIdentity } from '@ankh-protocol/ankh/algs';
+import { urlForm } from '@ankh-protocol/ankh/kinds';
+import type { Body } from '@ankh-protocol/ankh/record';
 
 import type { EmojiBody, RefBody } from './bodies';
 import { nostrAddrUri, nostrEventUri, nostrPersonUri, nostrTargetOf, type Subject } from './subject';

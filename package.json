@@ -14,14 +14,13 @@
     "cap:sync": "npx cap sync && node scripts/patch-cap-config.mjs",
     "i18n:extract": "formatjs extract 'src/**/*.{ts,tsx}' --out-file i18n-extract.json",
     "keygen": "keytool -genkey -v -keystore android/app/my-upload-key.keystore -keyalg RSA -keysize 2048 -validity 10000 -alias upload",
-    "icons": "bash scripts/generate-icons.sh",
-    "ankh:vendor": "node scripts/vendor-ankh.mjs"
+    "icons": "bash scripts/generate-icons.sh"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
-    "@ankh/ref": "file:vendor/ankh",
+    "@ankh-protocol/ankh": "0.1.0",
     "@blobbi-kit/core": "^0.4.0",
     "@blobbi-kit/react": "^0.4.0",
     "@capacitor/app": "^8.1.2",

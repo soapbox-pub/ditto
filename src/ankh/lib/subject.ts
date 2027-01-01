@@ -3,8 +3,8 @@
 // form that all apps write (spec 02 §5.2), so that everything about it is found
 // with one query. Nothing of the event itself is copied.
 
-import { urlForm } from '@ankh/ref/kinds';
-import { refOf, uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { urlForm } from '@ankh-protocol/ankh/kinds';
+import { refOf, uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 import * as nip19 from '@/lib/nip19';
 

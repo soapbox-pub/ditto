@@ -1,7 +1,7 @@
 // The user's settings for what to cover up, applied to Ankh records: content
 // warnings, and media from people they don't follow.
 
-import type { AnkhRecord } from '@ankh/ref/record';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 import { Eye, ImageOff, ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';

@@ -1,7 +1,7 @@
 // Files that records name. The engine fetches each and checks that it's the
 // one its author named before anything here shows it.
 
-import { b64u } from '@ankh/ref/codec';
+import { b64u } from '@ankh-protocol/ankh/codec';
 import { useQuery } from '@tanstack/react-query';
 import { ImageOff } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';

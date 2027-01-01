@@ -1,7 +1,7 @@
 // Ankh records as rows of a feed, as quotes, and in full. Each kind that people
 // read has a body of its own; any other shows what it says of itself.
 
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { AlertTriangle } from 'lucide-react';
 import { lazy, memo, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';

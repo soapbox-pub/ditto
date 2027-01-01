@@ -1,7 +1,7 @@
 // What a reply on Nostr is scoped to (NIP-22): the root of its thread, and what
 // it answers.
 
-import { uriOf, type AnkhRecord } from '@ankh/ref/record';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { NKinds, type NostrEvent, type NPool } from '@nostrify/nostrify';
 
 import { asComment } from '@/ankh/lib/bodies';

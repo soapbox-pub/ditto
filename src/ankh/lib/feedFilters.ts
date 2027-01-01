@@ -2,8 +2,8 @@
 
 import {
   COMMENT_KIND, FOLLOW_KIND, POST_KIND, REPOST_KIND,
-} from '@ankh/ref/kinds';
-import type { Filter } from '@ankh/ref/query';
+} from '@ankh-protocol/ankh/kinds';
+import type { Filter } from '@ankh-protocol/ankh/query';
 
 import { APP_KIND, ARTICLE_KIND, HIGHLIGHT_KIND, POLL_KIND } from '../kinds/definitions';
 

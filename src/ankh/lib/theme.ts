@@ -1,7 +1,7 @@
 // How a profile looks: its theme, and the shape of its avatar. There's one
 // record for both, so changing either keeps the other.
 
-import type { Body } from '@ankh/ref/record';
+import type { Body } from '@ankh-protocol/ankh/record';
 
 import { hexToHslString, hslStringToHex } from '@/lib/colorUtils';
 import { resolveFontUrl } from '@/lib/fontLoader';

@@ -1,4 +1,4 @@
-import { untilOf } from '@ankh/ref/record';
+import { untilOf } from '@ankh-protocol/ankh/record';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useIntl } from 'react-intl';
