@@ -27,12 +27,10 @@ import {
   Magnet,
   ListMusic,
   Mail,
-  MessageCircle,
   MoonStar,
   Music,
   Quote,
   Rocket,
-  MoreHorizontal,
   Package,
   Play,
   Radio,
@@ -206,7 +204,7 @@ import { getParentEventHints, isReplyEvent } from "@/lib/nostrEvents";
 import { isNostrId } from "@/lib/nostrId";
 import { isMediaDominantPost } from "@/lib/noteContent";
 import { timeAgo } from "@/lib/timeAgo";
-import { AnimatedCount } from "@/components/AnimatedCount";
+import { MoreButton, ReplyButton, RepostButton, ZapButton } from "@/components/ActionButtons";
 import { isAdoptedActiveTheme } from "@/lib/themeEvent";
 import { parseBadgeSet } from "@/lib/parseBadgeSet";
 import { getEffectiveStreamStatus, getStreamStatusConfig } from "@/lib/streamStatus";
@@ -219,7 +217,6 @@ import { parseProfileImeta } from "@/lib/profileImeta";
 import { sanitizeUrl } from "@/lib/sanitizeUrl";
 import { parseMetadataContent } from "@/lib/metadataSchema";
 import { prefersReducedMotion } from "@/lib/motion";
-import { impactLight } from "@/lib/haptics";
 
 
 /** Profile card for use in feeds (kind 0). */
@@ -1067,31 +1064,10 @@ const NoteCardImpl = memo(function NoteCardImpl({
     const more = opts?.onMore ?? (() => setMoreMenuOpen(true));
     return (
       <div className={cn("flex items-center mt-3 -ml-2", showBlobbiInteract ? "gap-4 sm:gap-5" : "gap-5")}>
-        <button
-          type="button"
-          className={cn("flex items-center gap-1.5 rounded-full text-muted-foreground can-hover:text-primary can-hover:bg-primary/10 action-press", showBlobbiInteract ? "p-1.5 sm:p-2" : "p-2")}
-          title={intl.formatMessage({ id: "noteCard.reply", defaultMessage: "Reply" })}
-          onClick={(e) => {
-            e.stopPropagation();
-            impactLight();
-            reply();
-          }}
-        >
-          <MessageCircle className={showBlobbiInteract ? "size-[18px] sm:size-5" : "size-5"} />
-          <AnimatedCount value={s?.replies ?? 0} className="text-sm" />
-        </button>
+        <ReplyButton count={s?.replies ?? 0} compact={showBlobbiInteract} onPress={reply} />
 
         <RepostMenu event={t}>
-          {(isReposted: boolean) => (
-            <button
-              type="button"
-              className={cn(`flex items-center gap-1.5 rounded-full action-press ${isReposted ? "text-accent can-hover:text-accent/80 can-hover:bg-accent/10" : "text-muted-foreground can-hover:text-accent can-hover:bg-accent/10"}`, showBlobbiInteract ? "p-1.5 sm:p-2" : "p-2")}
-              title={isReposted ? intl.formatMessage({ id: "noteCard.undoRepost", defaultMessage: "Undo repost" }) : intl.formatMessage({ id: "noteCard.repost", defaultMessage: "Repost" })}
-            >
-              <RepostIcon className={showBlobbiInteract ? "size-[18px] sm:size-5" : "size-5"} />
-              <AnimatedCount value={(s?.reposts ?? 0) + (s?.quotes ?? 0)} className="text-sm" />
-            </button>
-          )}
+          {(isReposted: boolean) => <RepostButton isReposted={isReposted} count={(s?.reposts ?? 0) + (s?.quotes ?? 0)} compact={showBlobbiInteract} />}
         </RepostMenu>
 
         <ReactionButton
@@ -1107,35 +1083,11 @@ const NoteCardImpl = memo(function NoteCardImpl({
 
         {cz && (
           <ZapDialog target={t}>
-            <button
-              type="button"
-              className={cn(
-                "flex items-center gap-1.5 rounded-full action-press",
-                "text-muted-foreground can-hover:text-amber-500 can-hover:bg-amber-500/10",
-                showBlobbiInteract ? "p-1.5 sm:p-2" : "p-2",
-              )}
-              title={intl.formatMessage({ id: "noteCard.zap", defaultMessage: "Zap" })}
-            >
-              <Zap
-                className={showBlobbiInteract ? "size-[18px] sm:size-5" : "size-5"}
-                fill="none"
-              />
-              <AnimatedCount value={s?.zapAmount ?? 0} format={(n) => formatMoney(n, { layout: 'compact' })} className="text-sm" />
-            </button>
+            <ZapButton amount={s?.zapAmount ?? 0} compact={showBlobbiInteract} />
           </ZapDialog>
         )}
 
-        <button
-          type="button"
-          className={cn("rounded-full text-muted-foreground can-hover:text-primary can-hover:bg-primary/10 action-press", showBlobbiInteract ? "p-1.5 sm:p-2" : "p-2")}
-          title={intl.formatMessage({ id: "noteCard.more", defaultMessage: "More" })}
-          onClick={(e) => {
-            e.stopPropagation();
-            more();
-          }}
-        >
-          <MoreHorizontal className={showBlobbiInteract ? "size-[18px] sm:size-5" : "size-5"} />
-        </button>
+        <MoreButton compact={showBlobbiInteract} onPress={more} />
       </div>
     );
   };

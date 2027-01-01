@@ -3,7 +3,7 @@
 
 import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { AlertTriangle } from 'lucide-react';
-import { lazy, memo, Suspense, useMemo, type MouseEvent, type ReactNode } from 'react';
+import { lazy, memo, Suspense, useMemo, type MouseEvent } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 
@@ -15,13 +15,12 @@ import { ProfilePreview } from '@/components/ExternalContentHeader';
 import { FOLDED_CHARS, PostFold, QuoteFold } from '@/components/Fold';
 import { RepostIcon } from '@/components/icons/RepostIcon';
 import { NoteCard } from '@/components/NoteCard';
+import { PostStats } from '@/components/PostStats';
 import { ReplyContext } from '@/components/ReplyContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAddrEvent, useEvent } from '@/hooks/useEvent';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useOpenPost } from '@/hooks/useOpenPost';
-import { formatFullDate } from '@/lib/formatFullDate';
-import { formatNumber } from '@/lib/formatNumber';
 import { isCaption } from '@/lib/noteContent';
 import { timeAgo } from '@/lib/timeAgo';
 import { cn } from '@/lib/utils';
@@ -52,19 +51,21 @@ const AnkhArticle = lazy(() => import('./AnkhArticle').then((m) => ({ default: m
 /** How many of a pack's emoji its card shows. */
 const MOST_EMOJIS = 24;
 
+const isEdited = (record: AnkhRecord) => record.updated !== undefined && record.updated !== record.published;
+const Edited = () => <FormattedMessage id="ankh.card.edited" defaultMessage="edited" />;
+
 function When({ record }: { record: AnkhRecord }) {
   const intl = useIntl();
-  const edited = record.updated !== undefined && record.updated !== record.published;
   return (
     <Link to={ankhPath(uriOf(record)) ?? '#'} onClick={(e) => e.stopPropagation()} title={intl.formatDate(record.published, { dateStyle: 'long', timeStyle: 'short' })} className="shrink-0 can-hover:underline whitespace-nowrap">
       {timeAgo(Math.floor(timeOf(record) / 1000), intl)}
-      {edited && <> · <FormattedMessage id="ankh.card.edited" defaultMessage="edited" /></>}
+      {isEdited(record) && <> · <Edited /></>}
     </Link>
   );
 }
 
-/** Who wrote it, and when. */
-function AuthorInfo({ record }: { record: AnkhRecord }) {
+/** Who wrote it, and when, unless that's said in full below. */
+function AuthorInfo({ record, full }: { record: AnkhRecord; full?: boolean }) {
   const { profile, isLoading } = useAnkhProfile(record.author);
   if (isLoading) return <div className="min-w-0 min-h-[42px] flex flex-col justify-center space-y-1.5"><Skeleton className="h-4 w-28" /><Skeleton className="h-3 w-36" /></div>;
   return (
@@ -73,7 +74,7 @@ function AuthorInfo({ record }: { record: AnkhRecord }) {
         <AnkhName identity={record.author} className="font-bold text-[15px]" />
         <AnkhLabels of={profile.labels} />
       </div>
-      <div className="flex items-center gap-1 text-sm text-muted-foreground min-w-0 pr-2"><When record={record} /><AnkhLabels of={record.body.labels} /></div>
+      <div className="flex items-center gap-1 text-sm text-muted-foreground min-w-0 pr-2">{!full && <When record={record} />}<AnkhLabels of={record.body.labels} /></div>
     </div>
   );
 }
@@ -375,18 +376,12 @@ function Card({ record, reposts = [], threaded, threadedLast, threadedLineClassN
 
 /** The record that its page is about, in full. */
 export function AnkhFocusedRecord({ record }: { record: AnkhRecord }) {
-  const intl = useIntl();
   const { reposts, reactions } = useRecordStats(record);
-  const count = (chunks: ReactNode) => <span className="font-bold text-foreground">{chunks}</span>;
   return (
     <article className="relative px-4 pt-3 pb-0">
-      <div className="flex items-center gap-3"><AnkhAvatarLink identity={record.author} className="size-11" /><AuthorInfo record={record} /></div>
+      <div className="flex items-center gap-3"><AnkhAvatarLink identity={record.author} className="size-11" /><AuthorInfo record={record} full /></div>
       <Body record={record} full />
-      <div className="flex items-center gap-x-3 py-2 sidebar:py-2.5 mt-2 sidebar:mt-3 text-xs sidebar:text-sm text-muted-foreground">
-        {reposts > 0 && <span className="shrink-0"><FormattedMessage id="postDetail.stats.reposts" defaultMessage="{count, plural, one {<b>{formatted}</b> Repost} other {<b>{formatted}</b> Reposts}}" values={{ count: reposts, formatted: formatNumber(reposts), b: count }} /></span>}
-        {reactions > 0 && <span className="shrink-0">{count(formatNumber(reactions))} {intl.formatMessage({ id: 'postDetail.stats.likes', defaultMessage: '{count, plural, one {Like} other {Likes}}' }, { count: reactions })}</span>}
-        <span className={cn('shrink-0', (reposts > 0 || reactions > 0) && 'ml-auto')}>{formatFullDate(Math.floor(timeOf(record) / 1000), intl)}</span>
-      </div>
+      <PostStats reposts={reposts} reactions={reactions} at={Math.floor(timeOf(record) / 1000)} note={isEdited(record) && <Edited />} />
       <AnkhActionBar record={record} className="justify-between py-1 border-t border-b border-border-subtle -mx-4 px-4 gap-0" />
     </article>
   );
