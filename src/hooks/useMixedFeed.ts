@@ -5,6 +5,7 @@ import { MAIN_PROTOCOL } from '@/ankh/accounts';
 import type { AnkhFeedItem, useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
 import { recordCopiedBy } from '@/ankh/lib/copies';
 import { tryUriOfEvent } from '@/ankh/lib/subject';
+import { useHeadStart } from '@/hooks/useHeadStart';
 import { mixByTime, mixByTurns, withoutCopies, type Mixed, type MixedItem, type Shown } from '@/lib/mixedTimeline';
 
 interface NostrSide<N> {
@@ -35,19 +36,6 @@ interface MixedFeed<N> {
 
 const ankhTime = (item: AnkhFeedItem) => item.time;
 const ankhKey = (item: AnkhFeedItem) => item.key;
-
-/** How long a feed that's opened waits for the posts of the network in front, when it has the other's. */
-const HEAD_START_MS = 4_000;
-
-/** Whether `feed` waits for the network in front, whose first page is still on its way. It does once, when it's opened. */
-function useHeadStart(isPending: boolean, feed: string): boolean {
-  const [started, setStarted] = useState<string>();
-  useEffect(() => {
-    const timer = setTimeout(() => setStarted(feed), isPending ? HEAD_START_MS : 0);
-    return () => clearTimeout(timer);
-  }, [isPending, feed]);
-  return isPending && started !== feed;
-}
 
 /** Whether the reader got past the first screen of `feed` while it had only Nostr's posts, as Ankh's were late or failed. */
 function useReadOn(isAlone: boolean, feed: string): boolean {

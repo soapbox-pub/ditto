@@ -5,7 +5,7 @@
 import {
   COMMENT_KIND, FOLLOW_KIND, POST_KIND, PROFILE_KIND, REACTION_KIND, REPOST_KIND,
 } from '@ankh-protocol/ankh/kinds';
-import type { Facet } from '@ankh-protocol/ankh/facets';
+import { facetsOf, type Facet } from '@ankh-protocol/ankh/facets';
 import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 
 import { isSensitiveHashtag } from '@/lib/contentWarning';
@@ -207,6 +207,10 @@ export function sharedOf({ kind, body }: Pick<AnkhRecord, 'kind' | 'body'>): Sha
 export const kindName = (kind: string): string | undefined => knownKinds(kind)?.name;
 
 export const timeOf = (record: AnkhRecord): number => Date.parse(record.published);
+
+/** Whether a record's text names someone. Its `mentions` have whoever it answers as well, who's told of it either way. */
+export const namesPerson = (record: AnkhRecord, identity: string): boolean =>
+  facetsOf(record.body).some(({ feature }) => feature?.variant === 'mention' && feature.uri === identity);
 
 export const refsOf = (record: AnkhRecord): RefBody[] => (Array.isArray(record.body.refs) ? (record.body.refs as unknown as RefBody[]) : []);
 

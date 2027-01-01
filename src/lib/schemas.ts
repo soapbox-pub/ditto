@@ -419,6 +419,7 @@ export const EncryptedSettingsSchema = z.looseObject({
   notificationsEnabled: z.boolean().optional(),
   notificationStyle: z.enum(['push', 'persistent']).optional(),
   notificationsCursor: z.number().optional(),
+  ankhNotificationsCursor: z.string().optional(),
   notificationPreferences: z.object({
     reactions: z.boolean().optional(),
     reposts: z.boolean().optional(),

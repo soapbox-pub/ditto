@@ -1,87 +1,51 @@
-import { uriOf } from '@ankh-protocol/ankh/record';
+import { COMMENT_KIND, POST_KIND } from '@ankh-protocol/ankh/kinds';
 import { AtSign, MessageCircle, UserPlus } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link } from 'react-router-dom';
 
-import { RepostIcon } from '@/components/icons/RepostIcon';
-import { cn } from '@/lib/utils';
+import { AnswerAction, NotificationRow } from '@/components/NotificationRow';
 
 import type { AnkhNotification } from '../hooks/useAnkhNotifications';
 import { useAnkhRecord } from '../hooks/useAnkhRecords';
-import { asReaction } from '../lib/bodies';
-import { ankhPath } from '../lib/paths';
-import { AnkhAvatarLink, AnkhName } from './AnkhPerson';
-import { AnkhReactionEmoji } from './AnkhReactionButton';
+import { asComment } from '../lib/bodies';
+import { nounFor } from '../lib/kindNouns';
+import { kindIn } from '../lib/paths';
+import { ankhActors } from './ankhActors';
 import { AnkhRecordCard } from './AnkhRecordCard';
 
-const MOST_FACES = 5;
+/** What makes an answer a reply in a conversation, rather than a comment on something else. */
+const CONVERSATION_KINDS = [POST_KIND, COMMENT_KIND];
 
-function iconOf({ type, records }: AnkhNotification): ReactNode {
-  switch (type) {
-    case 'follow': return <UserPlus className="size-4 text-primary" />;
-    case 'repost': return <RepostIcon className="size-4 text-accent" />;
-    case 'comment': return <MessageCircle className="size-4 text-primary" />;
-    case 'mention': return <AtSign className="size-4 text-primary" />;
-    case 'reaction': {
-      const body = asReaction(records[0]);
-      return <span className="flex size-4 items-center justify-center text-base leading-none">{body && <AnkhReactionEmoji body={body} className="size-4 object-contain" />}</span>;
-    }
+/** New followers, or what someone wrote. Reactions and reposts can be in one row with Nostr's (see `ankhReactions`). */
+export function AnkhNotificationRow({ notification: { type, records }, isNew }: { notification: AnkhNotification; isNew: boolean }) {
+  const actors = ankhActors(records);
+  if (type === 'follow') {
+    return (
+      <NotificationRow
+        isNew={isNew}
+        icon={<UserPlus className="size-4 text-primary" />}
+        actors={actors}
+        action={<FormattedMessage id="ankh.notification.did.follow" defaultMessage="{count, plural, one {followed you} other {followed you}}" values={{ count: actors.length }} />}
+      />
+    );
   }
+  const [record] = records;
+  const parentKind = kindIn(asComment(record)?.parent);
+  return (
+    <NotificationRow
+      isNew={isNew}
+      icon={type === 'comment' ? <MessageCircle className="size-4 text-primary" /> : <AtSign className="size-4 text-primary" />}
+      actors={actors}
+      action={type === 'comment'
+        ? <AnswerAction noun={nounFor(parentKind)} isReply={CONVERSATION_KINDS.includes(parentKind ?? '')} />
+        : <FormattedMessage id="notifications.action.mentioned" defaultMessage="mentioned you" />}
+    >
+      <AnkhRecordCard record={record} className="border-0" />
+    </NotificationRow>
+  );
 }
 
-const ACTIONS = {
-  follow: <FormattedMessage id="ankh.notification.did.follow" defaultMessage="followed you" />,
-  repost: <FormattedMessage id="ankh.notification.did.repost" defaultMessage="reposted your post" />,
-  reaction: <FormattedMessage id="ankh.notification.did.reaction" defaultMessage="reacted to your post" />,
-  comment: <FormattedMessage id="ankh.notification.did.comment" defaultMessage="replied to you" />,
-  mention: <FormattedMessage id="ankh.notification.did.mention" defaultMessage="mentioned you" />,
-} satisfies Record<AnkhNotification['type'], ReactNode>;
-
-/** What was reacted to or reposted, whole, as Nostr's notifications have it. */
-function About({ uri }: { uri: string }) {
+/** What of the reader's was reacted to or reposted, whole. */
+export function AnkhSubjectCard({ uri }: { uri: string }) {
   const { data: record } = useAnkhRecord(uri);
   return record ? <AnkhRecordCard record={record} className="border-0" /> : null;
-}
-
-export function AnkhNotificationRow({ notification, isNew }: { notification: AnkhNotification; isNew: boolean }) {
-  const { type, records, uri } = notification;
-  const people = [...new Set(records.map((e) => e.author))];
-  const icon = iconOf(notification);
-  const action = <Link to={ankhPath(uriOf(records[0])) ?? '#'} className="can-hover:underline">{ACTIONS[type]}</Link>;
-  const person = (identity: string) => <AnkhName key={identity} identity={identity} className="font-bold" />;
-  const shown = type === 'comment' || type === 'mention' ? records[0] : undefined;
-
-  return (
-    <div className={cn('relative border-b border-border-subtle', isNew && 'bg-primary/5')}>
-      {isNew && <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary z-10" />}
-      {people.length === 1 ? (
-        <div className={cn('px-4 pt-3', type === 'follow' && 'pb-1')}>
-          <div className="flex items-center gap-2 text-sm mb-2">
-            <span className="shrink-0">{icon}</span>
-            {person(people[0])}
-            <span className="text-muted-foreground shrink-0">{action}</span>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2 px-4 pt-3 pb-2">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {people.slice(0, MOST_FACES).map((identity) => <AnkhAvatarLink key={identity} identity={identity} className="size-7 ring-2 ring-background text-[10px]" />)}
-            {people.length > MOST_FACES && <span className="text-xs text-muted-foreground font-medium pl-0.5"><FormattedMessage id="notifications.moreActors" defaultMessage="+{count} more" values={{ count: people.length - MOST_FACES }} /></span>}
-          </div>
-          <div className="flex items-center gap-1.5 text-sm">
-            <span className="shrink-0 text-muted-foreground">{icon}</span>
-            <span className="font-medium min-w-0 truncate">
-              {people.length === 2
-                ? <FormattedMessage id="notifications.subject.two" defaultMessage="{first} and {second}" values={{ first: person(people[0]), second: person(people[1]) }} />
-                : <FormattedMessage id="notifications.subject.many" defaultMessage="{first} and {count, plural, one {# other} other {# others}}" values={{ first: person(people[0]), count: people.length - 1 }} />}
-            </span>
-            <span className="text-muted-foreground shrink-0">{action}</span>
-          </div>
-        </div>
-      )}
-      {shown && <AnkhRecordCard record={shown} hideParent className="border-0" />}
-      {uri && <About uri={uri} />}
-    </div>
-  );
 }

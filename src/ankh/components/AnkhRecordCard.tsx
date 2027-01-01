@@ -329,22 +329,20 @@ interface AnkhRecordCardProps {
   /** The last of a thread: as narrow as the others, without a line. */
   threadedLast?: boolean;
   threadedLineClassName?: string;
-  /** Leaves out whom it answers, where that's plain to see. */
-  hideParent?: boolean;
   highlight?: boolean;
   /** Without its buttons. */
   compact?: boolean;
   className?: string;
 }
 
-function Card({ record, reposts = [], threaded, threadedLast, threadedLineClassName, hideParent, highlight, compact, className }: AnkhRecordCardProps) {
+function Card({ record, reposts = [], threaded, threadedLast, threadedLineClassName, highlight, compact, className }: AnkhRecordCardProps) {
   const open = useOpenPost(ankhPath(uriOf(record)) ?? '#');
   const narrow = threaded || threadedLast;
   const header = reposts.length > 0 && <RepostedBy reposts={reposts} />;
   const avatar = <AnkhAvatarLink identity={record.author} className={narrow ? 'size-10' : 'size-11'} />;
   const content = (
     <>
-      {!hideParent && <Answers record={record} />}
+      <Answers record={record} />
       <Body record={record} />
       {!compact && <AnkhActionBar record={record} className="mt-3 -ml-2" />}
     </>

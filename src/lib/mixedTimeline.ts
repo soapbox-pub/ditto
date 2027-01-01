@@ -90,3 +90,28 @@ export function withoutCopies<N, A>(items: MixedItem<N, A>[], shownBy: (item: Mi
     return originals.get(original) === uri && item.protocol === 'nostr';
   }).map(({ item }) => item);
 }
+
+/** An item of either protocol's, or two of them in one. */
+export type JoinedItem<N, A> = MixedItem<N, A> | { protocol: 'both'; key: string; nostr: N; ankh: A };
+
+interface Side<T> {
+  /** All that's loaded, also what isn't in the list yet. */
+  items: readonly T[];
+  /** What an item is about, if it may be joined with the other protocol's one about the same. */
+  aboutOf: (item: T) => string | undefined;
+}
+
+/** Makes one item of what each protocol has about the same thing, where the first of the two is. */
+export function joinSame<N, A>(items: readonly MixedItem<N, A>[], nostr: Side<N>, ankh: Side<A>): JoinedItem<N, A>[] {
+  const byAbout = <T>({ items, aboutOf }: Side<T>) => new Map(items.map((item) => [aboutOf(item), item]));
+  const [ofNostr, ofAnkh] = [byAbout(nostr), byAbout(ankh)];
+  const joined = new Set<string>();
+  return items.flatMap((i): JoinedItem<N, A>[] => {
+    const about = i.protocol === 'nostr' ? nostr.aboutOf(i.item) : ankh.aboutOf(i.item);
+    const [fromNostr, fromAnkh] = [ofNostr.get(about), ofAnkh.get(about)];
+    if (about === undefined || fromNostr === undefined || fromAnkh === undefined) return [i];
+    if (joined.has(about)) return [];
+    joined.add(about);
+    return [{ protocol: 'both', key: about, nostr: fromNostr, ankh: fromAnkh }];
+  });
+}

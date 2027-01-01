@@ -15,6 +15,7 @@ import { batches } from '@/lib/batch';
 import { asProfile, asProfileTheme, asProfileTabs, asReaction, asRepost, asUserStatus, type ProfileBody, type ProfileTabBody, type ProfileThemeBody, type UserStatusBody } from '../lib/bodies';
 import { NO_NOSTR_COPIES } from '../lib/feedFilters';
 import { withHomes } from '../lib/homes';
+import { authorIn } from '../lib/paths';
 import { isRelayForAll } from '../lib/relayUrls';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
 
@@ -164,7 +165,7 @@ const recordQuery = (uri: string, relays: string[], hints: readonly string[] = [
   queryFn: async (): Promise<AnkhRecord | null> => {
     const found = await records(relays).get(uri);
     if (found) return found;
-    const author = /^ankh:(did:key:[^/]+)\//.exec(uri)?.[1];
+    const author = authorIn(uri);
     const homes = author ? await engine.homes(author, relays).catch(() => undefined) : undefined;
     const more = [...new Set([...hints, ...(homes?.relays ?? [])])].filter((url) => isRelayForAll(url) && !relays.includes(url)).slice(0, 4);
     if (more.length === 0) return null;

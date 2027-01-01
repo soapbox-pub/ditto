@@ -19,6 +19,7 @@ import type { Copies } from '@/lib/replyTree';
 import { engine } from '../engine';
 import type { NostrLink } from '../engine/types';
 import { eventCopiedBy, recordCopiedBy } from '../lib/copies';
+import { authorIn } from '../lib/paths';
 import { nostrEventUri, tryUriOfEvent } from '../lib/subject';
 import { useAnkhRelays } from './useAnkh';
 import { useAnkhRecord, useFindAnkhRecord } from './useAnkhRecords';
@@ -30,8 +31,6 @@ const PATIENCE_MS = 8_000;
 const STALE_MS = 5 * 60_000;
 
 type Pool = ReturnType<typeof useNostr>['nostr'];
-
-const authorOf = (uri: string): string | undefined => /^ankh:(did:key:[^/]+)\//.exec(uri)?.[1];
 
 /** Of several, the first is the one that others have answered. */
 const oldest = (events: NostrEvent[]): NostrEvent | undefined => events.reduce<NostrEvent | undefined>((a, b) => (!a || b.created_at < a.created_at ? b : a), undefined);
@@ -134,7 +133,7 @@ export function useFindNostrVersion(): (record: AnkhRecord) => Promise<NostrEven
 export function useAnkhVersionUri(event: NostrEvent | undefined): string | undefined {
   const relays = useAnkhRelays();
   const original = useMemo(() => event && recordCopiedBy(event), [event]);
-  const { link } = useNostrLink(original && authorOf(original));
+  const { link } = useNostrLink(authorIn(original));
   const mayHaveCopy = !!event && !original && COPY_KINDS.includes(event.kind);
   const identities = useAnkhLinks(event?.pubkey, mayHaveCopy);
   const { data: copy } = useQuery({ ...ankhCopyQuery(event?.id ?? '', relays, identities), enabled: mayHaveCopy && identities.length > 0 });
@@ -156,7 +155,7 @@ export function useFindAnkhVersion(): (event: NostrEvent) => Promise<AnkhRecord 
   const findAnkhLinks = useFindAnkhLinks();
   return useCallback(async (event) => {
     const original = recordCopiedBy(event);
-    const author = original && authorOf(original);
+    const author = original && authorIn(original);
     if (author) return isBy(event, await findNostrLink(author)) ? (await findRecord(original)) ?? undefined : undefined;
     if (!COPY_KINDS.includes(event.kind)) return undefined;
     const links = await findAnkhLinks(event.pubkey);
@@ -176,7 +175,7 @@ export function useCopiesAmong(events: readonly NostrEvent[], records: readonly 
     return [
       ...[...onNostr].flatMap(([copy, event]) => {
         const original = recordCopiedBy(event);
-        const identity = original && authorOf(original);
+        const identity = original && authorIn(original);
         return identity ? [{ copy, original, identity, pubkey: event.pubkey }] : [];
       }),
       ...records.flatMap((record) => {
