@@ -9,7 +9,7 @@ import { useSearchProfiles, type SearchProfile } from '@/hooks/useSearchProfiles
 import { profileName } from '@/lib/getDisplayName';
 
 import { useMyAnkhFollows } from '../hooks/useAnkhFollows';
-import { useAnkhPeopleSearch } from '../hooks/useAnkhPeopleSearch';
+import { useAnkhPeopleSearch, useOncePerPerson } from '../hooks/useAnkhPeopleSearch';
 import { profileKey } from '../hooks/useAnkhRecords';
 import { asProfile } from '../lib/bodies';
 import { shortIdentity } from '../lib/paths';
@@ -18,6 +18,8 @@ import { AnkhAvatar, useAnkhName } from './AnkhPerson';
 
 /** The most people of Ankh's to offer before Nostr's. */
 const MOST_ON_ANKH = 5;
+
+const pubkeyOf = (profile: SearchProfile) => profile.pubkey;
 
 type Person = { on: 'ankh'; identity: string } | { on: 'nostr'; profile: SearchProfile };
 
@@ -39,14 +41,16 @@ interface AnkhMentionAutocompleteProps extends MentionAutocompleteProps {
 /** Offers people on Ankh for an `@query`, and on Nostr, whom a record can name too. */
 export function AnkhMentionAutocomplete({ pick, ...props }: AnkhMentionAutocompleteProps) {
   const [query, setQuery] = useState('');
-  const { data: identities } = useAnkhPeopleSearch(query, MOST_ON_ANKH);
+  const found = useAnkhPeopleSearch(query);
   const { data: profiles, followedPubkeys } = useSearchProfiles(query);
+  // Whoever is on both hears of it on Ankh, where it's written.
+  const [onAnkh, onNostr] = useOncePerPerson(found, profiles, { pubkeyOf, first: 'ankh', most: MOST_ON_ANKH });
   const { identities: followed } = useMyAnkhFollows();
   const client = useQueryClient();
   const people = useMemo((): Person[] => (query ? [
-    ...(identities ?? []).map((identity) => ({ on: 'ankh' as const, identity })),
-    ...(profiles ?? []).map((profile) => ({ on: 'nostr' as const, profile })),
-  ] : []), [query, identities, profiles]);
+    ...onAnkh.map((identity) => ({ on: 'ankh' as const, identity })),
+    ...onNostr.map((profile) => ({ on: 'nostr' as const, profile })),
+  ] : []), [query, onAnkh, onNostr]);
 
   return (
     <MentionDropdown

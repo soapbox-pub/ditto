@@ -88,11 +88,11 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
   // Nostr results — profiles and events (articles, lists, packs, nsites, apps)
   // in one list ranked follow-first, then kind 0 first. The identifier-resolved
   // profile is excluded so the same person isn't listed twice.
-  const { results, profileCount, isFetching } = useSearchResults(query, {
+  const { results: found, profileCount, isFetching } = useSearchResults(query, {
     excludePubkey: identifierPubkey,
   });
+  const { suggestions: ankhResults, results } = useAnkhSuggestions(query, found, !queryBlocked);
   const resultCount = results.length;
-  const ankhResults = useAnkhSuggestions(query, !queryBlocked);
   const ankhCount = ankhResults.length;
 
   const hasCountry = !!countryMatch;

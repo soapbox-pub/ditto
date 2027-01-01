@@ -34,7 +34,7 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { buildKindOptions } from '@/lib/feedFilterUtils';
 import { KindPicker, AuthorChip, AuthorFilterDropdown } from '@/components/SavedFeedFiltersEditor';
-import { useSearchProfiles } from '@/hooks/useSearchProfiles';
+import { useSearchProfiles, type SearchProfile } from '@/hooks/useSearchProfiles';
 import { MAIN_PROTOCOL } from '@/ankh/accounts';
 import { AnkhFeedRow } from '@/ankh/components/AnkhFeedRow';
 import { AnkhPersonRow } from '@/ankh/components/AnkhPerson';
@@ -42,7 +42,7 @@ import { PersonRow, PersonRowSkeleton } from '@/components/PersonRow';
 import { useAnkhUser } from '@/ankh/hooks/useAnkh';
 import { useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
 import { useMyAnkhFollows } from '@/ankh/hooks/useAnkhFollows';
-import { useAnkhPeopleSearch } from '@/ankh/hooks/useAnkhPeopleSearch';
+import { useAnkhPeopleSearch, useOncePerPerson } from '@/ankh/hooks/useAnkhPeopleSearch';
 import { feedFilter } from '@/ankh/lib/feedFilters';
 import { useMixedFeed } from '@/hooks/useMixedFeed';
 import { useStreamPosts } from '@/hooks/useStreamPosts';
@@ -70,6 +70,9 @@ import { buildFeedItems, dedupeFeedItems, feedItemKey, type FeedItem } from '@/l
 import { LazyFeedItem } from '@/components/LazyFeedItem';
 
 type TabType = 'posts' | 'accounts';
+
+const pubkeyOf = (profile: SearchProfile) => profile.pubkey;
+const itself = (pubkey: string) => pubkey;
 
 /**
  * A rendered posts-tab row: either a single feed item, or a collapsed run of
@@ -564,7 +567,7 @@ export function SearchPage() {
     });
   }, [activeTab, ankhText, queryBlocked, onlyDitto, platform, kindFilter, language, mediaType, authorScope, me, ankhFollows, includeReplies]);
   const ankhFeed = useAnkhFeed(ankhWhere, { curated: true });
-  const { data: ankhPeople = [] } = useAnkhPeopleSearch(activeTab === 'accounts' ? debouncedSearchQuery : '');
+  const [ankhPeople, people] = useOncePerPerson(useAnkhPeopleSearch(activeTab === 'accounts' ? debouncedSearchQuery : ''), profiles, { pubkeyOf });
   const mixed = useMixedFeed(
     searchParams.toString(),
     { items: feedRows, timeOf: rowTime, keyOf: rowKey, eventOf: rowEvent, isPending: postsLoading || itemsLoading, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: posts.length },
@@ -1006,10 +1009,10 @@ export function SearchPage() {
                       <AccountSkeleton key={i} />
                     ))}
                   </div>
-                ) : ankhPeople.length > 0 || (profiles && profiles.length > 0) ? (
+                ) : ankhPeople.length > 0 || people.length > 0 ? (
                   <div className="divide-y divide-border">
                     {MAIN_PROTOCOL === 'ankh' && ankhRows}
-                    {profiles?.map((profile) => (
+                    {people.map((profile) => (
                       <PersonRow key={profile.pubkey} pubkey={profile.pubkey} profile={profile} isFollowed={followedPubkeys.has(profile.pubkey)} />
                     ))}
                     {MAIN_PROTOCOL !== 'ankh' && ankhRows}
@@ -1032,22 +1035,27 @@ export function SearchPage() {
 
 const FOLLOWS_PAGE_SIZE = 30;
 
+/** Whom the reader follows: on Nostr, and then on Ankh. */
 function FollowsList() {
   const { data: followData } = useFollowList();
   const pubkeys = useMemo(() => followData?.pubkeys ?? [], [followData]);
+  const { identities } = useMyAnkhFollows();
   const [visibleCount, setVisibleCount] = useState(FOLLOWS_PAGE_SIZE);
   const { ref: sentinelRef, inView } = useInView({ threshold: 0, rootMargin: '300px' });
 
-  const visiblePubkeys = useMemo(() => pubkeys.slice(0, visibleCount), [pubkeys, visibleCount]);
-  const hasMore = visibleCount < pubkeys.length;
+  const visibleIdentities = useMemo(() => identities.slice(0, Math.max(0, visibleCount - pubkeys.length)), [identities, visibleCount, pubkeys.length]);
+  const [onAnkh, onNostr] = useOncePerPerson(visibleIdentities, pubkeys, { pubkeyOf: itself, most: Infinity });
+  const visiblePubkeys = useMemo(() => onNostr.slice(0, visibleCount), [onNostr, visibleCount]);
+  const count = pubkeys.length + identities.length;
+  const hasMore = visibleCount < count;
 
   useEffect(() => {
     if (inView && hasMore) {
-      setVisibleCount((c) => Math.min(c + FOLLOWS_PAGE_SIZE, pubkeys.length));
+      setVisibleCount((c) => Math.min(c + FOLLOWS_PAGE_SIZE, count));
     }
-  }, [inView, hasMore, pubkeys.length]);
+  }, [inView, hasMore, count]);
 
-  if (pubkeys.length === 0) {
+  if (count === 0) {
     return <EmptyState message={<FormattedMessage id="search.searchPeopleHint" defaultMessage="Search for people by name or NIP-05 address." />} />;
   }
 
@@ -1055,6 +1063,9 @@ function FollowsList() {
     <div className="divide-y divide-border">
       {visiblePubkeys.map((pubkey) => (
         <PersonRow key={pubkey} pubkey={pubkey} isFollowed />
+      ))}
+      {onAnkh.map((identity) => (
+        <AnkhPersonRow key={identity} identity={identity} isFollowed />
       ))}
       {hasMore && (
         <div ref={sentinelRef} className="divide-y divide-border">

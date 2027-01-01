@@ -105,13 +105,13 @@ export function ProfileSearchDropdown({
   // Nostr results — profiles and events (articles, lists, packs, nsites, apps)
   // in one list ranked follow-first, then kind 0 first. The identifier-resolved
   // profile is excluded so the same person isn't listed twice.
-  const { results, profileCount, isFetching } = useSearchResults(query, {
+  const { results: found, profileCount, isFetching } = useSearchResults(query, {
     excludePubkey: identifierPubkey,
   });
-  const resultCount = results.length;
 
   // Where the box picks a Nostr account, an Ankh one is no answer.
-  const ankhResults = useAnkhSuggestions(query, !onSelect && !queryBlocked);
+  const { suggestions: ankhResults, results } = useAnkhSuggestions(query, found, !onSelect && !queryBlocked);
+  const resultCount = results.length;
   const ankhCount = ankhResults.length;
 
   // Show country at top only for exact matches; otherwise at bottom (after profiles)
