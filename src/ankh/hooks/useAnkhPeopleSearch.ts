@@ -7,6 +7,7 @@ import { containsBlockedTerm } from '@/lib/blockedTerms';
 
 import { MAIN_PROTOCOL, type Protocol } from '../accounts';
 import { engine } from '../engine';
+import { readProfile } from '../lib/blocked';
 import { useAnkhRelays, useFrontProtocol } from './useAnkh';
 import { useMyAnkhFollows } from './useAnkhFollows';
 import { useAnkhMuteFilter } from './useAnkhMuteFilter';
@@ -16,7 +17,7 @@ import { fetchNostrLink, useNostrLinksOf } from './useNostrLinks';
 const LIMIT = 10;
 const NONE: AnkhRecord[] = [];
 
-/** People whose name has a word starting with `text`, without those whom the reader muted, and those whom they follow first. */
+/** People whose name has a word starting with `text`, without those who are blocked or whom the reader muted, and those whom they follow first. */
 export function useAnkhPeopleSearch(text: string): string[] {
   const relays = useAnkhRelays();
   const client = useQueryClient();
@@ -36,7 +37,7 @@ export function useAnkhPeopleSearch(text: string): string[] {
   });
   const isMuted = useAnkhMuteFilter(data);
   return useMemo(() => {
-    const found = data.filter((e) => !isMuted(e)).map((e) => e.author);
+    const found = data.filter((e) => !isMuted(e) && !readProfile(e).blocked).map((e) => e.author);
     const followed = new Set(follows);
     return [...found.filter((identity) => followed.has(identity)), ...found.filter((identity) => !followed.has(identity))];
   }, [data, isMuted, follows]);

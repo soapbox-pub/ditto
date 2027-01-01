@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
+import { BlockedProfileNotice } from '@/components/BlockedProfileNotice';
 import { NoTabsEmptyState } from '@/components/NoTabsEmptyState';
 import { PeopleDialogView } from '@/components/PeopleDialog';
 import { PersonRow } from '@/components/PersonRow';
@@ -120,7 +121,7 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
   const origin = useShareOrigin();
   const { me } = useAnkhUser();
   const name = useAnkhName(identity);
-  const { profile, record, isLoading } = useAnkhProfileFromHomes(identity);
+  const { profile, record, blocked, isLoading } = useAnkhProfileFromHomes(identity);
   const { identities, pubkeys, isLoaded } = useAnkhFollows(identity);
   const following = identities.length + pubkeys.length;
   const { count: followers } = useFollowers(identity);
@@ -128,7 +129,7 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
   const { setLooks, setTabs, attachToTheme, attempt } = useAnkhActions();
   const { theme, isFetched } = useAnkhTheme(identity);
   const { feedSettings } = useFeedSettings();
-  usePaintedProfileTheme(useThemeFiles(theme, identity), { enabled: identity === me || feedSettings.showCustomProfileThemes !== false, settled: isFetched });
+  usePaintedProfileTheme(useThemeFiles(theme, identity), { enabled: !blocked && (identity === me || feedSettings.showCustomProfileThemes !== false), settled: isFetched });
   const [isChanging, setChanging] = useState(false);
   const change = async (act: () => Promise<void>) => {
     setChanging(true);
@@ -165,6 +166,8 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
     await navigator.clipboard.writeText(identity).catch(() => {});
     toast({ title: intl.formatMessage({ id: 'ankh.person.copied', defaultMessage: 'Identity copied' }) });
   };
+
+  if (blocked) return <main className="flex-1 min-w-0"><BlockedProfileNotice /></main>;
 
   return (
     <main className="flex-1 min-w-0 min-h-dvh">

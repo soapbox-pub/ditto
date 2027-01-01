@@ -13,6 +13,7 @@ import type { AnkhPage } from '../engine/types';
 import { PROFILE_TABS_KIND, PROFILE_THEME_KIND, USER_STATUS_KIND } from '../kinds/definitions';
 import { batches } from '@/lib/batch';
 import { asProfile, asProfileTheme, asProfileTabs, asReaction, asRepost, asUserStatus, type ProfileBody, type ProfileTabBody, type ProfileThemeBody, type UserStatusBody } from '../lib/bodies';
+import { readProfile } from '../lib/blocked';
 import { NO_NOSTR_COPIES } from '../lib/feedFilters';
 import { withHomes } from '../lib/homes';
 import { authorIn } from '../lib/paths';
@@ -84,8 +85,12 @@ export function keepPage(client: QueryClient, { records, included }: AnkhPage): 
   for (const e of included) if (asProfile(e)) client.setQueryData<AnkhRecord | null>(profileThemeKey(e.author), (theme) => theme ?? null);
 }
 
-/** Someone's profile. Without one, `profile` is empty: a DID needs no profile to be someone. */
-export function useAnkhProfile(identity: string | undefined): { profile: ProfileBody; record: AnkhRecord | undefined; isLoading: boolean } {
+/**
+ * Someone's profile. Without one, `profile` is empty: a DID needs no profile to
+ * be someone. It's empty as well if it's `blocked`, when nothing by them may be
+ * shown either.
+ */
+export function useAnkhProfile(identity: string | undefined): { profile: ProfileBody; record: AnkhRecord | undefined; blocked: boolean; isLoading: boolean } {
   const relays = useAnkhRelays();
   const valid = !!identity && isIdentity(identity);
   const { data, isLoading } = useQuery<AnkhRecord | null>({
@@ -94,7 +99,7 @@ export function useAnkhProfile(identity: string | undefined): { profile: Profile
     enabled: valid,
     staleTime: PROFILE_STALE_MS,
   });
-  return { profile: (data && asProfile(data)) || {}, record: data ?? undefined, isLoading };
+  return { ...readProfile(data), record: data ?? undefined, isLoading };
 }
 
 /** How someone's profile looks, if they chose that. */

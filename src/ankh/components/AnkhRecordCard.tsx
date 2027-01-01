@@ -37,7 +37,7 @@ import { ankhPath, authorIn, kindIn } from '../lib/paths';
 import { nostrTargetOf, type NostrTarget } from '../lib/subject';
 import { AnkhActionBar } from './AnkhActionBar';
 import { AnkhEmoji } from './AnkhEmoji';
-import { AnkhMediaScope, AnkhWarning, useAnkhWarning } from './AnkhGate';
+import { AnkhMediaScope, AnkhWarning, useAnkhWarning, useIsBlocked } from './AnkhGate';
 import { AnkhLabels } from './AnkhLabels';
 import { AnkhMedia } from './AnkhMedia';
 import { AnkhAvatarLink, AnkhFollowButton, AnkhName, AnkhPersonRow } from './AnkhPerson';
@@ -94,8 +94,9 @@ export function AnkhQuote({ uri, hints, className, full, by }: { uri: string; hi
   const { data: record, isLoading } = useAnkhRecord(uri, hints);
   const isMuted = useAnkhMuteFilter(useMemo(() => (record ? [record] : []), [record]));
   const warning = useAnkhWarning(record);
+  const isBlocked = useIsBlocked(record);
   if (!uri.startsWith('ankh:')) return <Elsewhere uri={uri} className={className} full={full} />;
-  if (warning?.policy === 'hide') return null;
+  if (warning?.policy === 'hide' || isBlocked) return null;
   if (isLoading) return <Skeleton className={cn('h-24 rounded-2xl', className)} />;
   if (!record || isMuted(record)) {
     return (
@@ -224,6 +225,7 @@ interface BodyProps {
 
 /** What a record says, by its kind. */
 function Body(props: BodyProps) {
+  if (useIsBlocked(props.record)) return null;
   return <AnkhMediaScope record={props.record}><BodyOfKind {...props} /></AnkhMediaScope>;
 }
 
@@ -395,7 +397,8 @@ export const AnkhRecordCard = memo(function AnkhRecordCard(props: AnkhRecordCard
   const { isReported, isInMutedThread } = useMuteFilter();
   const version = useNostrVersion(props.record);
   const warning = useAnkhWarning(props.record);
-  if (warning?.policy === 'hide') return null;
+  const isBlocked = useIsBlocked(props.record);
+  if (warning?.policy === 'hide' || isBlocked) return null;
   // Whoever reported a post on Nostr, or muted its conversation, won't see it as this one either.
   if (version && (isReported(version) || isInMutedThread(version))) return null;
   return (

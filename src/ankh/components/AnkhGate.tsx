@@ -1,5 +1,5 @@
-// The user's settings for what to cover up, applied to Ankh records: content
-// warnings, and media from people they don't follow.
+// What's never shown of Ankh records, and what's covered up as the user set it:
+// content warnings, and media from people they don't follow.
 
 import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 import type { ReactNode } from 'react';
@@ -15,7 +15,9 @@ import { revealMedia, useMediaRevealed } from '@/lib/revealedMedia';
 
 import { useAnkhUser } from '../hooks/useAnkh';
 import { useMyAnkhFollows } from '../hooks/useAnkhFollows';
+import { useAnkhProfile } from '../hooks/useAnkhRecords';
 import { useNostrLink } from '../hooks/useNostrLinks';
+import { isBlockedRecord } from '../lib/blocked';
 import { warningOf } from '../lib/bodies';
 
 /** What labels say they warn of. `sensitive` says no more than that it's to be covered. */
@@ -26,6 +28,12 @@ const labels = defineMessages({
   'sexual': { id: 'ankh.label.sexual', defaultMessage: 'Sexual' },
   'porn': { id: 'ankh.label.porn', defaultMessage: 'Sexually explicit' },
 });
+
+/** Whether a record is never shown, for what its author's profile says or for its hashtags. */
+export function useIsBlocked(record: AnkhRecord | null | undefined): boolean {
+  const { blocked } = useAnkhProfile(record?.author);
+  return blocked || (!!record && isBlockedRecord(record));
+}
 
 /** What a record's author warned of, and whether to cover it or leave it out, for a reader who wants either. */
 export function useAnkhWarning(record: AnkhRecord | null | undefined): { label: string; policy: 'blur' | 'hide' } | undefined {
