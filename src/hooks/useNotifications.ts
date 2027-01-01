@@ -407,9 +407,10 @@ export function useNotifications(): NotificationData {
   // Optimistic local cursor — updated immediately on markAsRead so that
   // newNotificationIds collapses to empty before the query cache catches up,
   // preventing the NotificationsPage effect from re-triggering markAsRead.
-  const optimisticCursor = useRef<number | null>(null);
-  const notificationsCursor = optimisticCursor.current !== null
-    ? Math.max(optimisticCursor.current, remoteCursor ?? 0)
+  // It's of one account, as another may be switched to while this is mounted.
+  const optimisticCursor = useRef<{ pubkey: string; until: number } | null>(null);
+  const notificationsCursor = optimisticCursor.current && optimisticCursor.current.pubkey === user?.pubkey
+    ? Math.max(optimisticCursor.current.until, remoteCursor ?? 0)
     : remoteCursor;
 
   // Newest raw event timestamp across all pages (0 when nothing fetched).
@@ -455,7 +456,7 @@ export function useNotifications(): NotificationData {
 
     // Update optimistic cursor immediately so unread state clears before
     // the query cache updates, preventing re-trigger loops.
-    optimisticCursor.current = newestTimestamp;
+    optimisticCursor.current = { pubkey: user.pubkey, until: newestTimestamp };
 
     try {
       await updateSettings.mutateAsync({
