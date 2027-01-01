@@ -474,7 +474,7 @@ export function SearchPage() {
   // postsKey change would re-run buildFeedItems (including its missing-target
   // relay query) over the whole list once per streamed event.
   const builtItemsRef = useRef(new Map<string, FeedItem[]>());
-  const { data: feedItems = [] } = useQuery<FeedItem[]>({
+  const { data: feedItems = [], isLoading: itemsLoading } = useQuery<FeedItem[]>({
     queryKey: ['search-feed-items', postsKey],
     queryFn: async ({ signal }) => {
       const cache = builtItemsRef.current;
@@ -575,7 +575,8 @@ export function SearchPage() {
   const ankhFeed = useAnkhFeed(ankhWhere, { curated: true });
   const { data: ankhPeople = [] } = useAnkhPeopleSearch(activeTab === 'accounts' ? debouncedSearchQuery : '');
   const mixed = useMixedFeed(
-    { items: feedRows, timeOf: rowTime, keyOf: rowKey, eventOf: rowEvent, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: posts.length },
+    searchParams.toString(),
+    { items: feedRows, timeOf: rowTime, keyOf: rowKey, eventOf: rowEvent, isPending: postsLoading || itemsLoading, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: posts.length },
     ankhFeed,
     sort === 'new' ? 'time' : 'turns',
   );
@@ -942,7 +943,7 @@ export function SearchPage() {
               }}
             />
             {/* Post results — stream */}
-            {mixed.items.length === 0 && ((postsLoading && posts.length === 0) || ankhFeed.isLoading) ? (
+            {mixed.isPending && mixed.items.length === 0 ? (
               <div className="divide-y divide-border">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <PostSkeleton key={i} />

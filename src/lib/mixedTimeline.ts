@@ -34,7 +34,7 @@ function horizonOf<T>({ items, timeOf, hasMore }: Timeline<T>): number {
  * end, and nothing moves under the reader.
  *
  * `keepNostr` shows every Nostr item at once, for a feed that was restored to
- * where the user was in it.
+ * where the user was in it, or read on while Ankh's were missing.
  */
 export function mixByTime<N, A>(nostr: Timeline<N>, ankh: Timeline<A>, keepNostr = false): Mixed<N, A> {
   const [forNostr, forAnkh] = [horizonOf(nostr), horizonOf(ankh)];
@@ -49,27 +49,24 @@ export function mixByTime<N, A>(nostr: Timeline<N>, ankh: Timeline<A>, keepNostr
   return { items, next: nostr.hasMore ? 'nostr' : 'ankh' };
 }
 
-/** How many Nostr items come before each Ankh one in a feed that isn't by time. */
-const NOSTR_PER_ANKH = 2;
-
 /**
- * Mixes Ankh's newest into a Nostr feed whose order says something of its own,
- * such as what's popular: each keeps its order, and they take turns.
+ * Blends Ankh's newest into a Nostr feed whose order says something of its own,
+ * such as what's popular: each keeps its order, and they take turns one by one,
+ * beginning with `first`, for as long as both have any.
+ *
+ * As in `mixByTime`, what one has more of waits while the other has another
+ * page, whose items belong in between, and `keepNostr` shows it at once.
  */
-export function mixByTurns<N, A>(nostr: Timeline<N>, ankh: Timeline<A>): Mixed<N, A> {
+export function mixByTurns<N, A>(nostr: Timeline<N>, ankh: Timeline<A>, first: 'nostr' | 'ankh', keepNostr = false): Mixed<N, A> {
+  const waitsFor = ({ items, hasMore }: Timeline<unknown>) => (hasMore && items.length > 0 ? items.length : Infinity);
+  const fromNostr = nostr.items.slice(0, keepNostr ? undefined : waitsFor(ankh)).map((item) => ({ protocol: 'nostr' as const, key: nostr.keyOf(item), item }));
+  const fromAnkh = ankh.items.slice(0, waitsFor(nostr)).map((item) => ({ protocol: 'ankh' as const, key: ankh.keyOf(item), item }));
+  const [one, other] = first === 'nostr' ? [fromNostr, fromAnkh] : [fromAnkh, fromNostr];
   const items: MixedItem<N, A>[] = [];
-  const fromAnkh = (item: A) => items.push({ protocol: 'ankh', key: ankh.keyOf(item), item });
-  let taken = 0;
-  nostr.items.forEach((item, i) => {
-    if (i % NOSTR_PER_ANKH === 0 && taken < ankh.items.length) fromAnkh(ankh.items[taken++]);
-    items.push({ protocol: 'nostr', key: nostr.keyOf(item), item });
-  });
-  // Nostr's next page would push these down.
-  if (!nostr.hasMore) for (; taken < ankh.items.length; taken++) fromAnkh(ankh.items[taken]);
-
-  const ankhIsShort = ankh.hasMore && ankh.items.length < Math.ceil(nostr.items.length / NOSTR_PER_ANKH);
-  if (ankhIsShort || (ankh.hasMore && !nostr.hasMore)) return { items, next: 'ankh' };
-  return nostr.hasMore ? { items, next: 'nostr' } : { items };
+  for (let i = 0; i < Math.max(one.length, other.length); i++) items.push(...one.slice(i, i + 1), ...other.slice(i, i + 1));
+  if (!nostr.hasMore && !ankh.hasMore) return { items };
+  if (nostr.hasMore && ankh.hasMore) return { items, next: nostr.items.length <= ankh.items.length ? 'nostr' : 'ankh' };
+  return { items, next: nostr.hasMore ? 'nostr' : 'ankh' };
 }
 
 /** What `withoutCopies` has to know of an item: what it shows, and what that says it's a copy of, each by its URI. */

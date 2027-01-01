@@ -47,6 +47,8 @@ export interface AnkhFeedOptions {
   enabled?: boolean;
   /** For strangers' records: leaves out what there's a warning for. */
   curated?: boolean;
+  /** Only the newest of each person's on a page, so that nobody fills one. */
+  distinct?: boolean;
   /** Shows even those whom the reader muted, as on their own profiles. */
   showMuted?: boolean;
   /** Whose records these are, if they're all one person's: their homes have what the reader's relays may lack. */
@@ -54,7 +56,7 @@ export interface AnkhFeedOptions {
 }
 
 /** The records that `where` finds. `where` is the query's key, so it needn't be the same object each time. */
-export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated = false, showMuted = false, of }: AnkhFeedOptions = {}) {
+export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated = false, distinct = false, showMuted = false, of }: AnkhFeedOptions = {}) {
   const relays = useAnkhRelays();
   const client = useQueryClient();
 
@@ -83,6 +85,7 @@ export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated
     const included = new Map<string, AnkhRecord>();
     const seen = new Set<string>();
     for (const page of query.data?.pages ?? []) {
+      const had = new Set<string>();
       for (const e of page.included) included.set(uriOf(e), e);
       for (const e of page.records) {
         // Pages meet at a time, so what's of that time is in both.
@@ -94,13 +97,18 @@ export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated
         if (!showMuted && (isMuted(e) || (shown && isMuted(shown)))) continue;
         if (shown && (containsBlockedCodeword(shown.body.content as string | undefined) || (curated && warningOf(shown)))) continue;
         const item = byUri.get(uri);
-        if (!item) byUri.set(uri, { key: `ankh:${uri}`, time: timeOf(e), uri, record: shown, reposts: repost ? [e] : [] });
-        else if (repost) item.reposts.push(e);
-        else item.record = e;
+        if (item) {
+          if (repost) item.reposts.push(e);
+          else item.record = e;
+          continue;
+        }
+        if (distinct && had.has(e.author)) continue;
+        had.add(e.author);
+        byUri.set(uri, { key: `ankh:${uri}`, time: timeOf(e), uri, record: shown, reposts: repost ? [e] : [] });
       }
     }
     return [...byUri.values()];
-  }, [query.data?.pages, isMuted, curated, showMuted]);
+  }, [query.data?.pages, isMuted, curated, distinct, showMuted]);
 
   return { ...query, items };
 }

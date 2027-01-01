@@ -342,7 +342,10 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
       besideNostr: ankhTab === 'everyone',
     });
   }, [isCoreFeedTab, ankhTab, tagFilters, kinds, me, ankhFollows, ankhFollowsLoaded, feedSettings.followsFeedShowReplies]);
-  const ankhFeed = useAnkhFeed(ankhWhere, { curated: ankhTab === 'everyone' });
+  // Where Nostr's side isn't by time, Ankh's newest take turns with it: one of
+  // each person's a page, as on the Ditto tab, or a few would be most of them.
+  const takesTurns = !!useDittoQuery || isRelaySortedGlobal;
+  const ankhFeed = useAnkhFeed(ankhWhere, { curated: ankhTab === 'everyone', distinct: takesTurns });
 
   const handleRefresh = usePageRefresh(queryKey);
 
@@ -483,16 +486,22 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
   // settled-empty relay miss never flashes the empty state over a feed the
   // user is actively reading. Retention resets when the viewed feed identity
   // (account or tab) changes.
-  const feedItems = useStickyFeedItems(
-    derivedItems,
-    `${user?.pubkey ?? ''}:${feedName}`,
-  );
+  const feedIdentity = `${user?.pubkey ?? ''}:${feedName}`;
+  const feedItems = useStickyFeedItems(derivedItems, feedIdentity);
   usePrefetchFeedCards(feedItems);
 
+  // Not if the curator list query errored or there are no curators (that would
+  // leave logged-out users staring at infinite skeletons).
+  const nostrPending = (isPending || (isLoading && !rawData)) &&
+    // Nobody's follows or loved people to wait for.
+    (!!user || !!useDittoQuery || feedTabForQuery === 'global' || !!followData?.pubkeys.length) &&
+    !(useDittoQuery && (isCuratorError || curatedAuthors?.length === 0));
+
   const mixed = useMixedFeed(
-    { items: feedItems, timeOf: nostrTime, keyOf: nostrKey, eventOf: nostrEvent, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: rawData?.pages?.length ?? 0 },
+    feedIdentity,
+    { items: feedItems, timeOf: nostrTime, keyOf: nostrKey, eventOf: nostrEvent, isPending: nostrPending, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: rawData?.pages?.length ?? 0 },
     ankhFeed,
-    useDittoQuery || isRelaySortedGlobal ? 'turns' : 'time',
+    takesTurns ? 'turns' : 'time',
     { keepNostr: !!launchScroll },
   );
   const { hasNextPage: mixedHasMore, isFetchingNextPage: isFetchingMixed, fetchNextPage: fetchMixed, pageCount: mixedPages } = mixed;
@@ -597,15 +606,8 @@ export function Feed({ kinds, tagFilters, header, hideCompose, emptyMessage, fee
     };
   }, [snapshotRef]);
 
-  // Show skeletons while loading, but not if the curator list query errored
-  // or there are no curators (that would leave logged-out users staring at
-  // infinite skeletons).
-  const nostrPending = (isPending || (isLoading && !rawData)) &&
-    // Nobody's follows or loved people to wait for.
-    (!!user || !!useDittoQuery || feedTabForQuery === 'global' || !!followData?.pubkeys.length) &&
-    !(useDittoQuery && (isCuratorError || curatedAuthors?.length === 0));
-  const ankhPending = ankhFeed.isLoading || (ankhTab === 'follows' && !!me && !ankhFollowsLoaded);
-  const showSkeleton = nostrPending || ankhPending;
+  // Show skeletons while loading.
+  const showSkeleton = mixed.isPending || (ankhTab === 'follows' && !!me && !ankhFollowsLoaded);
   // The feed fades in over its placeholders, when there were any to replace.
   const [sawSkeleton, setSawSkeleton] = useState(false);
   if (showSkeleton && !sawSkeleton) setSawSkeleton(true);
@@ -970,10 +972,10 @@ function HashtagFeedContent({ tag }: { tag: string }) {
   // Retain the last non-empty list across key changes / refetches; resets when
   // the viewed hashtag changes (this component is reused across hashtag tabs).
   const filteredEvents = useStickyFeedItems(derivedEvents, tag);
-  const mixed = useMixedFeed({ items: filteredEvents, timeOf: eventTime, keyOf: eventKey, eventOf: itself, ...ONE_PAGE }, ankhFeed, 'time');
+  const mixed = useMixedFeed(tag, { items: filteredEvents, timeOf: eventTime, keyOf: eventKey, eventOf: itself, isPending: isLoading, ...ONE_PAGE }, ankhFeed, 'time');
   const { scrollRef } = useInfiniteScroll(mixed);
 
-  if ((isLoading || ankhFeed.isLoading) && mixed.items.length === 0) {
+  if (mixed.isPending && mixed.items.length === 0) {
     return (
       <div className="divide-y divide-border">
         {Array.from({ length: 5 }).map((_, i) => (
