@@ -183,7 +183,7 @@ export function renderMarkdown(content: string): string {
 function dropRelative(html: string): string {
   return html.replace(/ (href|src)="([^"]*)"/g, (whole, name: string, url: string) => {
     const decoded = url.replace(/&amp;/g, '&');
-    const kept = decoded.startsWith('#') || /^\/(npub|nprofile|note|nevent|naddr)1[a-z0-9]+$/.test(decoded) || safeUrl(decoded);
+    const kept = decoded.startsWith('#') || /^\/(?:(?:npub|nprofile|note|nevent|naddr)1[a-z0-9]+|did:[\w.~:/%-]+)$/.test(decoded) || safeUrl(decoded);
     return kept ? whole : ` ${name}=""`;
   });
 }

@@ -23,6 +23,10 @@
  * Every page names its canonical URL — a profile's npub, an event's address
  * as the app links it — so `/npub1…`, `/nprofile1…` and `/name@domain` are
  * one page to a search engine, as are `/note1…` and `/nevent1…`.
+ *
+ * The pages of what's on Ankh, `/did:key:…`, are `src/ankh/npanel/preview.ts`'s.
+ * It's imported only for them, so that no other page waits for the kinds'
+ * hashes and the signature schemes that loading it works out.
  */
 
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
@@ -36,7 +40,7 @@ import { ACTIVE_THEME_KIND, parseActiveProfileTheme, parseThemeDefinition, THEME
 
 import { blobbiPicture } from './blobbi';
 import { book } from './books';
-import { eventPreview, type Page, type Preview, profilePreview, readProfile } from './card';
+import { eventPreview, listed, type Page, type Preview, profilePreview, readProfile } from './card';
 import { DEFAULT_COLORS, drawPalette, drawProfile, drawSvg, drawTheme, type Layout, LAYOUTS } from './draw';
 import { escape } from './html';
 import { birdNames, isHex64, paragraph, read, reference, reviewedIsbn, SUPPORTED, tag, who } from './kinds';
@@ -67,10 +71,20 @@ export default {
   routes: [
     String.raw`/:id((?:@|%40)?n(?:pub|profile|ote|event|addr)1[02-9ac-hj-np-z]+){/}?`,
     String.raw`/:name((?:@|%40)?[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+){/}?`,
+    // Someone on Ankh, or a record of theirs, where such pages are and where they were.
+    String.raw`{/ankh}?/:did(did(?::|%3[Aa])key(?::|%3[Aa])[\w-]+){/:rest(.*)}?`,
   ],
 
   async preview(request: Request, { nostr, signal }: Context): Promise<Preview | null> {
     const url = new URL(request.url);
+    const config = dittoConfig();
+    const appName = typeof config.appName === 'string' && config.appName ? config.appName : 'Ditto';
+
+    if (/^\/(?:ankh\/)?did(?::|%3a)/i.test(url.pathname)) {
+      const { ankhPreview } = await import('@/ankh/npanel/preview');
+      return ankhPreview(url, { appName, relays: config.ankhRelays, nostr, signal });
+    }
+
     const segment = decodeURIComponent(url.pathname.slice(1)).replace(/^@/, '').replace(/\/$/, '');
     const first = async (filter: NostrFilter) => (await nostr.query([{ ...filter, limit: 1 }], { signal }))[0];
 
@@ -80,7 +94,7 @@ export default {
     // A profile is at its npub, and an event at the address the app links
     // it by, whichever of the paths that show it was asked for.
     const path = event.kind === 0 ? nip19.npubEncode(event.pubkey) : encodeEventAddress(event);
-    const page: Page = { url: `${url.origin}/${path}`, origin: url.origin, appName: appName() };
+    const page: Page = { url: `${url.origin}/${path}`, origin: url.origin, appName };
 
     if (event.kind === 0) {
       const [theme, posts] = await Promise.all([
@@ -159,7 +173,7 @@ export default {
 /** A profile's preview: its avatar, cut to its shape, drawn on its theme, or on the default colours if it has none. */
 function profile(event: NostrEvent, theme: NostrEvent | undefined, posts: NostrEvent[], page: Page): Preview {
   const profile = readProfile(event, event.pubkey);
-  const preview = profilePreview(profile, page, posts);
+  const preview = profilePreview(profile, page, posts.filter((post) => post.pubkey === event.pubkey).map(listed));
   const shape = getAvatarShape(profile.fields);
   const active = theme ? parseActiveProfileTheme(theme) : null;
   return {
@@ -240,12 +254,11 @@ async function nip05(address: string): Promise<string | undefined> {
   }
 }
 
-/** What the app serving the page is called, as its build was configured. */
-function appName(): string {
+/** The app serving the page, as its build was configured. */
+function dittoConfig(): { appName?: unknown; ankhRelays?: unknown } {
   try {
-    const config = JSON.parse(import.meta.env.DITTO_CONFIG) as { appName?: unknown } | null;
-    return typeof config?.appName === 'string' && config.appName ? config.appName : 'Ditto';
+    return (JSON.parse(import.meta.env.DITTO_CONFIG) as object | null) ?? {};
   } catch {
-    return 'Ditto';
+    return {};
   }
 }

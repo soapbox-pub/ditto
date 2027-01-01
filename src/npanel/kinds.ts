@@ -49,12 +49,14 @@ export interface Audio {
 /** How an event's content is shown. */
 export type Content =
   | { kind: 'text' | 'markdown' | 'quote' | 'code'; source: string }
+  /** Text that comes with what its links and mentions are, as an Ankh record's does. `source` is its words, and the markup is escaped. */
+  | { kind: 'marked'; source: string; markup: string }
   /** Nothing to read: JSON, ciphertext, hex, or empty. */
   | { kind: 'hidden' };
 
 const text = (source: string): Content => ({ kind: 'text', source });
 const markdown = (source: string): Content => ({ kind: 'markdown', source });
-const HIDDEN: Content = { kind: 'hidden' };
+export const HIDDEN: Content = { kind: 'hidden' };
 
 /** What content was made from, to tell whether media is already shown in it. */
 export function contentSource(content: Content): string {
@@ -87,13 +89,16 @@ export function contentText(content: Content): string | undefined {
     case 'markdown':
       words = markdownText(content.source);
       break;
+    case 'marked':
+      words = content.source;
+      break;
     default:
       return undefined;
   }
   return words.trim() ? words : undefined;
 }
 
-/** What an event's preview is made of, before its author's profile is known. */
+/** What a preview of an event or a record is made of, before its author's profile is known. */
 export interface Parts {
   /** Who it's attributed to: the author, but for a repost the reposted event's, and for a zap whoever sent it. */
   author: string;
@@ -176,15 +181,15 @@ function address(e: NostrEvent, kind?: number): NostrFilter | undefined {
   return undefined;
 }
 
-/** What a preview says of the event another is about. */
-interface About {
+/** What a preview says of what another event or record is about. */
+export interface About {
   author: string;
   title?: string;
   text?: string;
   image?: string;
 }
 
-function about(ref: NostrEvent | undefined, kinds?: number[]): About | undefined {
+export function about(ref: NostrEvent | undefined, kinds?: number[]): About | undefined {
   if (!ref || ref.kind === 6 || ref.kind === 16 || (kinds && !kinds.includes(ref.kind))) return undefined;
   const parts = read(ref);
   if (!parts) return undefined;
@@ -1318,7 +1323,7 @@ export function shortNpub(pubkey: string): string {
   return `${npub.slice(0, 12)}…${npub.slice(-4)}`;
 }
 
-function webLink(url: string, label: string): string {
+export function webLink(url: string, label: string): string {
   return `<a href="${escape(url)}" rel="nofollow ugc">${escape(label)}</a>`;
 }
 
@@ -1328,7 +1333,7 @@ export function paragraph(html: string): string {
 }
 
 /** Items in a list, at most {@link MAX_LIST} of the `total`, each markup the caller has escaped. */
-function list(items: string[], total: number): string {
+export function list(items: string[], total: number): string {
   const shown = items.slice(0, MAX_LIST);
   if (!shown.length) return '';
   let out = '<ul>\n' + shown.map((item) => `<li>${item}</li>\n`).join('');

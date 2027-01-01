@@ -1,7 +1,9 @@
 /**
- * What a page about a Nostr event says about it, in the shape npanel takes:
- * the fields a link preview shows, the article a search engine reads, and
- * the page as schema.org describes it.
+ * What a page about a post or a person says about it, in the shape npanel
+ * takes: the fields a link preview shows, the article a search engine reads,
+ * and the page as schema.org describes it. One look for both networks: what a
+ * Nostr event says is read in `kinds.ts`, and what an Ankh record does in
+ * `src/ankh/npanel/records.ts`.
  */
 
 import type { NostrEvent } from '@nostrify/nostrify';
@@ -42,14 +44,34 @@ export interface Page {
   appName: string;
 }
 
-/** A kind 0, as far as a preview reads it. */
-export interface Profile {
-  pubkey: string;
+/** Someone on either network, as far as a preview says who they are. */
+export interface Person {
+  /** What {@link Parts.author} and `people` name them by: a pubkey, or a DID. */
+  id: string;
+  /** Their npub or DID, which their page is at. */
+  address: string;
+  /** What to call them if they have no name. */
+  short: string;
   name?: string;
   about?: string;
+  /** `about` as markup, where it's more than plain text. */
+  aboutMarkup?: string;
   picture?: string;
-  website?: string;
+  links: { url: string; title?: string }[];
   nip05?: string;
+}
+
+/** A post in the list on its author's page. */
+export interface Listed {
+  path: string;
+  text?: string;
+  /** When, in seconds. */
+  at: number;
+}
+
+/** A kind 0, as far as a preview reads it. */
+export interface Profile extends Person {
+  pubkey: string;
   /** Everything else it says, for a profile's own image. */
   fields: Record<string, unknown>;
 }
@@ -62,43 +84,45 @@ export function readProfile(event: NostrEvent | undefined, pubkey: string): Prof
   const name = named && event ? withoutEmoji(named, event.tags) || named : named;
   const about = field('about');
   const nip05 = field('nip05');
+  const website = safeUrl(field('website'));
   return {
     pubkey,
+    id: pubkey,
+    address: nip19.npubEncode(pubkey),
+    short: shortNpub(pubkey),
     name: name && clamp(name, MAX_NAME),
     about: about && truncate(about, MAX_CONTENT),
     picture: safeUrl(field('picture')),
-    website: safeUrl(field('website')),
+    links: website ? [{ url: website }] : [],
     nip05: nip05 && clamp(nip05, MAX_NAME),
     fields,
   };
 }
 
-/** Their name, or a shortened npub for someone without one. */
-export function displayName(profile: Profile): string {
-  return profile.name ?? shortNpub(profile.pubkey);
+/** Their name, or a shortened npub or DID for someone without one. */
+export function displayName(person: Person): string {
+  return person.name ?? person.short;
 }
 
-function person(profile: Profile, page: Page): Record<string, unknown> {
-  const npub = nip19.npubEncode(profile.pubkey);
-  return withoutNulls({ '@type': 'Person', name: displayName(profile), identifier: npub, url: `${page.origin}/${npub}`, image: profile.picture });
+function person(profile: Person, page: Page): Record<string, unknown> {
+  return withoutNulls({ '@type': 'Person', name: displayName(profile), identifier: profile.address, url: `${page.origin}/${profile.address}`, image: profile.picture });
 }
 
 /**
- * A profile's preview, from its kind 0, with links to their newest posts: a
+ * A profile's preview, with links to their newest posts: a
  * crawler that finds a profile finds their posts from it, and from each of
  * those the profiles it mentions. Its image is the avatar, small, unless the
  * caller draws one.
  */
-export function profilePreview(profile: Profile, page: Page, posts: NostrEvent[] = []): Preview {
+export function profilePreview(profile: Person, page: Page, posts: Listed[] = []): Preview {
   const name = displayName(profile);
   let body = `<article>\n<header>\n<h1>${escape(name)}</h1>\n`;
   if (profile.nip05) body += `<p>${escape(profile.nip05.replace(/^_@/, ''))}</p>\n`;
   body += '</header>\n';
   if (profile.picture) body += `<p><img src="${escape(profile.picture)}" alt="${escape(name)}"></p>\n`;
-  if (profile.about) body += renderText(profile.about);
-  if (profile.website) body += `<p><a href="${escape(profile.website)}" rel="me nofollow ugc">${escape(profile.website)}</a></p>\n`;
-  const listed = posts.filter((post) => post.pubkey === profile.pubkey).map(listItem);
-  if (listed.length) body += `<section>\n<h2>Posts</h2>\n<ul>\n${listed.join('')}</ul>\n</section>\n`;
+  if (profile.about) body += profile.aboutMarkup ?? renderText(profile.about);
+  for (const { url, title } of profile.links) body += `<p><a href="${escape(url)}" rel="me nofollow ugc">${escape(title ?? url)}</a></p>\n`;
+  if (posts.length) body += `<section>\n<h2>Posts</h2>\n<ul>\n${posts.map(listItem).join('')}</ul>\n</section>\n`;
   body += '</article>\n';
 
   const description = profile.about ? describe(profile.about) : undefined;
@@ -115,12 +139,13 @@ export function profilePreview(profile: Profile, page: Page, posts: NostrEvent[]
 }
 
 /**
- * A preview from what {@link read} made of an event, the profile of whoever
- * it's attributed to, and those of the others it names, where they were found.
+ * A preview from what {@link read} made of an event, or `readRecord` of a
+ * record, whoever it's attributed to, and the others it names, where they were
+ * found. `kind` is a Nostr event's.
  */
-export function eventPreview(kind: number, parts: Parts, profile: Profile, page: Page, people: Profile[] = []): Preview {
+export function eventPreview(kind: number | undefined, parts: Parts, profile: Person, page: Page, people: Person[] = []): Preview {
   const author = displayName(profile);
-  const name = (pubkey: string) => (pubkey === profile.pubkey ? profile : people.find((p) => p.pubkey === pubkey))?.name;
+  const name = (id: string) => (id === profile.id ? profile : people.find((p) => p.id === id))?.name;
   const named = parts.named?.(name);
   const description = describe(mapText(parts.summary ?? contentText(parts.content) ?? named?.fallback ?? parts.fallback, (text) => withoutEmoji(text, parts.emoji ?? [])));
   const style = parts.content.kind === 'markdown' ? 'article' : parts.video ? 'video' : parts.audio ? 'audio' : 'post';
@@ -129,7 +154,7 @@ export function eventPreview(kind: number, parts: Parts, profile: Profile, page:
 
   let body = '<article>\n<header>\n';
   if (title) body += `<h1>${escape(title)}</h1>\n`;
-  body += `<p><a href="/${nip19.npubEncode(profile.pubkey)}" rel="author">${escape(author)}</a> · ${time(parts.published)}</p>\n`;
+  body += `<p><a href="/${escape(profile.address)}" rel="author">${escape(author)}</a> · ${time(parts.published)}</p>\n`;
   body += parts.lead + '</header>\n';
 
   // Media an event names only in its tags is shown too; what its text, or
@@ -148,6 +173,7 @@ export function eventPreview(kind: number, parts: Parts, profile: Profile, page:
   switch (parts.content.kind) {
     case 'text': body += renderText(parts.content.source); break;
     case 'markdown': body += renderMarkdown(parts.content.source); break;
+    case 'marked': body += parts.content.markup; break;
     case 'quote': body += `<blockquote>\n${renderText(parts.content.source)}</blockquote>\n`; break;
     case 'code': body += `<pre><code>${escape(parts.content.source)}</code></pre>\n`; break;
   }
@@ -189,12 +215,20 @@ export function eventPreview(kind: number, parts: Parts, profile: Profile, page:
   };
 }
 
-/** A post in a profile's list: what it says, linked to its page, and when. */
-function listItem(event: NostrEvent): string {
+/** An event in its author's list of posts. */
+export function listed(event: NostrEvent): Listed {
   const parts = read(event);
-  const words = parts && (parts.title ?? mapText(parts.summary ?? contentText(parts.content) ?? parts.fallback, (text) => withoutEmoji(text, event.tags)));
-  const text = (words && clamp(words, MAX_LISTED)) || 'A post';
-  return `<li><a href="/${encodeEventAddress(event)}">${escape(text)}</a> · ${time(event.created_at)}</li>\n`;
+  return { path: `/${encodeEventAddress(event)}`, text: parts && wordsOf(parts), at: event.created_at };
+}
+
+/** What something is called, or else what it says. */
+export function wordsOf(parts: Parts): string | undefined {
+  return parts.title ?? mapText(parts.summary ?? contentText(parts.content) ?? parts.fallback, (text) => withoutEmoji(text, parts.emoji ?? []));
+}
+
+/** A post in a profile's list: what it says, linked to its page, and when. */
+function listItem({ path, text, at }: Listed): string {
+  return `<li><a href="${escape(path)}">${escape((text && clamp(text, MAX_LISTED)) || 'A post')}</a> · ${time(at)}</li>\n`;
 }
 
 function mapText(text: string | undefined, fn: (text: string) => string): string | undefined {

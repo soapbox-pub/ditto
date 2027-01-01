@@ -570,6 +570,8 @@ async function buildNpanelPreview(mode: string): Promise<string> {
         // otherwise run every module they re-export — AES tables, a relay
         // pool — on every preview, for a tenth of a second of nothing.
         treeshake: { moduleSideEffects: (id: string) => !id.includes("/node_modules/") },
+        // What's imported later is in the one file too, and runs only then.
+        output: { codeSplitting: false },
       },
       lib: {
         entry: NPANEL_PREVIEW_ENTRY,

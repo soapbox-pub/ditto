@@ -24,6 +24,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useNsecPasteGuard } from "@/hooks/useNsecPasteGuard";
 import type { AppConfig } from "@/contexts/AppContext";
 import { NWCProvider } from "@/contexts/NWCContext";
+import { DITTO_ANKH_RELAYS } from "@/ankh/lib/relayUrls";
 import { DittoConfigSchema, type DittoConfig } from "@/lib/schemas";
 import { LOGIN_STORAGE_KEY, loginStorage } from "@/lib/secureStorage";
 import { APP_CONFIG_STORAGE_KEY } from "@/lib/activeAccount";
@@ -72,7 +73,7 @@ const hardcodedConfig: AppConfig = {
     relays: [],
     updatedAt: 0,
   },
-  ankhRelays: ["https://relay.ditto.pub/"],
+  ankhRelays: DITTO_ANKH_RELAYS,
   feedSettings: {
     feedIncludePosts: true,
     feedIncludeComments: true,
