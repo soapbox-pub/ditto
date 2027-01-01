@@ -91,11 +91,8 @@ function usePublishAs() {
       : await fetchAuthorWriteRelays(nostr, pubkey);
     const list = own.length > 0 ? own : APP_RELAYS.relays.filter((r) => r.write).map((r) => r.url);
     const others = withoutBlockedRelays(list).filter((url) => trimRelayUrl(url) !== trimRelayUrl(DITTO_RELAY));
-    const signal = AbortSignal.timeout(PUBLISH_MS);
     // Ditto's relay gets it whatever the list says: that's where copies are looked for.
-    const sent = await Promise.allSettled([nostr.relay(DITTO_RELAY), ...(others.length > 0 ? [nostr.group(others)] : [])].map((relay) => relay.event(event, { signal })));
-    const [first] = sent;
-    if (first.status === 'rejected' && sent.every((s) => s.status === 'rejected')) throw first.reason;
+    await nostr.event(event, { relays: [DITTO_RELAY, ...others], signal: AbortSignal.timeout(PUBLISH_MS) });
 
     syncPublishedEvent(client, event, { deleted });
     const tagged = event.tags.filter(([name]) => name === 'p' || name === 'P').map(([, value]) => value).filter(Boolean);
