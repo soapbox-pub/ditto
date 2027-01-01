@@ -96,8 +96,8 @@ export function useProfileImagePicker(onPicked: (file: File, field: ProfileImage
             onCancel={endCrop}
             onCrop={(blob) => {
               endCrop();
-              const gif = blob.type === 'image/gif';
-              void onPicked(new File([blob], `${cropping.field}.${gif ? 'gif' : 'jpg'}`, { type: gif ? 'image/gif' : 'image/jpeg' }), cropping.field);
+              const extension = blob.type.replace('image/', '').replace('jpeg', 'jpg');
+              void onPicked(new File([blob], `${cropping.field}.${extension}`, { type: blob.type }), cropping.field);
             }}
           />
         </Suspense>
