@@ -837,18 +837,23 @@ function ZapNotificationGroup({ group }: { group: GroupedNotificationItem }) {
 
   const { format: formatMoney } = useFormatMoney();
   const amount = totalSats > 0 ? formatMoney(totalSats) : undefined;
+  // Someone may have zapped more than once.
+  const senders = [...new Set(group.actors.map((item) => getZapSenderPubkey(item.event)))];
 
   return (
     <NotificationRow
       isNew={group.isNew}
       icon={<Zap className="size-4 text-amber-500 fill-amber-500" />}
-      // A 9735 is signed by the LNURL provider, not by the sender.
-      actors={group.actors.map((item) => actorOf(getZapSenderPubkey(item.event)))}
+      actors={senders.map(actorOf)}
       action={
         <ActionLink event={group.actors[0].event}>
-          {amount
-            ? <FormattedMessage id="notifications.action.zappedGroupAmount" defaultMessage="zapped you {amount}" values={{ amount }} />
-            : <FormattedMessage id="notifications.action.zappedGroup" defaultMessage="zapped you" />}
+          {senders.length === 1
+            ? amount
+              ? <FormattedMessage id="notifications.action.zappedAmount" defaultMessage="zapped you {amount}" values={{ amount }} />
+              : <FormattedMessage id="notifications.action.zapped" defaultMessage="zapped you" />
+            : amount
+              ? <FormattedMessage id="notifications.action.zappedGroupAmount" defaultMessage="zapped you {amount}" values={{ amount }} />
+              : <FormattedMessage id="notifications.action.zappedGroup" defaultMessage="zapped you" />}
         </ActionLink>
       }
     >

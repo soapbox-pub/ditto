@@ -179,8 +179,11 @@ function buildGroups(
     }
 
     const group = groupMap.get(key)!;
-    // Skip if this pubkey is already represented in the group
-    if (group.actors.some((a) => a.event.pubkey === item.event.pubkey)) continue;
+    // Skip if this pubkey is already represented in the group. Every zap
+    // counts, though: a 9735 is signed by the user's own LNURL provider,
+    // whoever it's from, and someone who zaps twice paid twice.
+    const isZap = item.event.kind === 9735 || item.event.kind === 8333;
+    if (!isZap && group.actors.some((a) => a.event.pubkey === item.event.pubkey)) continue;
     group.actors.push(item);
 
     if (newNotificationIds.has(item.event.id)) {
