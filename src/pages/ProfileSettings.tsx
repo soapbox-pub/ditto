@@ -32,10 +32,7 @@ import { ProfileRightSidebar } from '@/components/ProfileRightSidebar';
 import { PageHeader } from '@/components/PageHeader';
 import { IntroImage } from '@/components/IntroImage';
 import { HelpTip } from '@/components/HelpTip';
-import { ImageCropDialog } from '@/components/ImageCropDialog';
-import { isAnimatedImage, METADATA_SCAN_BYTES } from '@/lib/imageMetadata';
 import { describeUploadError, UPLOAD_ERROR_TOAST_MS } from '@/lib/uploadError';
-import { isGifBytes } from '@/lib/runGifCrop';
 import { SortableList, SortableItem } from '@/components/SortableList';
 import { PaymentTargetsEditor, type PaymentTargetsEditorHandle } from '@/components/PaymentTargetsEditor';
 import { useAppContext } from '@/hooks/useAppContext';
@@ -299,13 +296,6 @@ const formSchema = n.metadata().extend({
 
 type FormValues = z.infer<typeof formSchema>;
 
-type CropState = {
-  imageSrc: string;
-  aspect: number;
-  field: 'picture' | 'banner';
-  title: string;
-};
-
 // ── Sortable field row ─────────────────────────────────────────────────────
 
 interface SortableFieldRowProps {
@@ -499,13 +489,8 @@ export function ProfileSettings() {
   const queryClient = useQueryClient();
   const { mutateAsync: publishEvent, isPending } = useNostrPublish();
   const { mutateAsync: uploadFile, isPending: isUploadingMedia } = useUploadFile();
-  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPreparing, isPending: isUploadingImage } = useUploadProfileImage();
-  const isUploading = isUploadingMedia || isUploadingImage;
-  // imeta for every picture/banner uploaded this session, offered to the kind 0 on save.
-  const uploadedImeta = useRef<string[][]>([]);
   const { toast } = useToast();
 
-  const [cropState, setCropState] = useState<CropState | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const { hash } = useLocation();
   // `#key` (from the help FAQ) opens Advanced at the key section.
@@ -652,69 +637,15 @@ export function ProfileSettings() {
     }
   };
 
-  // Image pick: open crop dialog
-  const pickInputRef = useRef<HTMLInputElement>(null);
-  const pendingField = useRef<'picture' | 'banner'>('picture');
-  const paymentTargetsRef = useRef<PaymentTargetsEditorHandle>(null);
-
-  const handlePickImage = (field: 'picture' | 'banner') => {
-    pendingField.current = field;
-    pickInputRef.current?.click();
-  };
-
-  const uploadImage = async (file: File, field: 'picture' | 'banner') => {
-    try {
-      const { url, imeta } = await uploadProfileImage(file);
-      uploadedImeta.current.unshift(imeta);
-      form.setValue(field, url, { shouldDirty: true });
-      toast({
-        title: intl.formatMessage({ id: 'settings.profile.uploaded', defaultMessage: "Uploaded" }),
-        description: field === 'picture' ? intl.formatMessage({ id: 'settings.profile.pictureUpdated', defaultMessage: "Profile picture updated" }) : intl.formatMessage({ id: 'settings.profile.bannerUpdated', defaultMessage: "Banner updated" }),
-      });
-    } catch (error) {
-      console.error('Failed to upload file:', error);
-      toast({ title: intl.formatMessage({ id: 'settings.profile.uploadFailed', defaultMessage: "Upload failed" }), description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'settings.profile.uploadFailedDescription', defaultMessage: "Please try again." }), duration: UPLOAD_ERROR_TOAST_MS, variant: 'destructive' });
-    }
-  };
-
-  const handleFileChosen = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files?.[0];
-    if (!picked) return;
-    e.target.value = '';
-    const field = pendingField.current;
-    const file = await prepareProfileImage(picked);
-    if (!file) return;
-
-    // GIFs are cropped frame by frame. Other animated images (APNG, animated
-    // WebP) would be flattened by the crop canvas; upload them as-is.
-    const head = new Uint8Array(await file.slice(0, METADATA_SCAN_BYTES).arrayBuffer());
-    if (!isGifBytes(head) && isAnimatedImage(file.type, head)) {
-      await uploadImage(file, field);
-      return;
-    }
-
-    setCropState({
-      imageSrc: URL.createObjectURL(file),
-      aspect: field === 'picture' ? 1 : 3,
-      field,
-      title: field === 'picture' ? intl.formatMessage({ id: 'settings.profile.cropPictureTitle', defaultMessage: "Crop Profile Picture" }) : intl.formatMessage({ id: 'settings.profile.cropBannerTitle', defaultMessage: "Crop Banner" }),
+  const { pick: pickImage, picker: imagePicker, uploadedImeta, isPreparing, isPending: isUploadingImage } = useUploadProfileImage((url, field) => {
+    form.setValue(field, url, { shouldDirty: true });
+    toast({
+      title: intl.formatMessage({ id: 'settings.profile.uploaded', defaultMessage: "Uploaded" }),
+      description: field === 'picture' ? intl.formatMessage({ id: 'settings.profile.pictureUpdated', defaultMessage: "Profile picture updated" }) : intl.formatMessage({ id: 'settings.profile.bannerUpdated', defaultMessage: "Banner updated" }),
     });
-  };
-
-  const handleCropConfirm = async (blob: Blob) => {
-    if (!cropState) return;
-    const { field, imageSrc } = cropState;
-    URL.revokeObjectURL(imageSrc);
-    setCropState(null);
-    const gif = blob.type === 'image/gif';
-    const file = new File([blob], `${field}.${gif ? 'gif' : 'jpg'}`, { type: gif ? 'image/gif' : 'image/jpeg' });
-    await uploadImage(file, field);
-  };
-
-  const handleCropCancel = () => {
-    if (cropState) URL.revokeObjectURL(cropState.imageSrc);
-    setCropState(null);
-  };
+  });
+  const isUploading = isUploadingMedia || isUploadingImage;
+  const paymentTargetsRef = useRef<PaymentTargetsEditorHandle>(null);
 
   // Handle adding a field from a preset
   const handleAddPreset = (preset: FieldPreset) => {
@@ -841,14 +772,7 @@ export function ProfileSettings() {
 
   return (
     <main className="min-h-screen">
-      {/* Hidden file input for avatar/banner */}
-      <input
-        ref={pickInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleFileChosen}
-      />
+      {imagePicker}
       {/* Hidden file input for media fields — accept is set dynamically */}
       <input
         ref={mediaInputRef}
@@ -857,18 +781,6 @@ export function ProfileSettings() {
         className="hidden"
         onChange={handleMediaFileChosen}
       />
-
-      {/* Crop dialog */}
-      {cropState && (
-        <ImageCropDialog
-          open
-          imageSrc={cropState.imageSrc}
-          aspect={cropState.aspect}
-          title={cropState.title}
-          onCancel={handleCropCancel}
-          onCrop={handleCropConfirm}
-        />
-      )}
 
       {/* Header — sticks to the top so Save stays reachable while scrolling.
           When the mobile top bar hides on scroll, slide up to top-0 (with
@@ -914,9 +826,7 @@ export function ProfileSettings() {
             metadata={cardMetadata}
             imeta={profileImeta}
             onChange={handleCardChange}
-            onPickImage={handlePickImage}
-            onAvatarShape={(shape) => form.setValue('shape', shape, { shouldDirty: true })}
-            onRemoveAvatar={() => form.setValue('picture', '', { shouldDirty: true })}
+            onPickImage={pickImage}
           />
 
           {isUploading && (
@@ -1200,8 +1110,7 @@ function BirthdaySection() {
       });
       // Seed the author cache with the published event instead of
       // invalidating it — a refetch can race relay propagation and clobber
-      // the cache with the old profile, blanking the birthday we just saved
-      // (same pattern as EditProfileForm).
+      // the cache with the old profile, blanking the birthday we just saved.
       queryClient.setQueryData(['author', user.pubkey], parseAuthorEvent(published));
       // Persist to the local event store too, so a full page refresh reseeds
       // the fresh profile from IndexedDB (via useCacheFirstSeed) instead of a

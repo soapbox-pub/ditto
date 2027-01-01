@@ -62,6 +62,13 @@ export function useThumbhash(hash: string | undefined): string | undefined {
   }, [hash]);
 }
 
+/** A picture's checked bytes as a URL, or its blur until they're there, for what both networks draw the same way. */
+export function usePictureUrl(picture: PictureBody | undefined): string | undefined {
+  const { url } = useAnkhFile(picture && DRAWN.test(picture.type) ? picture : undefined);
+  const blur = useThumbhash(picture?.thumbhash);
+  return url ?? blur;
+}
+
 interface AnkhPictureProps {
   picture: PictureBody;
   className?: string;

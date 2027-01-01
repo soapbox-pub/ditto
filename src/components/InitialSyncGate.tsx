@@ -15,7 +15,6 @@ import { FormattedMessage, useIntl } from "react-intl";
 import { saveNsec } from "@/lib/credentialManager";
 import { markNewKey } from "@/lib/keyBackup";
 import { openUrl } from "@/lib/downloadFile";
-import { sanitizeUrl } from "@/lib/sanitizeUrl";
 import {
   lazy,
   type ReactNode,
@@ -29,10 +28,11 @@ import {
 } from "react";
 import { bringToFront, MAIN_PROTOCOL, type Protocol } from "@/ankh/accounts";
 import { DittoLogo } from "@/components/DittoLogo";
-import { IntroImage } from "@/components/IntroImage";
 import { LoginSetup } from "@/components/LoginSetup";
 import { MeetPeopleStep } from "@/components/onboarding/MeetPeopleStep";
-import { ThemePicker } from "@/components/onboarding/ThemePicker";
+import { ProfileIntro } from "@/components/onboarding/ProfileIntro";
+import { SignupFrame } from "@/components/onboarding/SignupFrame";
+import { ThemeStep } from "@/components/onboarding/ThemeStep";
 import { usePrefetchWelcomePeople } from "@/hooks/useWelcomePeople";
 import { ProfileCard } from "@/components/ProfileCard";
 import { Button } from "@/components/ui/button";
@@ -51,26 +51,17 @@ import { UploadStatus } from "@/components/AttachmentProgress";
 import { useUploadProfileImage } from "@/hooks/useUploadProfileImage";
 import { completeProfileImetaTags } from "@/lib/computeProfileImeta";
 import { isValidAvatarShape } from "@/lib/avatarShape";
-import { isAnimatedImage, METADATA_SCAN_BYTES } from "@/lib/imageMetadata";
-import { describeUploadError, UPLOAD_ERROR_TOAST_MS } from '@/lib/uploadError';
-import { isGifBytes } from "@/lib/runGifCrop";
 import { getActivePubkey, subscribeActivePubkey } from "@/lib/activeAccount";
 import {
   beginSignupThemeCapture,
   endSignupThemeCapture,
   takeSignupThemeDraft,
 } from "@/lib/signupTheme";
-import { resolveTheme, resolveThemeConfig } from "@/themes";
 import { cn } from "@/lib/utils";
 
-// Onboarding-only heavyweights: the avatar cropper (react-easy-crop) and the
-// theme grid (font/color pickers). Lazy-loaded so the app shell doesn't pay
-// for them on every startup — they only render inside the signup wizard.
+// Lazy-loaded so the app shell doesn't pay for it on every startup.
 const AnkhSignup = lazy(() =>
   import("@/ankh/components/AnkhSignup").then((m) => ({ default: m.AnkhSignup })),
-);
-const ImageCropDialog = lazy(() =>
-  import("@/components/ImageCropDialog").then((m) => ({ default: m.ImageCropDialog })),
 );
 
 // ---------------------------------------------------------------------------
@@ -396,7 +387,6 @@ function SetupQuestionnaire({
   }, [newAccountScopeReady, applyCustomTheme, setTheme]);
 
   const stepIndex = steps.indexOf(step);
-  const progress = (stepIndex / (steps.length - 1)) * 100;
 
   const goTo = useCallback((target: Step) => setStep(target), []);
 
@@ -463,71 +453,51 @@ function SetupQuestionnaire({
   }, [nsec, login, next, onCreated, config.appName, intl]);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background">
-      {/* Progress bar */}
-      <div className="h-1 bg-muted">
-        <div
-          className="h-full bg-primary transition-all duration-500 ease-out"
-          style={{ width: `${progress}%` }}
+    <SignupFrame progress={stepIndex / (steps.length - 1)} isPage={step === "follows"}>
+      {/* Signup steps */}
+      {step === "keygen" && <KeygenStep onGenerate={handleGenerate} />}
+
+      {step === "download" && (
+        <DownloadStep nsec={nsec} onContinue={handleDownloadContinue} />
+      )}
+
+      {step === "profile" && (
+        <ProfileStep
+          onNext={next}
+          expectedPubkey={expectedPubkey}
         />
-      </div>
+      )}
 
-      {/* Content area */}
-      <div className="flex-1 flex flex-col overflow-y-auto">
-        <div
-          className={cn(
-            "w-full mx-auto px-6 py-12",
-            // The people step is a long page that fills in while you look;
-            // keep its header at the top instead of centering it.
-            step === "follows" ? "max-w-2xl" : "max-w-md my-auto",
-          )}
-        >
-          {/* Signup steps */}
-          {step === "keygen" && <KeygenStep onGenerate={handleGenerate} />}
+      {/* Settings steps */}
+      {step === "theme" && (
+        <ThemeStep
+          onNext={next}
+          onBack={back}
+          isFirst={steps.indexOf("theme") === 0}
+        />
+      )}
 
-          {step === "download" && (
-            <DownloadStep nsec={nsec} onContinue={handleDownloadContinue} />
-          )}
-
-          {step === "profile" && (
-            <ProfileStep
-              onNext={next}
-              expectedPubkey={expectedPubkey}
-            />
-          )}
-
-          {/* Settings steps */}
-          {step === "theme" && (
-            <ThemeStep
-              onNext={next}
-              onBack={back}
-              isFirst={steps.indexOf("theme") === 0}
-            />
-          )}
-
-          {onAnkh && step === steps[0] && (
-            <div className="relative z-10 mt-4 flex justify-center">
-              <Button variant="link" size="sm" className="text-muted-foreground" onClick={onAnkh}>
-                <FormattedMessage id="onboarding.ankh" defaultMessage="Sign up with Ankh" />
-              </Button>
-            </div>
-          )}
-
-          {step === "follows" && (
-            <MeetPeopleStep
-              onNext={(didFollow) => {
-                if (didFollow) onPreload();
-                goTo("outro");
-              }}
-              onBack={back}
-              expectedPubkey={expectedPubkey}
-            />
-          )}
-
-          {step === "outro" && <OutroStep onComplete={onComplete} />}
+      {onAnkh && step === steps[0] && (
+        <div className="relative z-10 mt-4 flex justify-center">
+          <Button variant="link" size="sm" className="text-muted-foreground" onClick={onAnkh}>
+            <FormattedMessage id="onboarding.ankh" defaultMessage="Sign up with Ankh" />
+          </Button>
         </div>
-      </div>
-    </div>
+      )}
+
+      {step === "follows" && (
+        <MeetPeopleStep
+          onNext={(didFollow) => {
+            if (didFollow) onPreload();
+            goTo("outro");
+          }}
+          onBack={back}
+          expectedPubkey={expectedPubkey}
+        />
+      )}
+
+      {step === "outro" && <OutroStep onComplete={onComplete} />}
+    </SignupFrame>
   );
 }
 
@@ -691,12 +661,6 @@ function ProfileStep({
   const queryClient = useQueryClient();
   const { mutateAsync: publishEvent, isPending: isPublishing } =
     useNostrPublish();
-  const { prepare: prepareProfileImage, upload: uploadProfileImage, isPreparing, isPending: isUploading } = useUploadProfileImage();
-  // imeta for every picture/banner uploaded here, offered to the kind 0 on publish.
-  const uploadedImeta = useRef<string[][]>([]);
-  const pickInputRef = useRef<HTMLInputElement>(null);
-  const pendingField = useRef<"picture" | "banner">("picture");
-
   const [profileData, setProfileData] = useState<Partial<NostrMetadata>>({
     name: "",
     about: "",
@@ -705,79 +669,9 @@ function ProfileStep({
     website: "",
     shape: "",
   });
-  const [cropState, setCropState] = useState<{
-    imageSrc: string;
-    aspect: number;
-    field: "picture" | "banner";
-  } | null>(null);
-
-  const handlePickImage = useCallback((field: "picture" | "banner") => {
-    pendingField.current = field;
-    pickInputRef.current?.click();
-  }, []);
-
-  const uploadImage = useCallback(
-    async (file: File, field: "picture" | "banner") => {
-      try {
-        const { url, imeta } = await uploadProfileImage(file);
-        uploadedImeta.current.unshift(imeta);
-        setProfileData((prev) => ({ ...prev, [field]: url }));
-      } catch (error) {
-        console.error('Failed to upload image:', error);
-        toast({
-          title: intl.formatMessage({ id: 'settings.profile.uploadFailed', defaultMessage: 'Upload failed' }),
-          description: describeUploadError(intl, error) ?? intl.formatMessage({ id: 'settings.profile.uploadFailedDescription', defaultMessage: 'Please try again.' }),
-          duration: UPLOAD_ERROR_TOAST_MS,
-          variant: "destructive",
-        });
-      }
-    },
-    [uploadProfileImage, intl],
+  const { pick, picker, uploadedImeta, isPreparing, isPending: isUploading } = useUploadProfileImage(
+    (url, field) => setProfileData((prev) => ({ ...prev, [field]: url })),
   );
-
-  const handleFileChosen = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const picked = e.target.files?.[0];
-      if (!picked) return;
-      e.target.value = "";
-      const field = pendingField.current;
-      const file = await prepareProfileImage(picked);
-      if (!file) return;
-
-      // GIFs are cropped frame by frame. Other animated images (APNG, animated
-      // WebP) would be flattened by the crop canvas; upload them as-is.
-      const head = new Uint8Array(await file.slice(0, METADATA_SCAN_BYTES).arrayBuffer());
-      if (!isGifBytes(head) && isAnimatedImage(file.type, head)) {
-        await uploadImage(file, field);
-        return;
-      }
-
-      setCropState({
-        imageSrc: URL.createObjectURL(file),
-        aspect: field === "picture" ? 1 : 3,
-        field,
-      });
-    },
-    [prepareProfileImage, uploadImage],
-  );
-
-  const handleCropConfirm = useCallback(
-    async (blob: Blob) => {
-      if (!cropState) return;
-      const { field, imageSrc } = cropState;
-      URL.revokeObjectURL(imageSrc);
-      setCropState(null);
-      const gif = blob.type === "image/gif";
-      const file = new File([blob], `${field}.${gif ? "gif" : "jpg"}`, { type: gif ? "image/gif" : "image/jpeg" });
-      await uploadImage(file, field);
-    },
-    [cropState, uploadImage],
-  );
-
-  const handleCropCancel = useCallback(() => {
-    if (cropState) URL.revokeObjectURL(cropState.imageSrc);
-    setCropState(null);
-  }, [cropState]);
 
   const handlePublishProfile = useCallback(async () => {
     if (!user) return;
@@ -820,45 +714,13 @@ function ProfileStep({
       }
     }
     onNext();
-  }, [user, profileData, publishEvent, queryClient, onNext, expectedPubkey, intl]);
+  }, [user, profileData, uploadedImeta, publishEvent, queryClient, onNext, expectedPubkey, intl]);
 
   return (
     <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-right-4 duration-400">
-      <div className="flex items-center gap-4">
-        <IntroImage src="/profile-intro.png" />
-        <div className="space-y-1">
-          <h2 className="text-xl font-semibold tracking-tight">
-            <FormattedMessage id="onboarding.profile.title" defaultMessage="Set up your profile" />
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            <FormattedMessage id="onboarding.profile.description" defaultMessage="Tell people a bit about yourself. You can always change this later." />
-          </p>
-        </div>
-      </div>
+      <ProfileIntro />
 
-      <input
-        ref={pickInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={handleFileChosen}
-      />
-      {cropState && (
-        <Suspense fallback={null}>
-          <ImageCropDialog
-            open
-            imageSrc={cropState.imageSrc}
-            aspect={cropState.aspect}
-            title={
-              cropState.field === "picture"
-                ? intl.formatMessage({ id: 'settings.profile.cropPictureTitle', defaultMessage: 'Crop Profile Picture' })
-                : intl.formatMessage({ id: 'settings.profile.cropBannerTitle', defaultMessage: 'Crop Banner' })
-            }
-            onCancel={handleCropCancel}
-            onCrop={handleCropConfirm}
-          />
-        </Suspense>
-      )}
+      {picker}
 
       <div className={cn(isPublishing && "opacity-50 pointer-events-none")}>
         <ProfileCard
@@ -866,10 +728,7 @@ function ProfileStep({
           onChange={(patch) =>
             setProfileData((prev) => ({ ...prev, ...patch }))
           }
-          onPickImage={handlePickImage}
-          onAvatarShape={(shape) =>
-            setProfileData((prev) => ({ ...prev, shape }))
-          }
+          onPickImage={pick}
           showNip05={false}
         />
       </div>
@@ -894,75 +753,6 @@ function ProfileStep({
         )}
       </Button>
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Settings steps
-// ---------------------------------------------------------------------------
-
-export function ThemeStep({
-  onNext,
-  onBack,
-  isFirst = false,
-}: {
-  onNext: () => void;
-  onBack: () => void;
-  isFirst?: boolean;
-}) {
-  const { theme, customTheme, themes } = useTheme();
-  const resolved = resolveTheme(theme);
-  const activeConfig = resolved === 'custom' ? customTheme : resolveThemeConfig(resolved, themes);
-  const bgUrl = sanitizeUrl(activeConfig?.background?.url);
-
-  return (
-    <>
-      {/* Background image — full screen behind everything */}
-      {bgUrl && (
-        <div
-          className="fixed inset-0 z-0 bg-cover bg-center opacity-50 transition-all duration-700"
-          style={{ backgroundImage: `url("${bgUrl}")` }}
-        />
-      )}
-
-      {/* Center content — semi-transparent on desktop when bg is active */}
-      <div
-        className={cn(
-          "relative z-10 flex flex-col gap-6 animate-in fade-in slide-in-from-right-4 duration-400",
-          "sm:rounded-2xl sm:transition-[background-color,backdrop-filter] sm:duration-700",
-          bgUrl
-            ? "sm:bg-background/60 sm:backdrop-blur-md sm:-mx-4 sm:px-4 sm:py-4"
-            : "",
-        )}
-      >
-        <div className="flex flex-col items-center space-y-2 text-center">
-          <DittoLogo size={48} className="mb-2" />
-          <h2 className="text-xl font-semibold tracking-tight">
-            <FormattedMessage id="onboarding.theme.title" defaultMessage="Choose your look" />
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            <FormattedMessage id="onboarding.theme.description" defaultMessage="Pick a theme that feels right." />
-          </p>
-        </div>
-
-        <ThemePicker />
-
-        {isFirst ? (
-          <Button onClick={onNext} className="w-full rounded-full h-11 gap-1.5">
-            <FormattedMessage id="onboarding.continue" defaultMessage="Continue" /> <ChevronRight className="w-4 h-4" />
-          </Button>
-        ) : (
-          <div className="flex gap-3">
-            <Button variant="ghost" onClick={onBack} className="flex-1 rounded-full h-11">
-              <FormattedMessage id="onboarding.back" defaultMessage="Back" />
-            </Button>
-            <Button onClick={onNext} className="flex-1 rounded-full h-11 gap-1.5">
-              <FormattedMessage id="onboarding.continue" defaultMessage="Continue" /> <ChevronRight className="w-4 h-4" />
-            </Button>
-          </div>
-        )}
-      </div>
-    </>
   );
 }
 

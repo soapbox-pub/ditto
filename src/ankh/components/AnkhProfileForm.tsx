@@ -1,19 +1,15 @@
 // Who one is on Ankh: name, pictures and a few words. For signup, and to
 // change it later.
 
-import { Camera, Loader2, SmilePlus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import { AvatarShapePicker } from '@/components/AvatarShapePicker';
-import { Avatar } from '@/components/ui/avatar';
+import { UploadStatus } from '@/components/AttachmentProgress';
+import { ProfileCard } from '@/components/ProfileCard';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Textarea } from '@/components/ui/textarea';
+import { useProfileImagePicker } from '@/hooks/useProfileImagePicker';
 import { toast } from '@/hooks/useToast';
-import { isValidAvatarShape, shapedAvatarBorderStyle } from '@/lib/avatarShape';
-import { cn } from '@/lib/utils';
 
 import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
@@ -24,9 +20,11 @@ import { describeAnkhError } from '../lib/errors';
 import { prepareImage, type PreparedImage } from '../lib/images';
 import { profileBody, type AnkhProfileDraft } from '../lib/profile';
 import { nostrAccountOf, setNostrAccountOf } from '../nostrAccounts';
-import { AnkhPicture } from './AnkhPicture';
+import { usePictureUrl } from './AnkhPicture';
 
-function usePreview(image: PreparedImage | undefined): string | undefined {
+const LIMITS = { name: MAX_NAME, about: 5000 };
+
+function usePreview(image: PreparedImage | null | undefined): string | undefined {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
     if (!image) return setUrl(undefined);
@@ -39,77 +37,39 @@ function usePreview(image: PreparedImage | undefined): string | undefined {
 
 interface AnkhProfileFieldsProps {
   draft: AnkhProfileDraft;
-  onChange: (draft: AnkhProfileDraft) => void;
+  onChange: (patch: Partial<AnkhProfileDraft>) => void;
   before?: ProfileBody;
 }
 
+/** The card that a Nostr profile is edited on, for an Ankh one. */
 export function AnkhProfileFields({ draft, onChange, before = {} }: AnkhProfileFieldsProps) {
   const intl = useIntl();
-  const file = useRef<HTMLInputElement>(null);
-  const picking = useRef<'avatar' | 'banner'>('avatar');
-  const avatar = usePreview(draft.avatar);
-  const banner = usePreview(draft.banner);
-  const [isPickingShape, setPickingShape] = useState(false);
-  const shape = isValidAvatarShape(draft.shape) ? draft.shape : undefined;
-  const pick = (which: 'avatar' | 'banner') => {
-    picking.current = which;
-    file.current?.click();
-  };
-  const chosen = async (picked: File) => {
-    const which = picking.current;
+  const avatar = { now: usePreview(draft.avatar), before: usePictureUrl(draft.avatar === null ? undefined : before.avatar) };
+  const banner = { now: usePreview(draft.banner), before: usePictureUrl(before.banner) };
+  const { pick, picker, isPreparing } = useProfileImagePicker(async (file, field) => {
     try {
-      onChange({ ...draft, [which]: await prepareImage(picked, which === 'avatar' ? 'avatar' : 'image') });
+      onChange(field === 'picture' ? { avatar: await prepareImage(file, 'avatar') } : { banner: await prepareImage(file, 'image') });
     } catch {
       toast({ title: intl.formatMessage({ id: 'ankh.compose.badPicture', defaultMessage: "That picture couldn't be read." }), variant: 'destructive' });
     }
-  };
-  const name = intl.formatMessage({ id: 'ankh.profile.name', defaultMessage: 'Name' });
-  const about = intl.formatMessage({ id: 'ankh.profile.about', defaultMessage: 'A few words about you' });
+  });
 
   return (
-    <div>
-      <input
-        ref={file}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(e) => {
-          const picked = e.target.files?.[0];
-          e.target.value = '';
-          if (picked) void chosen(picked);
-        }}
+    <div className="space-y-4">
+      {picker}
+      <ProfileCard
+        metadata={{ name: draft.name, about: draft.content, shape: draft.shape, picture: avatar.now ?? avatar.before, banner: banner.now ?? banner.before }}
+        onChange={({ name, about, shape, picture }) => onChange({
+          ...(name !== undefined ? { name } : {}),
+          ...(about !== undefined ? { content: about } : {}),
+          ...(typeof shape === 'string' ? { shape } : {}),
+          ...(picture === '' ? { avatar: null } : {}),
+        })}
+        onPickImage={pick}
+        limits={LIMITS}
+        showNip05={false}
       />
-      <button type="button" onClick={() => pick('banner')} aria-label={intl.formatMessage({ id: 'ankh.profile.banner', defaultMessage: 'Choose a banner' })} className="relative block h-28 w-full overflow-hidden rounded-2xl bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        {banner ? <img src={banner} alt="" className="size-full object-cover" /> : before.banner && <AnkhPicture picture={before.banner} className="size-full" />}
-        <Camera className="absolute right-3 top-3 size-5 text-muted-foreground" />
-      </button>
-      <div className="relative ml-4 -mt-10 flex items-end gap-2">
-        <button type="button" onClick={() => pick('avatar')} aria-label={intl.formatMessage({ id: 'ankh.profile.avatar', defaultMessage: 'Choose a picture of you' })} className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" style={shape ? shapedAvatarBorderStyle : undefined}>
-          <Avatar shape={shape} className={cn('items-center justify-center bg-secondary', shape ? 'm-1 size-[4.5rem]' : 'size-20 border-4 border-background')}>
-            {avatar ? <img src={avatar} alt="" className="size-full object-cover" /> : before.avatar ? <AnkhPicture picture={before.avatar} className="size-full" /> : <Camera className="size-6 text-muted-foreground" />}
-          </Avatar>
-        </button>
-        <Popover open={isPickingShape} onOpenChange={setPickingShape}>
-          <PopoverTrigger asChild>
-            <Button type="button" variant="secondary" size="sm" className="gap-1.5 rounded-full">
-              <SmilePlus className="size-4" /><FormattedMessage id="profileCard.setAvatarShape" defaultMessage="Set avatar shape" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" sideOffset={8} className="w-[340px] max-w-[calc(100vw-2rem)] p-0 overflow-hidden" onOpenAutoFocus={(e) => e.preventDefault()}>
-            <AvatarShapePicker
-              hasShape={!!shape}
-              onShape={(chosen) => {
-                onChange({ ...draft, shape: chosen });
-                setPickingShape(false);
-              }}
-            />
-          </PopoverContent>
-        </Popover>
-      </div>
-      <div className="mt-4 space-y-3">
-        <Input value={draft.name} onChange={(e) => onChange({ ...draft, name: e.target.value })} maxLength={MAX_NAME} placeholder={name} aria-label={name} autoComplete="nickname" className="h-12 rounded-full px-5 text-base" />
-        <Textarea value={draft.content} onChange={(e) => onChange({ ...draft, content: e.target.value })} maxLength={5000} placeholder={about} aria-label={about} className="rounded-2xl px-5 py-3 text-base" />
-      </div>
+      {isPreparing && <UploadStatus preparing />}
     </div>
   );
 }
@@ -137,7 +97,7 @@ export function AnkhProfileForm({ onDone }: { onDone?: () => void }) {
       const mine = nostrAccountOf(me);
       if (mine?.profileOf !== undefined) setNostrAccountOf(me, { ...mine, profileOf: undefined });
       const said = now.name.trim() !== (profile.name ?? '') || now.content.trim() !== (profile.content ?? '');
-      if (said || now.avatar || now.banner) {
+      if (said || now.avatar !== undefined || now.banner) {
         const body = await profileBody(me, now, profile, relays);
         await setProfile(body, record);
         void mirrorProfile(me, body as ProfileBody).catch((e) => console.warn('The Nostr account still has the old profile:', e));
@@ -154,7 +114,7 @@ export function AnkhProfileForm({ onDone }: { onDone?: () => void }) {
   };
   return (
     <div className="space-y-4">
-      <AnkhProfileFields draft={now} onChange={setDraft} before={profile} />
+      <AnkhProfileFields draft={now} onChange={(patch) => setDraft((draft) => ({ ...(draft ?? now), ...patch }))} before={profile} />
       <Button onClick={() => void save()} disabled={!draft || busy} className="w-full gap-2 rounded-full">
         {busy && <Loader2 className="size-4 animate-spin" />}<FormattedMessage id="common.save" defaultMessage="Save" />
       </Button>
