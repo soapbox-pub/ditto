@@ -301,6 +301,7 @@
   "ankh.secret.copied": "コードをコピーしました。パスワードマネージャーに保管してください。",
   "ankh.secret.copy": "コードをコピー",
   "ankh.secret.hide": "シークレットを隠す",
+  "ankh.secret.label": "あなたのAnkhシークレット",
   "ankh.secret.show": "シークレットを表示",
   "ankh.secret.warning": "これを持つ人があなたになります。絶対に誰にも送らないでください。",
   "ankh.settings.addRelay": "追加",

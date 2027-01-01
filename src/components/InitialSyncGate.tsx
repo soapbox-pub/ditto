@@ -4,8 +4,6 @@ import {
   Check,
   ChevronRight,
   Download,
-  Eye,
-  EyeOff,
   Heart,
   Loader2,
 } from "lucide-react";
@@ -29,6 +27,7 @@ import {
 import { bringToFront, MAIN_PROTOCOL, type Protocol } from "@/ankh/accounts";
 import { DittoLogo } from "@/components/DittoLogo";
 import { LoginSetup } from "@/components/LoginSetup";
+import { SecretField } from "@/components/SecretField";
 import { MeetPeopleStep } from "@/components/onboarding/MeetPeopleStep";
 import { ProfileIntro } from "@/components/onboarding/ProfileIntro";
 import { SignupFrame } from "@/components/onboarding/SignupFrame";
@@ -36,7 +35,6 @@ import { ThemeStep } from "@/components/onboarding/ThemeStep";
 import { usePrefetchWelcomePeople } from "@/hooks/useWelcomePeople";
 import { ProfileCard } from "@/components/ProfileCard";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Toaster } from "@/components/ui/toaster";
 import { useAppContext } from "@/hooks/useAppContext";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -575,32 +573,16 @@ function DownloadStep({
         </p>
       </div>
 
-      <div className="relative">
-        <Input
-          type={showKey ? "text" : "password"}
-          value={nsec}
-          readOnly
-          onFocus={(e) => e.currentTarget.select()}
-          onClick={(e) => e.currentTarget.select()}
-          className="pr-10 font-mono text-base md:text-sm"
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="absolute right-0 top-0 h-full px-3 can-hover:bg-transparent"
-          onClick={() => setShowKey(!showKey)}
-          aria-label={showKey
-            ? intl.formatMessage({ id: 'onboarding.download.hideKey', defaultMessage: 'Hide key' })
-            : intl.formatMessage({ id: 'onboarding.download.showKey', defaultMessage: 'Show key' })}
-        >
-          {showKey ? (
-            <EyeOff className="h-4 w-4 text-muted-foreground" />
-          ) : (
-            <Eye className="h-4 w-4 text-muted-foreground" />
-          )}
-        </Button>
-      </div>
+      <SecretField
+        value={nsec}
+        labels={{
+          field: intl.formatMessage({ id: 'onboarding.download.title', defaultMessage: 'Your secret key' }),
+          show: intl.formatMessage({ id: 'onboarding.download.showKey', defaultMessage: 'Show key' }),
+          hide: intl.formatMessage({ id: 'onboarding.download.hideKey', defaultMessage: 'Hide key' }),
+        }}
+        isShown={showKey}
+        onShownChange={setShowKey}
+      />
 
       {showKey && (
         <div className="p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800 animate-in fade-in slide-in-from-top-1 duration-200">

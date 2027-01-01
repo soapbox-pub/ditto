@@ -301,6 +301,7 @@
   "ankh.secret.copied": "Code kopiert. Bewahr ihn in einem Passwortmanager auf.",
   "ankh.secret.copy": "Code kopieren",
   "ankh.secret.hide": "Geheimnis verbergen",
+  "ankh.secret.label": "Dein Ankh-Geheimnis",
   "ankh.secret.show": "Geheimnis anzeigen",
   "ankh.secret.warning": "Wer es hat, ist du. Schick es niemals jemandem.",
   "ankh.settings.addRelay": "Hinzufügen",

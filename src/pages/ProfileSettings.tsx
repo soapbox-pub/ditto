@@ -2,7 +2,7 @@ import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Loader2, Plus, Trash2, ChevronDown,
-  Wallet, Upload, Music, ImageIcon, Film, Mail, Link2, Pencil, Eye, EyeOff, Copy, Check, Download, KeyRound, AlertTriangle, CloudSun, Cake,
+  Wallet, Upload, Music, ImageIcon, Film, Mail, Link2, Pencil, Eye, Download, KeyRound, AlertTriangle, CloudSun, Cake,
 } from 'lucide-react';
 import * as nip19 from '@/lib/nip19';
 import { useNostr } from '@nostrify/react';
@@ -49,6 +49,7 @@ import { completeProfileImetaTags } from '@/lib/computeProfileImeta';
 import { carriedProfileTags } from '@/lib/profileImeta';
 
 import { useToast } from '@/hooks/useToast';
+import { SecretField } from '@/components/SecretField';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -1261,7 +1262,6 @@ export function BackupKeySection() {
   const current = logins[0];
 
   const [showKey, setShowKey] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const ncryptsec = useRecordedNcryptsec(current?.type === 'nsec' ? current.pubkey : undefined);
   // Given its password this visit: the plain key is shown. Per account, so
@@ -1313,14 +1313,14 @@ export function BackupKeySection() {
     try {
       await navigator.clipboard.writeText(nsec);
       markKeyBackedUp(current.pubkey);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      return true;
     } catch {
       toast({
         title: intl.formatMessage({ id: 'settings.profile.backupKey.copyFailed', defaultMessage: "Copy failed" }),
         description: intl.formatMessage({ id: 'settings.profile.backupKey.copyFailedDescription', defaultMessage: "Could not access the clipboard. Reveal the key and copy it manually." }),
         variant: 'destructive',
       });
+      return false;
     }
   };
 
@@ -1357,47 +1357,18 @@ export function BackupKeySection() {
         <RevealKeyWithPassword ncryptsec={ncryptsec} onUnlock={() => setUnlockedFor(current.pubkey)} />
       ) : (
         <>
-        <div className="relative">
-          <Input
-            type={showKey ? 'text' : 'password'}
-            value={nsec}
-            readOnly
-            onFocus={(e) => e.currentTarget.select()}
-            onClick={(e) => e.currentTarget.select()}
-            className="pr-20 font-mono text-base md:text-sm"
-            aria-label={intl.formatMessage({ id: 'settings.profile.backupKey.inputAriaLabel', defaultMessage: "Your secret key" })}
-          />
-          <div className="absolute right-0 top-0 h-full flex items-center">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-full px-2 can-hover:bg-transparent"
-              onClick={handleCopy}
-              aria-label={intl.formatMessage({ id: 'settings.profile.backupKey.copyAriaLabel', defaultMessage: "Copy secret key" })}
-            >
-              {copied ? (
-                <Check className="h-4 w-4 text-emerald-600" />
-              ) : (
-                <Copy className="h-4 w-4 text-muted-foreground" />
-              )}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-full px-2 can-hover:bg-transparent"
-              onClick={() => setShowKey((v) => !v)}
-              aria-label={showKey ? intl.formatMessage({ id: 'settings.profile.backupKey.hideAriaLabel', defaultMessage: "Hide secret key" }) : intl.formatMessage({ id: 'settings.profile.backupKey.revealAriaLabel', defaultMessage: "Reveal secret key" })}
-            >
-              {showKey ? (
-                <EyeOff className="h-4 w-4 text-muted-foreground" />
-              ) : (
-                <Eye className="h-4 w-4 text-muted-foreground" />
-              )}
-            </Button>
-          </div>
-        </div>
+        <SecretField
+          value={nsec}
+          labels={{
+            field: intl.formatMessage({ id: 'settings.profile.backupKey.inputAriaLabel', defaultMessage: "Your secret key" }),
+            show: intl.formatMessage({ id: 'settings.profile.backupKey.revealAriaLabel', defaultMessage: "Reveal secret key" }),
+            hide: intl.formatMessage({ id: 'settings.profile.backupKey.hideAriaLabel', defaultMessage: "Hide secret key" }),
+            copy: intl.formatMessage({ id: 'settings.profile.backupKey.copyAriaLabel', defaultMessage: "Copy secret key" }),
+          }}
+          isShown={showKey}
+          onShownChange={setShowKey}
+          onCopy={handleCopy}
+        />
 
         {showKey && (
           <div className="p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-800 animate-in fade-in slide-in-from-top-1 duration-200">
