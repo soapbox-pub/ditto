@@ -240,7 +240,7 @@ export function useNostrLinking() {
       await mirror(signing, profile);
     };
 
-    const mirror = async (signing: Signing, profile: ProfileBody): Promise<void> => {
+    const mirror = async (signing: Signing, profile: ProfileBody, past: ProfileBody = {}): Promise<void> => {
       const before = await fetchFreshEvent(nostr, { kinds: [0], authors: [signing.pubkey] });
       let fields: Record<string, unknown> = {};
       try {
@@ -248,7 +248,10 @@ export function useNostrLinking() {
       } catch {
         // It's written anew.
       }
-      const content = JSON.stringify({ ...fields, ...metadataOf(profile) });
+      const now = metadataOf(profile);
+      // What was taken out goes there too. The rest may have been said on Nostr.
+      for (const name of Object.keys(metadataOf(past))) if (!(name in now)) delete fields[name];
+      const content = JSON.stringify({ ...fields, ...now });
       if (content !== before?.content) await publishAs(signing, { kind: 0, content, tags: before?.tags.filter(([name]) => name !== 'client' && name !== 'imeta') ?? [] });
     };
 
@@ -306,11 +309,11 @@ export function useNostrLinking() {
         forget(identity);
       },
 
-      /** Has the profile of a derived account say the same as the Ankh one, which is where it's changed. */
-      mirrorProfile: async (identity: string, profile: ProfileBody): Promise<void> => {
+      /** Has the profile of a derived account say the same as the Ankh one, which is where it's changed. `past` is what that said before. */
+      mirrorProfile: async (identity: string, profile: ProfileBody, past: ProfileBody): Promise<void> => {
         const account = accounts[identity];
         const signing = account?.derived && users.find((u) => u.pubkey === account.pubkey);
-        if (signing) await mirror(signing, profile);
+        if (signing) await mirror(signing, profile, past);
       },
 
       forget,

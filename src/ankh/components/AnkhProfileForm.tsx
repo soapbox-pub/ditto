@@ -100,7 +100,7 @@ export function AnkhProfileForm({ onDone }: { onDone?: () => void }) {
       if (said || now.avatar !== undefined || now.banner) {
         const body = await profileBody(me, now, profile, relays);
         await setProfile(body, record);
-        void mirrorProfile(me, body as ProfileBody).catch((e) => console.warn('The Nostr account still has the old profile:', e));
+        void mirrorProfile(me, body as ProfileBody, profile).catch((e) => console.warn('The Nostr account still has the old profile:', e));
       }
       if (now.shape !== (theme?.shape ?? '')) await setLooks({ shape: now.shape || null });
       setDraft(undefined);
