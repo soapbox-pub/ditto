@@ -1,7 +1,7 @@
 import type { NostrEvent } from "@nostrify/nostrify";
 import { UnverifiedZapLabel, ZapReceiptGate } from "@/components/ZapReceiptGate";
 import { UnverifiedZapContext, useIsUnverifiedZap } from "@/contexts/UnverifiedZapContext";
-import { EmbedExpandContext } from '@/contexts/EmbedExpandContext';
+import { FOLDED_CHARS, PostFold } from '@/components/Fold';
 import {
   Award,
   Bird,
@@ -57,7 +57,7 @@ import {
   Tag,
 } from "lucide-react";
 import * as nip19 from "@/lib/nip19";
-import { type ReactNode, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInView } from "@/hooks/useInView";
 import { defineMessage, FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 import { Link } from "react-router-dom";
@@ -216,7 +216,6 @@ import { encodeEventAddress } from "@/lib/encodeEvent";
 import { isNsiteKind } from "@/lib/nsiteSubdomain";
 import { isVineMuted, setVineMuted } from "@/lib/vineGlobalMute";
 import { parseProfileImeta } from "@/lib/profileImeta";
-import { isSlideRender } from "@/lib/pushTransition";
 import { sanitizeUrl } from "@/lib/sanitizeUrl";
 import { parseMetadataContent } from "@/lib/metadataSchema";
 import { prefersReducedMotion } from "@/lib/motion";
@@ -1814,17 +1813,6 @@ export function NoteCard(props: NoteCardProps) {
   );
 }
 
-const MAX_HEIGHT = 400; // px — posts taller than this get truncated
-
-/**
- * Characters of a collapsed post to render. Always taller than
- * {@link MAX_HEIGHT} at feed type sizes, so a post longer than this is
- * truncated either way; rendering the rest behind the fold only costs DOM.
- * Spam posts run to 40KB with 1,500+ links each — ~3,200 DOM nodes per card
- * for 550px of visible content, 70k nodes on one hashtag feed.
- */
-const COLLAPSED_CHARS = 2000;
-
 /** `content` cut at the last whitespace before `limit`, so no token is split. */
 function clipContent(content: string, limit: number): string {
   const head = content.slice(0, limit);
@@ -1839,88 +1827,19 @@ function TruncatedNoteContent({
 }: {
   event: NostrEvent;
 }) {
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [overflows, setOverflows] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-
-  const mediaDominant = isMediaDominantPost(event);
-
-  // Collapsed and long: render only the head of the post. It still overflows
+  // Folded and long: render only the head of the post. It still overflows
   // the fold, so the fade and "Read more" show as they would anyway.
-  const clipped = !expanded && !mediaDominant && event.content.length > COLLAPSED_CHARS;
-  const shownEvent = useMemo(
-    () => (clipped ? { ...event, content: clipContent(event.content, COLLAPSED_CHARS) } : event),
-    [clipped, event],
+  const isLong = event.content.length > FOLDED_CHARS;
+  const head = useMemo(
+    () => (isLong ? { ...event, content: clipContent(event.content, FOLDED_CHARS) } : event),
+    [isLong, event],
   );
-  const truncated = overflows || clipped;
-
-  // Set once a quote inside a post that fit expands: the post keeps fitting
-  // instead of clipping the quote the user just opened.
-  const embedExpandedRef = useRef(false);
-  const onEmbedExpand = useCallback(() => {
-    if (!truncatedRef.current) embedExpandedRef.current = true;
-  }, []);
-  const truncatedRef = useRef(false);
-  truncatedRef.current = overflows || clipped;
-
-  const measure = useCallback(() => {
-    const el = contentRef.current;
-    if (el && !embedExpandedRef.current) setOverflows(!mediaDominant && el.scrollHeight > MAX_HEIGHT);
-  }, [mediaDominant]);
-
-  // Measure whenever the content's box changes — first layout, expanding a
-  // clipped post, width changes, images loading in. ResizeObserver reports
-  // after layout, so reading scrollHeight there is free; measuring in the
-  // mount effect forced a layout of the whole feed for every card.
-  const innerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = innerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => measure());
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [measure]);
-
-  // Except on a slide or a return, where the first frame is one the user is
-  // watching and the page is laid out before paint anyway (to put the scroll
-  // back): there a long post is folded before it is painted, not a frame after.
-  useLayoutEffect(() => {
-    if (isSlideRender()) measure();
-  }, [measure]);
 
   return (
     <div className="mt-2 break-words overflow-hidden">
-      <div
-        ref={contentRef}
-        style={
-          !expanded && truncated
-            ? { maxHeight: MAX_HEIGHT, overflow: "hidden" }
-            : undefined
-        }
-        className="relative"
-      >
-        <div ref={innerRef}>
-          <EmbedExpandContext.Provider value={onEmbedExpand}>
-            <NoteContent event={shownEvent} className="text-[15px] leading-relaxed" />
-          </EmbedExpandContext.Provider>
-        </div>
-        {!expanded && truncated && (
-          <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-background to-transparent pointer-events-none" />
-        )}
-      </div>
-      {truncated && (
-        <button
-          className="mt-1 text-sm text-primary can-hover:underline"
-          onClick={(e) => {
-            e.stopPropagation();
-            setExpanded((v) => !v);
-          }}
-        >
-          {expanded
-            ? <FormattedMessage id="noteCard.showLess" defaultMessage="Show less" />
-            : <FormattedMessage id="noteCard.readMore" defaultMessage="Read more" />}
-        </button>
-      )}
+      <PostFold isLong={isLong} isWhole={isMediaDominantPost(event)}>
+        {(isOpen) => <NoteContent event={isOpen ? event : head} className="text-[15px] leading-relaxed" />}
+      </PostFold>
     </div>
   );
 }

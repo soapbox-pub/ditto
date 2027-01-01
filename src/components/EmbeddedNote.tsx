@@ -1,4 +1,4 @@
-import { lazy, type ReactNode, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useMemo } from 'react';
 import { ZapReceiptGate, UnverifiedZapMark, UnverifiedZapNotice } from '@/components/ZapReceiptGate';
 import { Link, useNavigate } from 'react-router-dom';
 import * as nip19 from '@/lib/nip19';
@@ -13,7 +13,7 @@ import { EmbeddedCardShell } from '@/components/EmbeddedCardShell';
 import { EmbeddedGitCard } from '@/components/EmbeddedGitCard';
 import { EMBEDDED_GIT_KINDS } from '@/lib/gitActivity';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { EmbedExpandContext } from '@/contexts/EmbedExpandContext';
+import { QuoteFold } from '@/components/Fold';
 import { VanishCardCompact } from '@/components/VanishEventContent';
 import { EncryptedMessageCompact } from '@/components/EncryptedMessageContent';
 import { EncryptedLetterCompact } from '@/components/EncryptedLetterContent';
@@ -88,9 +88,6 @@ const VANISH_KIND = 62;
 
 /** NIP-GC geocache found log. */
 const FOUND_LOG_KIND = 7516;
-
-/** Max-height (px) for the content area before it gets clipped. */
-const EMBED_MAX_HEIGHT = 260;
 
 interface EmbeddedNoteProps {
   /** Hex event ID to fetch and display. */
@@ -1184,7 +1181,9 @@ function EmbeddedNoteCard({
           {fullContent ? (
             <NoteContent event={event} className="text-sm leading-relaxed" disableMediaEmbeds disableNoteEmbeds highlightText={highlightText} />
           ) : (
-            <EmbedTruncatedContent event={event} highlightText={highlightText} />
+            <QuoteFold hasMark={!!highlightText}>
+              <NoteContent event={event} className="text-sm leading-relaxed" disableMediaEmbeds disableNoteEmbeds highlightText={highlightText} />
+            </QuoteFold>
           )}
           {showMediaPreview && (
             <MediaGate className="mt-1.5">
@@ -1218,113 +1217,6 @@ function EmbeddedNoteCard({
       )}
 
     </EmbeddedCardShell>
-  );
-}
-
-/** Height-capped content area with a fade and a Read more toggle when it overflows. */
-function EmbedTruncatedContent({ event, highlightText }: {
-  event: NostrEvent;
-  highlightText?: string;
-}) {
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [overflows, setOverflows] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const onEmbedExpand = useContext(EmbedExpandContext);
-  // When clipped, how far the inner content is shifted up so the highlighted
-  // excerpt stays inside the visible window. 0 means "anchored at the top".
-  const [highlightOffset, setHighlightOffset] = useState(0);
-
-  const measure = useCallback(() => {
-    const el = contentRef.current;
-    if (!el) return;
-    const doesOverflow = el.scrollHeight > EMBED_MAX_HEIGHT;
-    setOverflows(doesOverflow);
-
-    // For NIP-84 highlights, the marked excerpt may sit far below the top of a
-    // long source note. Clipping rigidly from the top would hide the entire
-    // point of the embed behind "Read more". Instead, shift the content up so
-    // the first `<mark>` lands inside the visible window.
-    if (!doesOverflow || !highlightText) {
-      setHighlightOffset(0);
-      return;
-    }
-
-    const mark = el.querySelector('mark');
-    if (!mark) {
-      setHighlightOffset(0);
-      return;
-    }
-
-    const contentTop = el.getBoundingClientRect().top;
-    const markRect = mark.getBoundingClientRect();
-    const markTop = markRect.top - contentTop;
-    const markBottom = markRect.bottom - contentTop;
-
-    // If the mark already fits inside the first window, leave it anchored.
-    if (markBottom <= EMBED_MAX_HEIGHT) {
-      setHighlightOffset(0);
-      return;
-    }
-
-    // Center the highlight in the window where possible, clamped so we never
-    // scroll past the end of the content (which would reveal empty space).
-    const markHeight = markBottom - markTop;
-    const desired = markHeight >= EMBED_MAX_HEIGHT
-      ? markTop // taller-than-window highlight: pin its start to the top
-      : markTop - (EMBED_MAX_HEIGHT - markHeight) / 2;
-    const maxOffset = el.scrollHeight - EMBED_MAX_HEIGHT;
-    setHighlightOffset(Math.max(0, Math.min(desired, maxOffset)));
-  }, [highlightText]);
-
-  // Measure whenever the content's box changes — first layout, width changes,
-  // images and custom emoji loading in. ResizeObserver reports after layout,
-  // so reading scrollHeight there is free; measuring in the mount effect
-  // forced a layout of the whole page for every embed.
-  useEffect(() => {
-    const el = contentRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => measure());
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [measure]);
-
-  const clipped = !expanded && overflows;
-  // Reset the offset to 0 when the user expands so all content is reachable.
-  const offset = clipped ? highlightOffset : 0;
-
-  // Fade the clipped edges with a mask rather than a painted gradient, so the
-  // fade matches whatever surface the embed sits on.
-  const mask = clipped
-    ? `linear-gradient(to bottom, ${offset > 0 ? 'transparent, black 2rem' : 'black'}, black calc(100% - 2.5rem), transparent)`
-    : undefined;
-
-  return (
-    <div>
-      <div
-        className="overflow-hidden"
-        style={clipped ? { maxHeight: EMBED_MAX_HEIGHT, maskImage: mask, WebkitMaskImage: mask } : undefined}
-      >
-        <div style={offset > 0 ? { marginTop: -offset } : undefined}>
-          <div ref={contentRef}>
-            <NoteContent event={event} className="text-sm leading-relaxed" disableMediaEmbeds disableNoteEmbeds highlightText={highlightText} />
-          </div>
-        </div>
-      </div>
-      {overflows && (
-        <button
-          className="mt-0.5 text-xs font-medium text-primary hover:underline"
-          onClick={(e) => {
-            e.stopPropagation();
-            if (!expanded) onEmbedExpand?.();
-            setExpanded((v) => !v);
-          }}
-        >
-          {expanded
-            ? <FormattedMessage id="embeddedNote.showLess" defaultMessage="Show less" />
-            : <FormattedMessage id="embeddedNote.readMore" defaultMessage="Read more" />}
-        </button>
-      )}
-    </div>
   );
 }
 

@@ -32,6 +32,9 @@ function graphemeLength(text: string): number {
   return [...text].length;
 }
 
+/** Whether text beside media is short enough to be its caption, which makes the post media-dominant on either protocol. */
+export const isCaption = (text: string): boolean => graphemeLength(text) <= MAX_CAPTION_GRAPHEMES;
+
 /** Returns true if the event is media-dominant: one or more media embeds
  *  (image, video, or audio — a multi-image gallery collapses into a single grid
  *  block, and video/audio render as fixed-size players) with at most a short
@@ -58,5 +61,5 @@ export function isMediaDominantPost(event: NostrEvent): boolean {
     .replace(new RegExp(MEDIA_URL_REGEX.source, 'gi'), '')
     .replace(NOSTR_URI_REGEX, '')
     .trim();
-  return graphemeLength(remainder) <= MAX_CAPTION_GRAPHEMES;
+  return isCaption(remainder);
 }
