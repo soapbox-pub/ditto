@@ -42,6 +42,10 @@ export function describeAnkhError(intl: IntlShape, error: unknown): string {
       return intl.formatMessage({ id: 'ankh.error.keyOver', defaultMessage: 'This key was revoked or has run out. Make a new one and log in with that.' });
     case 'key-limited':
       return intl.formatMessage({ id: 'ankh.error.keyLimited', defaultMessage: "The key you logged in with isn't allowed to do that." });
+    case 'signer-unavailable':
+      return intl.formatMessage({ id: 'ankh.error.signerUnavailable', defaultMessage: "Your extension isn't answering. Check that it's on and unlocked, then try again." });
+    case 'signer-gone':
+      return intl.formatMessage({ id: 'ankh.error.signerGone', defaultMessage: 'Your extension no longer shares this account. Log in with it again.' });
     case 'outdated':
       return intl.formatMessage({ id: 'ankh.error.outdated', defaultMessage: 'Ankh has moved on without this version of the app. Update it to catch up.' });
     case 'unsupported':

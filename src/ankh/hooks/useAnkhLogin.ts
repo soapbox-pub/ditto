@@ -3,11 +3,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useIntl } from 'react-intl';
 
+import { useAppContext } from '@/hooks/useAppContext';
+import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { toast } from '@/hooks/useToast';
 
 import { addAnkhAccount } from '../accounts';
-import { engine } from '../engine';
+import { AnkhEngineError, engine } from '../engine';
 import type { AnkhAccount } from '../engine/types';
+import { askExtension } from '../extension';
+import { wanted } from '../lib/signerPermissions';
 import { useAnkhRelays } from './useAnkh';
 
 const compact = (text: string) => text.replace(/\s+/g, '');
@@ -20,6 +24,8 @@ export function useAnkhLogin() {
   const intl = useIntl();
   const relays = useAnkhRelays();
   const client = useQueryClient();
+  const { config: { appName } } = useAppContext();
+  const origin = useShareOrigin();
 
   const enter = useCallback(async (account: AnkhAccount) => {
     await addAnkhAccount(account);
@@ -40,5 +46,12 @@ export function useAnkhLogin() {
     }
   }, [enter, relays, intl]);
 
-  return { enter, enterWith };
+  /** With an account that the user picks in the extension at `window.ankh`. Call it right after a click, or it may refuse to ask. */
+  const enterByExtension = useCallback(async () => {
+    const answer = await askExtension({ method: 'connect', params: { ...wanted(relays), client: { name: appName, url: origin } } });
+    if ('error' in answer) throw new AnkhEngineError(answer.error);
+    await enter(await engine.connected(answer.result));
+  }, [enter, relays, appName, origin]);
+
+  return { enter, enterWith, enterByExtension };
 }

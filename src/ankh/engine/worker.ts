@@ -7,25 +7,27 @@ import { createSigningKey, signer, type Signer } from '@ankh-protocol/ankh/algs'
 import { authHeader, createAuth, RELAY_OPERATIONS } from '@ankh-protocol/ankh/auth';
 import type { ConnectionState } from '@ankh-protocol/ankh/connections';
 import { RelayError, workFor, type RelayClient } from '@ankh-protocol/ankh/client';
-import { AnkhError, b64u, hex, rawCid, timestamp } from '@ankh-protocol/ankh/codec';
+import { AnkhError, b64u, hex, isObject, rawCid, timestamp } from '@ankh-protocol/ankh/codec';
 import { derivationKey, nostrKeyPair } from '@ankh-protocol/ankh/derive';
 import { decryptFile, encryptedFileSize } from '@ankh-protocol/ankh/files';
-import { AUTH_DEFINITION, AUTH_KIND, HOMES_KIND, POST_KIND, SIGNING_KEY_KIND } from '@ankh-protocol/ankh/kinds';
+import { AUTH_KIND, HOMES_KIND, SIGNING_KEY_KIND } from '@ankh-protocol/ankh/kinds';
 import { isForFilesAlone } from '@ankh-protocol/ankh/info';
 import { allowOf, checkRecord, createRecord, issuedKey, limitedSigner, revocationOf, sinceOf, untilOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { RemoteSigner, type Connected } from '@ankh-protocol/ankh/remote';
 import { formatSecret, newSeed, parseSecret } from '@ankh-protocol/ankh/seed';
+import type { CallSigner } from '@ankh-protocol/ankh/transports';
 import { fileAt, FILE_OPERATIONS, takesType, typeOfBytes } from '@ankh-protocol/ankh/uploads';
-import { keyAllows } from '@ankh-protocol/ankh/keys';
+import { keyAllows, keyRecordIsValid } from '@ankh-protocol/ankh/keys';
 import { leastWork, type Bits } from '@ankh-protocol/ankh/work';
 
 import { knownKinds, NOSTR_LINK_KIND } from '../kinds/definitions';
 import { linkedPubkey, nostrPerson, proofOf } from '../lib/nostrProof';
 import { isRelayForAll } from '../lib/relayUrls';
+import { wanted } from '../lib/signerPermissions';
 import { askRelay, countsAt, PATIENCE_MS, Reader, relayClient, type Ask } from './relays';
 import { signAsRoot, type RootTask } from './root';
 import { MAX_WORK, withWork } from './work';
-import type { AnkhAccount, AnkhDraft, AnkhOps, Device, FromWorker, Homes, KeyAccount, LocalAccount, NostrLink, PublishOptions, ToWorker } from './types';
+import type { AnkhAccount, AnkhDraft, AnkhOps, Device, ExtensionAnswer, FromWorker, Homes, KeyAccount, LocalAccount, NostrLink, PublishOptions, ToWorker } from './types';
 
 type Ops = { [K in keyof AnkhOps]: (...args: Parameters<AnkhOps[K]>) => ReturnType<AnkhOps[K]> | Promise<ReturnType<AnkhOps[K]>> };
 
@@ -71,12 +73,43 @@ function remoteOf(identity: string, connection: ConnectionState): RemoteSigner {
   return remote;
 }
 
+/** What the page was asked to ask the signer at `window.ankh`, as a worker of the app's has none. */
+const asked = new Map<number, (answer: ExtensionAnswer) => void>();
+let asks = 0;
+
+const extension: CallSigner = async (request) => {
+  const answer = await new Promise<ExtensionAnswer>((resolve) => {
+    asked.set(++asks, resolve);
+    post({ ask: asks, request });
+  });
+  return 'error' in answer ? fail(answer.error.code, answer.error.message) : answer.result;
+};
+
+/** Whether the key that an account signs with is here, and not with a signer that's asked each time. */
+const signsHere = (account: AnkhAccount): account is LocalAccount | KeyAccount => account.via === 'here' || account.via === 'key';
+
+/**
+ * A signer elsewhere may have changed its key, or renewed it, since it was
+ * connected. Relays ask for the record of the key that signed, so it's looked
+ * up where the signer publishes it (spec 14 §3.1).
+ */
+async function keepUp({ author, key }: AnkhRecord, relays: readonly string[]): Promise<void> {
+  const { keyRecord } = accountOf(author);
+  if (keyRecord.slot === key && !isOver(keyRecord)) return;
+  const current = (await keysOf(author, unique(relays)).catch((): AnkhRecord[] => [])).find((e) => e.slot === key);
+  const account = accounts.get(author);
+  if (!current || !account || current.id === keyRecord.id) return;
+  accounts.set(author, { ...account, keyRecord: current });
+  reader.keys.take(current);
+  post({ identity: author, keyRecord: current });
+}
+
 type Template = Omit<Parameters<typeof createRecord>[0], 'author' | 'signer' | 'bits' | 'work'>;
 
-/** Signs a record as an account, here or wherever its signer is. */
-async function sign(identity: string, template: Template): Promise<AnkhRecord> {
+/** Signs a record as an account, here or wherever its signer is. `relays` are where that one's key may be looked up. */
+async function sign(identity: string, template: Template, relays: readonly string[]): Promise<AnkhRecord> {
   const account = accountOf(identity);
-  if (account.via !== 'remote') {
+  if (signsHere(account)) {
     const record = createRecord({ ...template, author: identity, signer: localSigner(account) });
     const { slot, body } = account.keyRecord;
     const allow = allowOf({ body });
@@ -91,13 +124,16 @@ async function sign(identity: string, template: Template): Promise<AnkhRecord> {
     kind: template.kind,
     body: template.body ?? {},
   };
-  const signed = await remoteOf(identity, account.connection).signer({
+  const ask = account.via === 'remote' ? remoteOf(identity, account.connection).signer : extension;
+  const signed = await ask({
     method: 'sign',
     // It goes by the definition alone, as it may not know the kind (spec 14 §3.3).
     params: { identity, record, definition: knownKinds(record.kind) },
   }) as AnkhRecord;
   if (signed?.author !== identity || signed.kind !== template.kind) fail('invalid', 'The signer signed something else');
-  return checkRecord(signed, knownKinds);
+  const checked = checkRecord(signed, knownKinds);
+  await keepUp(checked, relays);
+  return checked;
 }
 
 /** How long a signing key signs for, unless it's renewed (spec 01 §7). */
@@ -202,10 +238,10 @@ async function authFor(identity: string, url: string, operations: string[]): Pro
   const account = accountOf(identity);
   let record: AnkhRecord;
   const expires = Date.now() + 10 * 60_000;
-  if (account.via !== 'remote') {
+  if (signsHere(account)) {
     record = createAuth({ author: identity, signer: localSigner(account), url, kinds: operations, now: Date.now() });
   } else {
-    record = await sign(identity, { kind: AUTH_KIND, published: now(), expires: timestamp(expires), body: { url, kinds: operations } });
+    record = await sign(identity, { kind: AUTH_KIND, published: now(), expires: timestamp(expires), body: { url, kinds: operations } }, [url, ...(homesKept.get(identity)?.homes?.relays ?? [])]);
   }
   const header = authHeader(await withWork(record, bits));
   tokens.set(id, { header, expires });
@@ -309,7 +345,6 @@ async function relaysOf(identity: string, relays: readonly string[]): Promise<{ 
 }
 
 async function publish(author: string, draft: AnkhDraft, relays: string[], { replaces, tell = [], homesOnly }: PublishOptions = {}): Promise<AnkhRecord> {
-  const account = accountOf(author);
   const at = now();
   const homes = await homesOf(author, relays).catch(() => undefined);
   const own = unique([...(homes?.relays ?? []), ...(homesOnly && homes ? [] : relays)]);
@@ -320,7 +355,9 @@ async function publish(author: string, draft: AnkhDraft, relays: string[], { rep
     published: draft.published ?? at,
     ...(draft.slot === undefined ? {} : { slot: draft.slot, updated: at }),
     ...(draft.lasts === undefined ? {} : { expires: timestamp(Date.parse(at) + draft.lasts) }),
-  });
+  }, own);
+  // Only now, as its signer may have another key.
+  const account = accountOf(author);
   record = await withWork(record, await workFor(record, own.map(relayClient), knownKinds, { most: MAX_WORK }));
   await deliver(record, own, account, replaces);
   if (record.kind === HOMES_KIND) homesKept.delete(author);
@@ -495,9 +532,7 @@ const ops: Ops = {
   async invite(relays, client) {
     invitation?.remote.close();
     const keep: { identity?: string } = {};
-    // What's done on every page needs no asking each time: reading as the user, and posting.
-    const permissions = [AUTH_KIND, POST_KIND].map((kind) => ({ method: 'sign', kind }));
-    const definitions = [AUTH_DEFINITION, knownKinds(POST_KIND)!];
+    const { permissions, definitions } = wanted(relays);
     const { uri, expires, remote, connected } = await RemoteSigner.invite(relays, { client, permissions, definitions }, {
       save: (connection) => {
         if (keep.identity) post({ identity: keep.identity, connection: structuredClone(connection) });
@@ -520,6 +555,11 @@ const ops: Ops = {
   uninvite() {
     invitation?.remote.close();
     invitation = undefined;
+  },
+  connected(answer) {
+    const { identity, keyRecord } = (isObject(answer) ? answer : {}) as { identity?: unknown; keyRecord?: AnkhRecord };
+    if (typeof identity !== 'string' || !keyRecordIsValid(keyRecord) || keyRecord?.author !== identity) return fail('invalid', 'The extension gave no valid account');
+    return { via: 'extension', identity, keyRecord };
   },
   disconnect(account) {
     const remote = remotes.get(account.identity) ?? new RemoteSigner(account.connection);
@@ -643,6 +683,11 @@ function follow(id: number, { where, relays, as }: { where: object; relays: stri
 }
 
 addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
+  if ('answered' in data) {
+    asked.get(data.answered)?.(data.answer);
+    asked.delete(data.answered);
+    return;
+  }
   if ('unfollow' in data) {
     following.get(data.unfollow)?.abort();
     following.delete(data.unfollow);

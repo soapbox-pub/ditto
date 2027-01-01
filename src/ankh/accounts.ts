@@ -8,6 +8,7 @@ import { secureStorage } from '@/lib/secureStorage';
 
 import { engine } from './engine';
 import type { AnkhAccount } from './engine/types';
+import { askExtension } from './extension';
 import { relayUrlNow } from './lib/relayUrls';
 
 /** Secure storage on phones, and localStorage on the web, as with Nostr's keys. */
@@ -97,6 +98,9 @@ export function loadAnkhAccounts(): Promise<void> {
     engine.onConnection((identity, connection) => {
       void keep(state.accounts.map((a) => (a.identity === identity && a.via === 'remote' ? { ...a, connection } : a)));
     });
+    engine.onKeyRecord((identity, keyRecord) => {
+      void keep(state.accounts.map((a) => (a.identity === identity && (a.via === 'remote' || a.via === 'extension') ? { ...a, keyRecord } : a)));
+    });
     // Ankh was in front without a note of it when it was the main protocol, and
     // whoever used it that way still does.
     if (accounts.length > 0 && !keptFront()) bringToFront('ankh');
@@ -113,6 +117,12 @@ export function loadAnkhAccounts(): Promise<void> {
   return loading;
 }
 
+/** Lets a signer elsewhere know that its account isn't used here any more. */
+function release(account: AnkhAccount): void {
+  if (account.via === 'remote') void engine.disconnect(account).catch(() => {});
+  if (account.via === 'extension') void askExtension({ method: 'disconnect', params: { identity: account.identity } });
+}
+
 /**
  * Logs in to an account, or makes one that's here already the one in use. One
  * whose secret is here stays as it is if only a key or a signer of it comes
@@ -121,7 +131,9 @@ export function loadAnkhAccounts(): Promise<void> {
 export async function addAnkhAccount(added: AnkhAccount): Promise<void> {
   const before = state.accounts.find((a) => a.identity === added.identity);
   const account = before?.via === 'here' && added.via !== 'here' ? before : added;
-  if (account !== added && added.via === 'remote') void engine.disconnect(added).catch(() => {});
+  if (account !== added) release(added);
+  // Connecting to the extension again is the same connection, and not one to end.
+  else if (before?.via === 'extension' && added.via !== 'extension') release(before);
   bringToFront('ankh');
   await keep([account, ...state.accounts.filter((a) => a.identity !== account.identity)]);
 }
@@ -142,7 +154,7 @@ export async function keepKeyRecord({ identity, keyRecord }: AnkhAccount): Promi
 
 export async function removeAnkhAccount(identity: string): Promise<void> {
   const account = state.accounts.find((a) => a.identity === identity);
-  if (account?.via === 'remote') void engine.disconnect(account).catch(() => {});
+  if (account) release(account);
   await keep(state.accounts.filter((a) => a.identity !== identity));
 }
 

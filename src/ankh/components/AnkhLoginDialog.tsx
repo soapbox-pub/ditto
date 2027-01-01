@@ -1,7 +1,8 @@
-// Logging in to Ankh: with the secret code, with a signing key, or by an app
-// on another device that keeps the secret.
+// Logging in to Ankh: by the extension at `window.ankh`, which is asked first
+// if there is one, with the secret code, with a signing key, or by an app on
+// another device that keeps the secret.
 
-import { ExternalLink, Loader2, Smartphone } from 'lucide-react';
+import { ExternalLink, Loader2, Puzzle, Smartphone } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -15,6 +16,7 @@ import { useShareOrigin } from '@/hooks/useShareOrigin';
 
 import { AnkhEngineError, engine } from '../engine';
 import type { AnkhAccount } from '../engine/types';
+import { getAnkhSigner } from '../extension';
 import { useAnkhRelays } from '../hooks/useAnkh';
 import { useAnkhLogin } from '../hooks/useAnkhLogin';
 import { describeAnkhError } from '../lib/errors';
@@ -75,19 +77,13 @@ interface AnkhLoginDialogProps {
 
 export function AnkhLoginDialog({ isOpen, onClose, onLogin, onSignupClick, onNostrClick }: AnkhLoginDialogProps) {
   const intl = useIntl();
-  const { enter, enterWith } = useAnkhLogin();
+  const { enter, enterWith, enterByExtension } = useAnkhLogin();
   const [secret, setSecret] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [signer, setSigner] = useState(false);
-
-  useEffect(() => {
-    if (isOpen) return;
-    setSecret('');
-    setError(undefined);
-    setBusy(false);
-    setSigner(false);
-  }, [isOpen]);
+  /** Nothing is shown while the extension asks, as it has a window of its own. */
+  const [shown, setShown] = useState(false);
 
   const failed = (e: unknown) => {
     setError(describeAnkhError(intl, e));
@@ -97,11 +93,11 @@ export function AnkhLoginDialog({ isOpen, onClose, onLogin, onSignupClick, onNos
     onLogin();
     onClose();
   };
-  const restore = async () => {
+  const attempt = async (logIn: () => Promise<void>) => {
     setBusy(true);
     setError(undefined);
     try {
-      await enterWith(secret);
+      await logIn();
       done();
     } catch (e) {
       failed(e);
@@ -110,8 +106,41 @@ export function AnkhLoginDialog({ isOpen, onClose, onLogin, onSignupClick, onNos
     }
   };
 
+  // Read from the effect without asking again whenever one of them changes.
+  const latest = useRef({ enterByExtension, done, failed });
+  latest.current = { enterByExtension, done, failed };
+  // The one in flight, so that an effect that runs again (StrictMode) doesn't ask twice.
+  const asking = useRef<Promise<void>>(undefined);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setSecret('');
+      setError(undefined);
+      setBusy(false);
+      setSigner(false);
+      setShown(false);
+      return;
+    }
+    if (!getAnkhSigner()) return setShown(true);
+    let gone = false;
+    asking.current ??= latest.current.enterByExtension().finally(() => {
+      asking.current = undefined;
+    });
+    asking.current.then(() => {
+      if (!gone) latest.current.done();
+    }, (e: unknown) => {
+      if (gone) return;
+      // Whoever said no wants another way in, and no word of it.
+      if (!(e instanceof AnkhEngineError && e.code === 'not-allowed')) latest.current.failed(e);
+      setShown(true);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [isOpen]);
+
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen && shown} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-[95vw] sm:max-w-sm rounded-2xl">
         <div className="flex flex-col items-center gap-2 text-center">
           <AnkhIcon className="size-10 text-primary" />
@@ -125,7 +154,7 @@ export function AnkhLoginDialog({ isOpen, onClose, onLogin, onSignupClick, onNos
               className="space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                void restore();
+                void attempt(() => enterWith(secret));
               }}
             >
               <Input
@@ -144,6 +173,11 @@ export function AnkhLoginDialog({ isOpen, onClose, onLogin, onSignupClick, onNos
                 <FormattedMessage id="ankh.login.submit" defaultMessage="Log in" />
               </Button>
             </form>
+            {getAnkhSigner() && (
+              <Button variant="outline" disabled={busy} onClick={() => void attempt(enterByExtension)} className="w-full gap-2 rounded-full">
+                <Puzzle className="size-4" /><FormattedMessage id="ankh.login.extension" defaultMessage="Use your extension" />
+              </Button>
+            )}
             <Button variant="outline" disabled={busy} onClick={() => { setError(undefined); setSigner(true); }} className="w-full gap-2 rounded-full">
               <Smartphone className="size-4" /><FormattedMessage id="ankh.login.device" defaultMessage="Use another device" />
             </Button>

@@ -4,6 +4,7 @@
 import type { ConnectionState } from '@ankh-protocol/ankh/connections';
 import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 
+import { askExtension } from '../extension';
 import type { AnkhEngine, EngineFailure, FromWorker, ToWorker } from './types';
 
 /** What a relay, a signer or the engine refused something with. */
@@ -23,6 +24,7 @@ let last = 0;
 const waiting = new Map<number, { resolve: (result: unknown) => void; reject: (error: Error) => void }>();
 const followers = new Map<number, (record: AnkhRecord) => void>();
 const connections = new Set<(identity: string, connection: ConnectionState) => void>();
+const keyRecords = new Set<(identity: string, keyRecord: AnkhRecord) => void>();
 
 function start(): Worker {
   if (worker) return worker;
@@ -31,6 +33,14 @@ function start(): Worker {
   worker.addEventListener('message', ({ data }: MessageEvent<FromWorker>) => {
     if ('connection' in data) {
       for (const take of connections) take(data.identity, data.connection);
+      return;
+    }
+    if ('keyRecord' in data) {
+      for (const take of keyRecords) take(data.identity, data.keyRecord);
+      return;
+    }
+    if ('ask' in data) {
+      void askExtension(data.request).then((answer) => send({ answered: data.ask, answer }));
       return;
     }
     if ('record' in data) {
@@ -68,6 +78,7 @@ export const engine: AnkhEngine = new Proxy(calls, {
   get(target, name: keyof AnkhEngine) {
     if (name === 'follow') return follow;
     if (name === 'onConnection') return onConnection;
+    if (name === 'onKeyRecord') return onKeyRecord;
     return target[name];
   },
 });
@@ -89,4 +100,9 @@ const follow: AnkhEngine['follow'] = (where, relays, take, as) => {
 const onConnection: AnkhEngine['onConnection'] = (take) => {
   connections.add(take);
   return () => connections.delete(take);
+};
+
+const onKeyRecord: AnkhEngine['onKeyRecord'] = (take) => {
+  keyRecords.add(take);
+  return () => keyRecords.delete(take);
 };

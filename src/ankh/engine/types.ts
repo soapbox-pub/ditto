@@ -1,6 +1,7 @@
 import type { Filter } from '@ankh-protocol/ankh/query';
 import type { AnkhRecord, Body } from '@ankh-protocol/ankh/record';
 import type { ConnectionState } from '@ankh-protocol/ankh/connections';
+import type { SignerRequest } from '@ankh-protocol/ankh/signer';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 /** An Ankh query, as relays take it (spec 08). */
@@ -48,7 +49,14 @@ export interface RemoteAccount {
   connection: ConnectionState;
 }
 
-export type AnkhAccount = LocalAccount | KeyAccount | RemoteAccount;
+/** An account that the signer at `window.ankh` signs for, mostly a browser extension. */
+export interface ExtensionAccount {
+  via: 'extension';
+  identity: string;
+  keyRecord: AnkhRecord;
+}
+
+export type AnkhAccount = LocalAccount | KeyAccount | RemoteAccount | ExtensionAccount;
 
 /** What several relays found, checked and merged. */
 export interface AnkhPage {
@@ -131,6 +139,8 @@ export interface AnkhOps {
   /** Settles once a signer has taken the link. */
   invited(): RemoteAccount;
   uninvite(): void;
+  /** An account from what the signer at `window.ankh` answered to `connect`. */
+  connected(answer: unknown): ExtensionAccount;
   /** Lets a remote signer know that its account was logged out here. */
   disconnect(account: RemoteAccount): void;
 
@@ -181,6 +191,8 @@ export type AnkhEngine = {
   follow(where: Filter, relays: string[], take: (record: AnkhRecord) => void, as?: string): () => void;
   /** Hears when a remote signer's connection has moved on, so that it can be kept. */
   onConnection(take: (identity: string, connection: ConnectionState) => void): () => void;
+  /** Hears when a signer elsewhere signs with another key, or a renewed one, so that its record can be kept. */
+  onKeyRecord(take: (identity: string, keyRecord: AnkhRecord) => void): () => void;
 };
 
 /** An error's `code` survives the trip between threads. */
@@ -191,13 +203,20 @@ export interface EngineFailure {
   page?: string;
 }
 
+/** What the signer at `window.ankh` said. */
+export type ExtensionAnswer = { result: unknown } | { error: EngineFailure };
+
 export type ToWorker =
   | { id: number; op: keyof AnkhOps; args: unknown[] }
   | { id: number; follow: { where: Filter; relays: string[]; as?: string } }
-  | { unfollow: number };
+  | { unfollow: number }
+  | { answered: number; answer: ExtensionAnswer };
 
 export type FromWorker =
   | { id: number; result: unknown }
   | { id: number; error: EngineFailure }
   | { id: number; record: AnkhRecord }
-  | { connection: ConnectionState; identity: string };
+  | { connection: ConnectionState; identity: string }
+  | { keyRecord: AnkhRecord; identity: string }
+  /** For the signer at `window.ankh`, which only the page can reach. */
+  | { ask: number; request: SignerRequest };
