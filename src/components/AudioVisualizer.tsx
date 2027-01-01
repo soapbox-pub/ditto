@@ -4,7 +4,9 @@ import { useIntl } from 'react-intl';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import type { AvatarShape } from '@/lib/avatarShape';
 import { cn } from '@/lib/utils';
+import { PlayerStartButton } from '@/components/PlayerStartButton';
 import { usePlayerControls } from '@/hooks/usePlayerControls';
+import { usePlayerStart, type DeferredMedia } from '@/hooks/usePlayerStart';
 import { useInView } from '@/hooks/useInView';
 import { useDecryptedFile } from '@/hooks/useDecryptedFile';
 import { hasAudioMetadata, useAudioMetadata } from '@/hooks/useAudioMetadata';
@@ -54,9 +56,10 @@ export function AudioVisualizer(props: AudioVisualizerProps) {
   );
 }
 
+/** Finds out where a sound can be played from. */
 function AudioVisualizerInner({
-  src: originalSrc,
-  mime: declaredMime,
+  src,
+  mime,
   encryption,
   avatarUrl,
   avatarImeta,
@@ -64,17 +67,65 @@ function AudioVisualizerInner({
   avatarShape,
   className,
 }: AudioVisualizerProps) {
+  const decrypted = useDecryptedFile(src, encryption);
+  return (
+    <AudioVisualizerView
+      file={src}
+      src={decrypted.src ?? ''}
+      // Once decrypted the object URL carries the plaintext type, which is what
+      // <source type> needs — the `m` tag describes the plaintext too.
+      mime={decrypted.mime ?? mime}
+      // Nothing to play yet: still decrypting, or undecryptable. Pointing <audio>
+      // at the original URL would only hand it ciphertext.
+      notice={decrypted.encrypted && !decrypted.src && (
+        <EncryptedFileNotice
+          fill
+          loading={decrypted.loading}
+          unsupported={decrypted.unsupported}
+          tooLarge={decrypted.tooLarge}
+          byteSize={decrypted.byteSize}
+          onDecryptAnyway={decrypted.decryptAnyway}
+        />
+      )}
+      avatar={(
+        <Avatar className="size-20 border-2 border-white/20" shape={avatarShape}>
+          <AvatarImage src={avatarUrl} imeta={avatarImeta} alt="" />
+          <AvatarFallback className="bg-primary/20 text-primary text-2xl font-semibold">
+            {avatarFallback}
+          </AvatarFallback>
+        </Avatar>
+      )}
+      className={className}
+    />
+  );
+}
+
+interface AudioVisualizerViewProps {
+  /** What names the file, wherever it's played from. */
+  file: string;
+  /** Where it's played from. Empty while there's nothing to play. */
+  src: string;
+  mime?: string;
+  /** Instead of everything else while it has nothing to play, and says why. */
+  notice?: ReactNode;
+  /** For a sound that isn't fetched until someone wants to hear it. */
+  deferred?: DeferredMedia;
+  /** What to call it, if the file doesn't say. */
+  title?: string;
+  /** Who posted it, 80 pixels wide. */
+  avatar: ReactNode;
+  className?: string;
+}
+
+/** The player itself, for a sound of either protocol. */
+export function AudioVisualizerView({ file, src, mime, notice, deferred, title, avatar, className }: AudioVisualizerViewProps) {
   const intl = useIntl();
-  const decrypted = useDecryptedFile(originalSrc, encryption);
-  const src = decrypted.src ?? '';
-  // Once decrypted the object URL carries the plaintext type, which is what
-  // <source type> needs — the `m` tag describes the plaintext too.
-  const mime = decrypted.mime ?? declaredMime;
 
   // The file's own tags. Read from the resolved bytes: a decrypted object URL
   // in memory, or a plain URL read by range request for just the tag block.
-  const meta = useAudioMetadata(originalSrc, decrypted.src);
+  const meta = useAudioMetadata(file, src || undefined);
   const track = hasAudioMetadata(meta) ? meta : undefined;
+  const trackTitle = track?.title || title;
   const trackDetails = track ? [track.artist, track.album, track.year].filter(Boolean).join(' · ') : '';
   const [brokenCover, setBrokenCover] = useState<string>();
   const coverUrl = track?.coverUrl && brokenCover !== track.coverUrl ? track.coverUrl : undefined;
@@ -99,10 +150,8 @@ function AudioVisualizerInner({
     containerRef,
     isPlaying,
   });
-
-  // Nothing to play yet: still decrypting, or undecryptable. Pointing <audio>
-  // at the original URL would only hand it ciphertext.
-  const unplayable = decrypted.encrypted && !decrypted.src;
+  const start = usePlayerStart({ mediaRef: audioRef, containerRef, src, deferred });
+  const unplayable = !!notice;
 
   // Only animate while the canvas is on screen. The canvas is unmounted while
   // an encrypted file decrypts; the callback ref picks it up once it appears.
@@ -265,8 +314,8 @@ function AudioVisualizerInner({
   const handleCanvasClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!hasStarted) {
-      const audio = audioRef.current;
-      if (audio) { ensureAudioContext(); audio.play(); }
+      ensureAudioContext();
+      start();
       return;
     }
     togglePlay(e);
@@ -325,18 +374,7 @@ function AudioVisualizerInner({
         {src ? (mime ? <source src={src} type={mime} /> : <source src={src} />) : null}
       </audio>
 
-      {unplayable && (
-        <EncryptedFileNotice
-          fill
-          loading={decrypted.loading}
-          unsupported={decrypted.unsupported}
-          tooLarge={decrypted.tooLarge}
-          byteSize={decrypted.byteSize}
-          onDecryptAnyway={decrypted.decryptAnyway}
-        />
-      )}
-
-      {!unplayable && (
+      {notice || (
         <>
         {/* Sinewave canvas — fills the entire box */}
         <canvas
@@ -363,36 +401,19 @@ function AudioVisualizerInner({
                 className="size-20 rounded-full object-cover border-2 border-white/20"
                 onError={() => setBrokenCover(coverUrl)}
               />
-            ) : (
-              <Avatar className="size-20 border-2 border-white/20" shape={avatarShape}>
-                <AvatarImage src={avatarUrl} imeta={avatarImeta} alt="" />
-                <AvatarFallback className="bg-primary/20 text-primary text-2xl font-semibold">
-                  {avatarFallback}
-                </AvatarFallback>
-              </Avatar>
-            )}
+            ) : avatar}
           </div>
         </div>
 
         {/* Track title, artist and album, from the file's own tags */}
-        {track && (track.title || trackDetails) && (
+        {(trackTitle || trackDetails) && (
           <div className="absolute top-0 left-0 right-0 z-10 bg-gradient-to-b from-black/70 to-transparent px-3 pt-2.5 pb-6 pointer-events-none">
-            {track.title && <p className="truncate text-sm font-semibold text-white">{track.title}</p>}
+            {trackTitle && <p className="truncate text-sm font-semibold text-white">{trackTitle}</p>}
             {trackDetails && <p className="truncate text-xs text-white/80">{trackDetails}</p>}
           </div>
         )}
 
-        {/* Big centred play button before first play — identical to VideoPlayer */}
-        {!hasStarted && (
-          <div
-            className="absolute inset-0 flex items-center justify-center bg-black/30 cursor-pointer"
-            onClick={handleCanvasClick}
-          >
-            <div className="size-16 rounded-full bg-black/60 flex items-center justify-center backdrop-blur-sm">
-              <Play className="size-8 text-white ml-1" fill="white" />
-            </div>
-          </div>
-        )}
+        {!hasStarted && <PlayerStartButton onClick={handleCanvasClick} deferred={deferred} />}
 
         {/* Bottom control bar — identical markup to VideoPlayer */}
         {hasStarted && (

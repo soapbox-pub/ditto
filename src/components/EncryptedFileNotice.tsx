@@ -1,11 +1,11 @@
 import { HardDrive, Lock, LockKeyholeOpen, ShieldAlert } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
+import { FileNotice, type FileNoticeProps } from '@/components/FileNotice';
 import { Button } from '@/components/ui/button';
 import { formatBytes } from '@/lib/formatBytes';
-import { cn } from '@/lib/utils';
 
-interface EncryptedFileNoticeProps {
+interface EncryptedFileNoticeProps extends Pick<FileNoticeProps, 'fill' | 'className'> {
   /** Decryption in flight. */
   loading?: boolean;
   /** Encrypted with an algorithm this client doesn't implement. */
@@ -16,12 +16,6 @@ interface EncryptedFileNoticeProps {
   byteSize?: number;
   /** Decrypt despite the size cap. Omit to render the message without a button. */
   onDecryptAnyway?: () => void;
-  /**
-   * Stretch to fill a positioned parent instead of flowing as a block. Use for
-   * gallery tiles and lightbox slots, which size themselves.
-   */
-  fill?: boolean;
-  className?: string;
 }
 
 /**
@@ -44,33 +38,27 @@ export function EncryptedFileNotice({
   const Icon = loading ? Lock : tooLarge ? HardDrive : unsupported ? ShieldAlert : LockKeyholeOpen;
 
   return (
-    <div
-      className={cn(
-        'flex flex-col items-center justify-center gap-2 bg-muted/50 text-muted-foreground',
-        fill
-          ? 'absolute inset-0 p-4'
-          : 'my-2 min-h-32 rounded-xl border border-dashed border-border px-6 py-8',
-        className,
-      )}
+    <FileNotice
+      icon={Icon}
+      pending={loading}
+      fill={fill}
+      className={className}
+      text={loading
+        ? <FormattedMessage id="encryptedFile.decrypting" defaultMessage="Decrypting…" />
+        : tooLarge
+          ? (
+            byteSize === undefined
+              ? <FormattedMessage id="encryptedFile.tooLarge" defaultMessage="This encrypted file is large. Decrypting it may use a lot of memory." />
+              : <FormattedMessage
+                  id="encryptedFile.tooLargeWithSize"
+                  defaultMessage="This encrypted file is {size}. Decrypting it may use a lot of memory."
+                  values={{ size: formatBytes(byteSize) }}
+                />
+          )
+          : unsupported
+            ? <FormattedMessage id="encryptedFile.unsupported" defaultMessage="This file uses an encryption method Ditto doesn't support." />
+            : <FormattedMessage id="encryptedFile.failed" defaultMessage="This encrypted file couldn't be decrypted." />}
     >
-      <Icon className={cn('size-5 shrink-0', loading && 'motion-safe:animate-pulse')} aria-hidden />
-      <p className="text-sm text-center text-balance">
-        {loading
-          ? <FormattedMessage id="encryptedFile.decrypting" defaultMessage="Decrypting…" />
-          : tooLarge
-            ? (
-              byteSize === undefined
-                ? <FormattedMessage id="encryptedFile.tooLarge" defaultMessage="This encrypted file is large. Decrypting it may use a lot of memory." />
-                : <FormattedMessage
-                    id="encryptedFile.tooLargeWithSize"
-                    defaultMessage="This encrypted file is {size}. Decrypting it may use a lot of memory."
-                    values={{ size: formatBytes(byteSize) }}
-                  />
-            )
-            : unsupported
-              ? <FormattedMessage id="encryptedFile.unsupported" defaultMessage="This file uses an encryption method Ditto doesn't support." />
-              : <FormattedMessage id="encryptedFile.failed" defaultMessage="This encrypted file couldn't be decrypted." />}
-      </p>
       {tooLarge && onDecryptAnyway && (
         <Button
           variant="outline"
@@ -81,6 +69,6 @@ export function EncryptedFileNotice({
           <FormattedMessage id="encryptedFile.decryptAnyway" defaultMessage="Decrypt anyway" />
         </Button>
       )}
-    </div>
+    </FileNotice>
   );
 }

@@ -145,14 +145,7 @@ function ImageGalleryInner({
 
   return (
     <>
-      {/* Thumbnail grid */}
-      <div
-        className={cn(
-          'mt-3 rounded-2xl overflow-hidden',
-          visibleImages.length > 1 && 'grid grid-cols-2 gap-0.5',
-          className,
-        )}
-      >
+      <GalleryGrid count={visibleImages.length} className={className}>
         {visibleImages.map((url, i) => (
           <GridImage
             key={i}
@@ -168,7 +161,7 @@ function ImageGalleryInner({
             encryption={imetaMap?.get(url)?.encryption}
           />
         ))}
-      </div>
+      </GalleryGrid>
 
       {/* Lightbox (portals to document.body internally to escape stacking contexts) */}
       {lightboxIndex !== null && lightboxIndex !== undefined && (
@@ -196,6 +189,111 @@ function parseDim(dim: string | undefined): { width: number; height: number } | 
   const [w, h] = dim.split('x').map(Number);
   if (!w || !h || isNaN(w) || isNaN(h)) return undefined;
   return { width: w, height: h };
+}
+
+/** The frame around a post's pictures, of either protocol: one by itself, or up to four as tiles. */
+export function GalleryGrid({ count, className, children }: { count: number; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cn('mt-3 rounded-2xl overflow-hidden', count > 1 && 'grid grid-cols-2 gap-0.5', className)}>
+      {children}
+    </div>
+  );
+}
+
+/** The frame around a picture by itself in the text of a post, of either protocol, as a button that opens it. It's as tall as the picture is. */
+export function InlinePicture({ index = 0, alt, onClick, children }: {
+  /** Which of the post's pictures it is. */
+  index?: number;
+  /** What's in the picture, if its author said so. */
+  alt?: string;
+  onClick: (e: React.MouseEvent) => void;
+  children: React.ReactNode;
+}) {
+  const intl = useIntl();
+  return (
+    <button
+      type="button"
+      aria-label={alt || intl.formatMessage({ id: 'gallery.open', defaultMessage: 'Open picture {number}' }, { number: index + 1 })}
+      className="block my-2 rounded-lg overflow-hidden w-full cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+interface GalleryTileProps {
+  index: number;
+  visibleCount: number;
+  /** How many pictures there are beyond the tiles, which the last one says. */
+  overflow: number;
+  /** The picture's proportions as CSS has them, once they're known. Only one by itself keeps them. */
+  aspectRatio?: string;
+  maxGridHeight?: string;
+  maxSingleHeight?: string;
+  /** What's in the picture, if its author said so. */
+  alt?: string;
+  onOpen: (index: number, e: React.MouseEvent) => void;
+  buttonRef?: React.Ref<HTMLButtonElement>;
+  /** The picture, positioned to fill the tile. */
+  children: React.ReactNode;
+}
+
+/** One of a {@link GalleryGrid}'s pictures, as a button that opens it. */
+export function GalleryTile({
+  index,
+  visibleCount,
+  overflow,
+  aspectRatio,
+  maxGridHeight = '400px',
+  maxSingleHeight = '85dvh',
+  alt,
+  onOpen,
+  buttonRef,
+  children,
+}: GalleryTileProps) {
+  const intl = useIntl();
+
+  // The button owns all sizing so that both the placeholder and the picture
+  // can be absolutely positioned to fill it cleanly.
+  //
+  // - Single image with a known ratio    → aspect-ratio drives the height naturally, capped at maxSingleHeight
+  // - Single image without one (loading) → fallback min-height of 200px until it's known
+  // - Grid tile                          → fixed height derived from maxGridHeight
+  const style: React.CSSProperties = visibleCount === 1
+    ? {
+        aspectRatio,
+        maxHeight: maxSingleHeight,
+        minHeight: aspectRatio ? undefined : '200px',
+      }
+    : {
+        height:
+          visibleCount === 3 && index === 0
+            ? maxGridHeight
+            : `calc(${maxGridHeight} / 2)`,
+      };
+
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-label={alt || intl.formatMessage({ id: 'gallery.open', defaultMessage: 'Open picture {number}' }, { number: index + 1 })}
+      className={cn(
+        'relative block w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        visibleCount === 3 && index === 0 && 'row-span-2',
+      )}
+      style={style}
+      onClick={(e) => onOpen(index, e)}
+    >
+      {children}
+      {/* "+N" overlay on last visible image */}
+      {overflow > 0 && (
+        <div className="absolute inset-0 bg-black/50 flex items-center justify-center backdrop-blur-[2px]">
+          <span className="text-white text-2xl font-bold">+{overflow}</span>
+        </div>
+      )}
+    </button>
+  );
 }
 
 /** Single image tile with a blurhash/skeleton shown until the image loads. */
@@ -252,42 +350,21 @@ const GridImage = memo(function GridImage({
     }
   }, [dim]);
 
-  const isSingle = visibleCount === 1;
-
   // Derive intrinsic aspect ratio from the imeta `dim` tag, or from probed
   // naturalWidth/naturalHeight after the image loads (for images with no dim).
   const dimensions = parseDim(dim);
   const aspectRatio = dimensions ? `${dimensions.width} / ${dimensions.height}` : probedAspectRatio;
 
-  // The button container owns all sizing so that both the placeholder and the
-  // <img> can be absolutely positioned to fill it cleanly.
-  //
-  // - Single image with dim or probed ratio → aspect-ratio drives the height naturally, capped at maxSingleHeight
-  // - Single image without dim (loading)    → fallback min-height of 200px until probed
-  // - Grid tile                             → fixed height derived from maxGridHeight
-  const containerStyle: React.CSSProperties = isSingle
-    ? {
-        aspectRatio,
-        maxHeight: maxSingleHeight,
-        minHeight: aspectRatio ? undefined : '200px',
-      }
-    : {
-        height:
-          visibleCount === 3 && index === 0
-            ? maxGridHeight
-            : `calc(${maxGridHeight} / 2)`,
-      };
-
   return (
-    <button
-      ref={inViewRef}
-      type="button"
-      className={cn(
-        'relative block w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-        visibleCount === 3 && index === 0 && 'row-span-2',
-      )}
-      style={containerStyle}
-      onClick={(e) => onOpen(index, e)}
+    <GalleryTile
+      buttonRef={inViewRef}
+      index={index}
+      visibleCount={visibleCount}
+      overflow={overflow}
+      aspectRatio={aspectRatio}
+      maxGridHeight={maxGridHeight}
+      maxSingleHeight={maxSingleHeight}
+      onOpen={onOpen}
     >
       {/* Placeholder shown while the image is loading */}
       {!loaded && !decrypted.error && !decrypted.tooLarge && (
@@ -330,13 +407,7 @@ const GridImage = memo(function GridImage({
           decoding="async"
         />
       )}
-      {/* "+N" overlay on last visible image */}
-      {overflow > 0 && (
-        <div className="absolute inset-0 bg-black/50 flex items-center justify-center backdrop-blur-[2px]">
-          <span className="text-white text-2xl font-bold">+{overflow}</span>
-        </div>
-      )}
-    </button>
+    </GalleryTile>
   );
 });
 
@@ -366,7 +437,15 @@ export interface LightboxMediaMeta {
   imeta?: ImetaEntry;
 }
 
+/** Pictures that aren't at URLs for a browser to load, as Ankh's are checked first: how to draw, save and share each. */
+export interface LightboxSource {
+  render: (index: number, view: LightboxPictureProps) => React.ReactNode;
+  download: (index: number) => Promise<'downloaded' | 'opened'>;
+  share: (index: number) => Promise<'shared' | 'copied' | 'cancelled'>;
+}
+
 export interface LightboxProps {
+  /** The pictures' URLs or, when they come from a `source`, a name for each. */
   images: string[];
   currentIndex: number;
   onClose: () => void;
@@ -376,6 +455,8 @@ export interface LightboxProps {
   mediaTypes?: MediaType[];
   /** Per-slot NIP-94 metadata (mime, dim, blurhash). */
   mediaMeta?: LightboxMediaMeta[];
+  /** Where the pictures come from, if not from their URLs. */
+  source?: LightboxSource;
   /** Custom content rendered on the left side of the top bar (replaces default counter). */
   topBarLeft?: React.ReactNode;
   /** Whether to show the download and share buttons (default true). */
@@ -389,7 +470,7 @@ export interface LightboxProps {
   bottomBar?: React.ReactNode;
 }
 
-export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaTypes, mediaMeta, topBarLeft, showDownload = true, maxDotIndicators = 10, bottomBar }: LightboxProps) {
+export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaTypes, mediaMeta, source, topBarLeft, showDownload = true, maxDotIndicators = 10, bottomBar }: LightboxProps) {
   // Track loaded state per URL so navigating to an already-loaded neighbour
   // doesn't show the spinner again.
   const [loadedUrls, setLoadedUrls] = useState<Set<string>>(new Set());
@@ -647,9 +728,11 @@ export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaT
       // Encrypted files must be decrypted first — `downloadUrl` would otherwise
       // save the ciphertext blob, which is useless to the user.
       const encryption = mediaMeta?.[currentIndex]?.encryption;
-      const result = encryption
-        ? await downloadDecryptedUrl(currentUrl, encryption)
-        : await downloadUrl(currentUrl);
+      const result = source
+        ? await source.download(currentIndex)
+        : encryption
+          ? await downloadDecryptedUrl(currentUrl, encryption)
+          : await downloadUrl(currentUrl);
       if (result === 'downloaded') {
         const platform = Capacitor.getPlatform();
         toast(
@@ -696,7 +779,9 @@ export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaT
       // fallback Blossom server. Encrypted ones display a blob: URL instead.
       const displayed = slotRefs.current.get(currentIndex)?.querySelector('img')?.currentSrc;
       const url = (!meta?.encryption && displayed) || currentUrl;
-      const result = await shareImage(url, { mime: meta?.mime, encryption: meta?.encryption });
+      const result = source
+        ? await source.share(currentIndex)
+        : await shareImage(url, { mime: meta?.mime, encryption: meta?.encryption });
       if (result === 'copied') {
         toast({
           title: intl.formatMessage({ id: 'gallery.shareLinkCopied', defaultMessage: 'Link copied' }),
@@ -738,6 +823,7 @@ export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaT
   const preloadedUrlsRef = useRef<Set<string>>(new Set());
   const preloadImagesRef = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
+    if (source) return;
     const PRELOAD_RADIUS = 3;
     const MAX_RETAINED_PRELOADS = 12;
     for (let offset = -PRELOAD_RADIUS; offset <= PRELOAD_RADIUS; offset++) {
@@ -765,7 +851,7 @@ export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaT
         preloadImagesRef.current.shift();
       }
     }
-  }, [currentIndex, images, mediaTypes, mediaMeta, markLoaded]);
+  }, [currentIndex, images, mediaTypes, mediaMeta, source, markLoaded]);
 
   // Release retained preload references when the lightbox closes.
   useEffect(() => {
@@ -859,6 +945,7 @@ export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaT
                   url={url}
                   type={mediaTypes?.[i] ?? 'image'}
                   meta={mediaMeta?.[i]}
+                  render={source && ((view) => source.render(i, view))}
                   isActive={isCurrent}
                   isLoaded={isCurrent ? isLoaded : true}
                   onLoad={markLoaded}
@@ -897,24 +984,55 @@ export function Lightbox({ images, currentIndex, onClose, onNext, onPrev, mediaT
 const MIN_SCALE = 1;
 const MAX_SCALE = 8;
 
-/** Lightbox image with pinch/wheel zoom and pan support. */
-function LightboxImage({ url, encryption, isLoaded, onLoad, onSwipeBlocked, onZoomChange, fitClassName }: {
-  url: string;
+/** What the lightbox tells whatever draws a picture in it, which passes it on to {@link LightboxPicture}. */
+export interface LightboxPictureProps {
+  /** Which of the lightbox's `images` it is. */
+  id: string;
   /** Padding the unzoomed image fits inside. */
   fitClassName?: string;
-  /** Present when `url` serves ciphertext that must be decrypted before display. */
-  encryption?: FileEncryption;
   isLoaded: boolean;
-  onLoad: (url: string) => void;
+  onLoad: (id: string) => void;
   /** Called when a horizontal swipe is intercepted by pan (image is zoomed). */
   onSwipeBlocked?: () => void;
   /** Called when the image zoom state changes (zoomed in or back to 1x). */
   onZoomChange?: (zoomed: boolean) => void;
+}
+
+/** A picture at a URL. */
+function LightboxImage({ url, encryption, ...view }: LightboxPictureProps & {
+  url: string;
+  /** Present when `url` serves ciphertext that must be decrypted before display. */
+  encryption?: FileEncryption;
 }) {
   const fallback = useBlossomFallback(url);
   const decrypted = useDecryptedFile(url, encryption);
-  const src = decrypted.encrypted ? decrypted.src : fallback.src;
-  const onError = decrypted.encrypted ? undefined : fallback.onError;
+  return (
+    <LightboxPicture
+      {...view}
+      src={decrypted.encrypted ? decrypted.src : fallback.src}
+      onError={decrypted.encrypted ? undefined : fallback.onError}
+      notice={(decrypted.error || decrypted.tooLarge) && (
+        <EncryptedFileNotice
+          unsupported={decrypted.unsupported}
+          tooLarge={decrypted.tooLarge}
+          byteSize={decrypted.byteSize}
+          onDecryptAnyway={decrypted.decryptAnyway}
+          className="max-w-sm bg-white/10 text-white/80"
+        />
+      )}
+    />
+  );
+}
+
+/** Lightbox image with pinch/wheel zoom and pan support. */
+export function LightboxPicture({ id, src, alt = '', onError, notice, isLoaded, onLoad, onSwipeBlocked, onZoomChange, fitClassName }: LightboxPictureProps & {
+  /** Where to show it from, once that's known. Another one later, such as the full size, takes its place without resetting the zoom. */
+  src: string | undefined;
+  alt?: string;
+  onError?: () => void;
+  /** Stands in for a picture that can't be shown. */
+  notice?: React.ReactNode;
+}) {
   const imgRef = useRef<HTMLImageElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -935,19 +1053,20 @@ function LightboxImage({ url, encryption, isLoaded, onLoad, onSwipeBlocked, onZo
   // Mouse drag when zoomed
   const mouseDrag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 
-  const handleLoaded = useCallback(() => onLoad(url), [onLoad, url]);
+  const handleLoaded = useCallback(() => onLoad(id), [onLoad, id]);
 
   // If the image is already cached, onLoad may not fire — check on mount.
   useEffect(() => {
     if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) handleLoaded();
   }, [src, handleLoaded]);
 
-  // A slot that failed to decrypt (or that we refused to decrypt) will never
+  // A slot that has nothing to show (it failed to decrypt, say) will never
   // fire onLoad. Mark it resolved so the overlay spinner gives way to the
   // notice instead of spinning forever.
+  const isUnavailable = !!notice;
   useEffect(() => {
-    if (decrypted.error || decrypted.tooLarge) handleLoaded();
-  }, [decrypted.error, decrypted.tooLarge, handleLoaded]);
+    if (isUnavailable) handleLoaded();
+  }, [isUnavailable, handleLoaded]);
 
   // A ref, so an inline callback doesn't reset the zoom on every render.
   const onZoomChangeRef = useRef(onZoomChange);
@@ -958,14 +1077,14 @@ function LightboxImage({ url, encryption, isLoaded, onLoad, onSwipeBlocked, onZo
     onZoomChangeRef.current?.(scale.current > 1);
   }, []);
 
-  // Reset zoom when url changes
+  // Reset zoom when the slot gets another picture
   useEffect(() => {
     scale.current = 1;
     panX.current = 0;
     panY.current = 0;
     applyTransform();
     notifyZoom();
-  }, [url, notifyZoom]);
+  }, [id, notifyZoom]);
 
   function applyTransform(animated = false) {
     const el = wrapRef.current;
@@ -1190,19 +1309,11 @@ function LightboxImage({ url, encryption, isLoaded, onLoad, onSwipeBlocked, onZo
         className={cn('relative size-full flex items-center justify-center', fitClassName)}
         style={{ transformOrigin: 'center center', willChange: 'transform' }}
       >
-        {decrypted.error || decrypted.tooLarge ? (
-          <EncryptedFileNotice
-            unsupported={decrypted.unsupported}
-            tooLarge={decrypted.tooLarge}
-            byteSize={decrypted.byteSize}
-            onDecryptAnyway={decrypted.decryptAnyway}
-            className="max-w-sm bg-white/10 text-white/80"
-          />
-        ) : (
+        {notice || (
           <img
             ref={imgRef}
             src={src}
-            alt=""
+            alt={alt}
             className={cn(
               'block max-w-full max-h-full object-contain select-none transition-opacity duration-300',
               isLoaded ? 'opacity-100' : 'opacity-0',
@@ -1228,11 +1339,14 @@ function LightboxSlot({
   onSwipeBlocked,
   onZoomChange,
   fitClassName,
+  render,
 }: {
   url: string;
   fitClassName?: string;
   type: MediaType;
   meta?: LightboxMediaMeta;
+  /** Draws a picture that isn't at its URL. */
+  render?: (view: LightboxPictureProps) => React.ReactNode;
   isActive: boolean;
   isLoaded: boolean;
   onLoad: (url: string) => void;
@@ -1285,5 +1399,6 @@ function LightboxSlot({
       </div>
     );
   }
-  return <LightboxImage url={url} encryption={meta?.encryption} isLoaded={isLoaded} onLoad={onLoad} onSwipeBlocked={onSwipeBlocked} onZoomChange={onZoomChange} fitClassName={fitClassName} />;
+  const view: LightboxPictureProps = { id: url, isLoaded, onLoad, onSwipeBlocked, onZoomChange, fitClassName };
+  return render ? render(view) : <LightboxImage url={url} encryption={meta?.encryption} {...view} />;
 }

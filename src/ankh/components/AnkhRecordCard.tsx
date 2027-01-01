@@ -34,7 +34,7 @@ import { ankhPath } from '../lib/paths';
 import { nostrTargetOf, type NostrTarget } from '../lib/subject';
 import { AnkhActionBar } from './AnkhActionBar';
 import { AnkhEmoji } from './AnkhEmoji';
-import { AnkhMediaGate, AnkhWarning } from './AnkhGate';
+import { AnkhMediaScope, AnkhWarning, useAnkhWarning } from './AnkhGate';
 import { AnkhLabels } from './AnkhLabels';
 import { AnkhMedia } from './AnkhMedia';
 import { AnkhAvatarLink, AnkhName, AnkhPersonRow } from './AnkhPerson';
@@ -94,7 +94,9 @@ function Elsewhere({ uri, className, full }: { uri: string; className?: string; 
 export function AnkhQuote({ uri, hints, className, full, by }: { uri: string; hints?: string[]; className?: string; /** Not cut short. */ full?: boolean; /** Who quotes it. */ by?: string }) {
   const { data: record, isLoading } = useAnkhRecord(uri, hints);
   const isMuted = useAnkhMuteFilter(useMemo(() => (record ? [record] : []), [record]));
+  const warning = useAnkhWarning(record);
   if (!uri.startsWith('ankh:')) return <Elsewhere uri={uri} className={className} full={full} />;
+  if (warning?.policy === 'hide') return null;
   if (isLoading) return <Skeleton className={cn('h-24 rounded-2xl', className)} />;
   if (!record || isMuted(record)) {
     return (
@@ -138,7 +140,7 @@ function Preview({ page }: { page: RefBody }) {
   }
   return (
     <AnkhLink uri={page.uri} className="embed-bubble mt-2 block overflow-hidden rounded-2xl hover:bg-secondary/70 transition-colors">
-      {page.image && <AnkhPicture picture={page.image} maxHeight="16rem" className="w-full" />}
+      {page.image && <AnkhPicture gated picture={page.image} maxHeight="16rem" className="w-full" />}
       <span className="block p-3">
         <span className="block text-xs text-muted-foreground">{host}</span>
         <span className="block font-semibold text-sm">{page.title}</span>
@@ -202,9 +204,9 @@ function TextRecord({ record, text, quoted, full }: { record: AnkhRecord; text: 
     <AnkhText body={record.body} most={full || open ? undefined : FOLDED_CHARACTERS} className={cn(quoted ? 'text-sm' : 'text-[15px] leading-relaxed')} />
   );
   return (
-    <AnkhWarning record={record}>
+    <AnkhWarning record={record} quoted={quoted}>
       {text.content && <div className={cn('break-words overflow-hidden', !quoted && (full ? 'mt-3' : 'mt-2'))}>{full || quoted ? words(false) : <Fold long={long}>{words}</Fold>}</div>}
-      {text.media && text.media.length > 0 && <AnkhMediaGate record={record}><AnkhMedia media={text.media} /></AnkhMediaGate>}
+      {text.media && text.media.length > 0 && <AnkhMedia media={text.media} by={record.author} quoted={quoted} />}
       {page && <Preview page={page} />}
       {text.quote && !page && (quoted
         // One quote deep is enough: the rest is a click away.
@@ -215,23 +217,23 @@ function TextRecord({ record, text, quoted, full }: { record: AnkhRecord; text: 
 }
 
 /** What a record of a kind without a card says, by the fields that kinds share. */
-function OtherRecord({ record }: { record: AnkhRecord }) {
+function OtherRecord({ record, quoted }: { record: AnkhRecord; quoted?: boolean }) {
   const of = sharedOf(record);
   const name = of.title ?? of.name;
   const words = of.summary ?? of.content;
   const about = of.quote ?? of.subject;
   return (
-    <AnkhWarning record={record}>
+    <AnkhWarning record={record} quoted={quoted}>
       <div className="object-card mt-2 overflow-hidden">
-        {of.image && <AnkhMediaGate record={record}><AnkhPicture picture={of.image} maxHeight="16rem" className="w-full" /></AnkhMediaGate>}
+        {of.image && <AnkhPicture gated picture={of.image} maxHeight="16rem" className="w-full" />}
         <div className="p-3 space-y-1">
           <p className="text-xs font-medium text-muted-foreground">{kindName(record.kind)?.replaceAll('-', ' ') ?? <FormattedMessage id="ankh.card.unknownKind" defaultMessage="A kind of record that Ditto doesn't know" />}</p>
-          {of.icon && <AnkhMediaGate record={record}><AnkhPicture picture={of.icon} className="size-16 rounded-xl" /></AnkhMediaGate>}
+          {of.icon && <AnkhPicture gated picture={of.icon} className="size-16 rounded-xl" />}
           {name && <p dir="auto" className="font-semibold">{name}</p>}
           {of.passage && <blockquote dir="auto" className="border-l-2 border-primary pl-3 whitespace-pre-wrap break-words line-clamp-6">{of.passage}</blockquote>}
           {words && <p dir="auto" className="text-sm whitespace-pre-wrap break-words line-clamp-6">{words}</p>}
           {of.emojis && of.emojis.length > 0 && <div className="flex flex-wrap gap-2 pt-1">{of.emojis.slice(0, MOST_EMOJIS).map((e) => <AnkhEmoji key={e.cid} emoji={e} className="size-8 object-contain" />)}</div>}
-          {of.media.length > 0 && <AnkhMediaGate record={record}><AnkhMedia media={of.media} /></AnkhMediaGate>}
+          {of.media.length > 0 && <AnkhMedia media={of.media} by={record.author} quoted={quoted} />}
           {about && <p className="text-sm truncate"><AnkhLink uri={about}>{about}</AnkhLink></p>}
         </div>
       </div>
@@ -239,7 +241,12 @@ function OtherRecord({ record }: { record: AnkhRecord }) {
   );
 }
 
-function Body({ record, quoted, full }: { record: AnkhRecord; quoted?: boolean; full?: boolean }) {
+/** What a record says, by its kind. */
+function Body(props: { record: AnkhRecord; quoted?: boolean; full?: boolean }) {
+  return <AnkhMediaScope record={props.record}><BodyOfKind {...props} /></AnkhMediaScope>;
+}
+
+function BodyOfKind({ record, quoted, full }: { record: AnkhRecord; quoted?: boolean; full?: boolean }) {
   const text = asText(record);
   if (text) return <TextRecord record={record} text={text} quoted={quoted} full={full} />;
 
@@ -247,9 +254,9 @@ function Body({ record, quoted, full }: { record: AnkhRecord; quoted?: boolean; 
   if (article) {
     if (full) return <Suspense fallback={<Skeleton className="mt-4 h-64 rounded-2xl" />}><AnkhWarning record={record}><AnkhArticle record={record} article={article} /></AnkhWarning></Suspense>;
     return (
-      <AnkhWarning record={record}>
+      <AnkhWarning record={record} quoted={quoted}>
         <div className={cn('mt-2', !quoted && 'object-card')}>
-          {article.image && <AnkhMediaGate record={record}><AnkhPicture picture={article.image} maxHeight="16rem" className="w-full" /></AnkhMediaGate>}
+          {article.image && <AnkhPicture gated picture={article.image} maxHeight="16rem" className="w-full" />}
           <div className={cn(!quoted && 'p-3', 'space-y-1')}>
             <h3 dir="auto" className="font-bold leading-snug">{article.title}</h3>
             <p dir="auto" className="text-sm text-muted-foreground line-clamp-3">{article.summary ?? article.content.replace(/[#*_`>[\]]|\(https?:[^)]*\)/g, '').slice(0, 280)}</p>
@@ -277,7 +284,7 @@ function Body({ record, quoted, full }: { record: AnkhRecord; quoted?: boolean; 
       </>
     );
   }
-  return <OtherRecord record={record} />;
+  return <OtherRecord record={record} quoted={quoted} />;
 }
 
 /** Whom a comment answers. Resting on it shows what they wrote, as it does for Nostr's. */
@@ -406,6 +413,8 @@ export function AnkhFocusedRecord({ record }: { record: AnkhRecord }) {
 export const AnkhRecordCard = memo(function AnkhRecordCard(props: AnkhRecordCardProps) {
   const { isReported, isInMutedThread } = useMuteFilter();
   const version = useNostrVersion(props.record);
+  const warning = useAnkhWarning(props.record);
+  if (warning?.policy === 'hide') return null;
   // Whoever reported a post on Nostr, or muted its conversation, won't see it as this one either.
   if (version && (isReported(version) || isInMutedThread(version))) return null;
   return (

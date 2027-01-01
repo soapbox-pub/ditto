@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type CSSProperties, type ImgHTMLAttributes } from 'react';
-import { ImageOff, Eye } from 'lucide-react';
+import { ImageOff } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Button } from '@/components/ui/button';
+import { COVER_DETAIL, RevealCover } from '@/components/RevealCover';
 import { useStrangerMediaGate } from '@/hooks/useStrangerMediaGate';
 import { revealMedia, useMediaRevealed } from '@/lib/revealedMedia';
 import { cn } from '@/lib/utils';
@@ -38,12 +38,16 @@ export function MediaGateProvider({
   eventId: string;
   children: React.ReactNode;
 }) {
-  const gated = useStrangerMediaGate(pubkey);
-  const revealed = useMediaRevealed(eventId);
+  return <MediaGateScope held={useStrangerMediaGate(pubkey)} id={eventId}>{children}</MediaGateScope>;
+}
+
+/** The same for any protocol's posts: `held` says whether this one's author is a stranger whose media is to be hidden. */
+export function MediaGateScope({ held, id, children }: { held: boolean; id: string; children: React.ReactNode }) {
+  const revealed = useMediaRevealed(id);
 
   const value = useMemo<MediaGateContextValue>(
-    () => ({ active: gated && !revealed, reveal: () => revealMedia(eventId) }),
-    [gated, revealed, eventId],
+    () => ({ active: held && !revealed, reveal: () => revealMedia(id) }),
+    [held, revealed, id],
   );
 
   return (
@@ -86,42 +90,23 @@ export function MediaGate({ children, className }: MediaGateProps) {
   }
 
   return (
-    <div className={cn('relative mt-2 rounded-xl overflow-hidden', className)}>
-      {/* Blurred filler gives the overlay height without loading any media. */}
-      <div className="bg-muted/40 blur-lg select-none" aria-hidden>
-        <div className="mx-4 my-4 h-40 rounded-lg bg-muted/60" />
-      </div>
-
-      {/* Centered reveal overlay */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-4 text-center">
-        <div className="flex items-center justify-center size-10 rounded-full bg-background/80 shadow-sm backdrop-blur-sm">
-          <ImageOff className="size-5 text-muted-foreground" />
-        </div>
-        <div className="space-y-1 max-w-xs">
-          <p className="text-sm font-medium text-foreground">
-            <FormattedMessage id="strangerMedia.title" defaultMessage="Media hidden" />
-          </p>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            <FormattedMessage
-              id="strangerMedia.description"
-              defaultMessage="This post is from someone you don't follow."
-            />
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1.5 mt-0.5 rounded-full px-5 bg-background/80 backdrop-blur-sm"
-          onClick={(e) => {
-            e.stopPropagation();
-            reveal();
-          }}
-        >
-          <Eye className="size-3.5" />
-          <FormattedMessage id="strangerMedia.reveal" defaultMessage="Show" />
-        </Button>
-      </div>
-    </div>
+    <RevealCover
+      icon={ImageOff}
+      title={<FormattedMessage id="strangerMedia.title" defaultMessage="Media hidden" />}
+      details={(
+        <p className={COVER_DETAIL}>
+          <FormattedMessage
+            id="strangerMedia.description"
+            defaultMessage="This post is from someone you don't follow."
+          />
+        </p>
+      )}
+      label={<FormattedMessage id="strangerMedia.reveal" defaultMessage="Show" />}
+      onReveal={reveal}
+      className={className}
+    >
+      <div className="mx-4 my-4 h-40 rounded-lg bg-muted/60" />
+    </RevealCover>
   );
 }
 

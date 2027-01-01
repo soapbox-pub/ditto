@@ -159,10 +159,10 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
     return (
       <>
         <AnkhText body={postBody({ text, picked: new Map(extras.picked) })} className="text-foreground" />
-        {media.length > 0 && <AnkhMedia media={media} />}
+        {media.length > 0 && <AnkhMedia media={media} by={me} />}
       </>
     );
-  }, [extras]);
+  }, [extras, me]);
 
   /** Publishes, and says how it went. */
   const run = async (act: () => Promise<{ record: AnkhRecord; title: string; description: string }>): Promise<boolean> => {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import {
   Box, Download, File, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet,
   FileText, FileType, FileVideo, Loader2, Presentation, Puzzle, Rotate3d,
@@ -50,8 +50,7 @@ function urlFilename(url: string): string | undefined {
 }
 
 /** A short type label: the extension, else the MIME subtype. */
-function typeLabel(url: string, mime: string | undefined): string | undefined {
-  const ext = urlExtension(url);
+function typeLabel(ext: string | undefined, mime: string | undefined): string | undefined {
   if (ext) return ext.toUpperCase();
   const subtype = mime?.split('/')[1]?.split(/[;+]/)[0];
   return subtype?.replace(/^(x-|vnd\.)/, '').toUpperCase() || undefined;
@@ -67,8 +66,6 @@ function typeLabel(url: string, mime: string | undefined): string | undefined {
  */
 export function FileAttachmentCard({ url, imeta, className }: FileAttachmentCardProps) {
   const intl = useIntl();
-  const { toast } = useToast();
-  const [downloading, setDownloading] = useState(false);
   const [viewing3d, setViewing3d] = useState(false);
 
   const safe = sanitizeUrl(url);
@@ -76,8 +73,6 @@ export function FileAttachmentCard({ url, imeta, className }: FileAttachmentCard
 
   const ext = urlExtension(safe);
   const mime = imeta?.mime || (ext ? mimeFromExt(ext) : undefined);
-  const category = fileCategory(mime);
-  const Icon = mime?.startsWith('image/') ? FileImage : CATEGORY_ICONS[category];
   const format = modelFormat(mime);
   const encryption = imeta?.encryption;
 
@@ -85,34 +80,16 @@ export function FileAttachmentCard({ url, imeta, className }: FileAttachmentCard
   const name = imeta?.alt?.trim() || urlFilename(safe) || intl.formatMessage({ id: 'fileCard.untitled', defaultMessage: 'Attachment' });
   const declaredSize = imeta?.size ? Number(imeta.size) : undefined;
   const size = declaredSize && Number.isFinite(declaredSize) && declaredSize > 0 ? declaredSize : undefined;
-  const details = [typeLabel(safe, mime), size ? formatBytes(size) : undefined].filter(Boolean).join(' · ');
   const preview = imeta?.thumbnail ? sanitizeUrl(imeta.thumbnail) : undefined;
 
-  const downloadLabel = intl.formatMessage({ id: 'fileCard.download', defaultMessage: 'Download {name}' }, { name });
-
-  const handleDownload = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (downloading) return;
-    setDownloading(true);
-    try {
-      const filename = name.includes('.') ? name : undefined;
-      if (encryption) await downloadDecryptedUrl(safe, encryption, filename);
-      else await downloadUrl(safe, filename);
-    } catch {
-      toast({
-        title: intl.formatMessage({ id: 'fileCard.downloadFailed', defaultMessage: 'Download failed' }),
-        variant: 'destructive',
-      });
-    } finally {
-      setDownloading(false);
-    }
+  const download = async () => {
+    const filename = name.includes('.') ? name : undefined;
+    if (encryption) await downloadDecryptedUrl(safe, encryption, filename);
+    else await downloadUrl(safe, filename);
   };
 
   return (
-    <div
-      className={cn('my-2.5 w-full overflow-hidden rounded-xl border border-border-subtle bg-card whitespace-normal', className)}
-      onClick={(e) => e.stopPropagation()}
-    >
+    <FileCardFrame className={className}>
       {viewing3d && format ? (
         <div className="relative" data-lightbox-no-swipe="">
           <Suspense
@@ -124,15 +101,11 @@ export function FileAttachmentCard({ url, imeta, className }: FileAttachmentCard
           >
             <ModelViewer url={safe} format={format} encryption={encryption} />
           </Suspense>
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={downloading}
-            aria-label={downloadLabel}
-            className="absolute right-3 top-3 z-10 flex size-10 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          >
-            {downloading ? <Loader2 className="size-5 animate-spin" /> : <Download className="size-5" />}
-          </button>
+          <DownloadButton
+            name={name}
+            onDownload={download}
+            className="absolute right-3 top-3 z-10 bg-background/90 text-foreground shadow-sm backdrop-blur hover:bg-background"
+          />
         </div>
       ) : (preview || format) ? (
         <div className="relative bg-muted">
@@ -168,29 +141,89 @@ export function FileAttachmentCard({ url, imeta, className }: FileAttachmentCard
       ) : null}
 
       {/* A viewable model is its own card; its download lives in the viewer. */}
-      {!format && (
-        <div className="flex items-center gap-3 px-4 py-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
-            <Icon className="size-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium" title={name}>{name}</p>
-            {details && <p className="truncate text-xs text-muted-foreground tabular-nums">{details}</p>}
-            {imeta?.summary && (
-              <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">{imeta.summary}</p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={downloading}
-            aria-label={downloadLabel}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          >
-            {downloading ? <Loader2 className="size-5 animate-spin" /> : <Download className="size-5" />}
-          </button>
-        </div>
-      )}
+      {!format && <FileRow name={name} ext={ext} mime={mime} size={size} summary={imeta?.summary} onDownload={download} />}
+    </FileCardFrame>
+  );
+}
+
+/** The frame around an attachment of either protocol. */
+export function FileCardFrame({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div
+      className={cn('my-2.5 w-full overflow-hidden rounded-xl border border-border-subtle bg-card whitespace-normal', className)}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {children}
     </div>
+  );
+}
+
+interface FileRowProps {
+  name: string;
+  /** The extension that says what type it is, if it has one. */
+  ext?: string;
+  mime?: string;
+  /** In bytes. */
+  size?: number;
+  summary?: string;
+  /** Saves it, or throws. */
+  onDownload: () => Promise<unknown>;
+}
+
+/** What an attachment is called and is, with a button that saves it. */
+export function FileRow({ name, ext, mime, size, summary, onDownload }: FileRowProps) {
+  const Icon = mime?.startsWith('image/') ? FileImage : CATEGORY_ICONS[fileCategory(mime)];
+  const details = [typeLabel(ext, mime), size ? formatBytes(size) : undefined].filter(Boolean).join(' · ');
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+        <Icon className="size-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium" title={name}>{name}</p>
+        {details && <p className="truncate text-xs text-muted-foreground tabular-nums">{details}</p>}
+        {summary && (
+          <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">{summary}</p>
+        )}
+      </div>
+      <DownloadButton name={name} onDownload={onDownload} className="text-muted-foreground hover:bg-secondary hover:text-foreground" />
+    </div>
+  );
+}
+
+function DownloadButton({ name, onDownload, className }: Pick<FileRowProps, 'name' | 'onDownload'> & { className?: string }) {
+  const intl = useIntl();
+  const { toast } = useToast();
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownload = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      await onDownload();
+    } catch {
+      toast({
+        title: intl.formatMessage({ id: 'fileCard.downloadFailed', defaultMessage: 'Download failed' }),
+        variant: 'destructive',
+      });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleDownload}
+      disabled={downloading}
+      aria-label={intl.formatMessage({ id: 'fileCard.download', defaultMessage: 'Download {name}' }, { name })}
+      className={cn(
+        'flex size-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+        className,
+      )}
+    >
+      {downloading ? <Loader2 className="size-5 animate-spin" /> : <Download className="size-5" />}
+    </button>
   );
 }

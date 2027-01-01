@@ -5,6 +5,7 @@ import type { NotificationActor, NotificationReaction } from '@/components/Notif
 
 import { asReaction, timeOf } from '../lib/bodies';
 import { ankhPath } from '../lib/paths';
+import { AnkhMediaScope } from './AnkhGate';
 import { AnkhAvatarLink, AnkhName } from './AnkhPerson';
 import { AnkhReactionEmoji } from './AnkhReactionButton';
 
@@ -29,7 +30,7 @@ export const ankhReactions = (records: readonly AnkhRecord[]): NotificationReact
   return {
     ...actorOf(record),
     time: timeOf(record),
-    icon: body ? <AnkhReactionEmoji body={body} className="size-4 object-contain" /> : <RepostIcon className="size-4 text-accent" />,
+    icon: body ? <AnkhMediaScope record={record}><AnkhReactionEmoji body={body} className="size-4 object-contain" /></AnkhMediaScope> : <RepostIcon className="size-4 text-accent" />,
     to: ankhPath(uriOf(record)) ?? '#',
   };
 });
