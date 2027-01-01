@@ -1,13 +1,21 @@
 import { profileName } from '@/lib/getDisplayName';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, type ReactNode } from 'react';
 import { FormattedMessage, defineMessage, useIntl, type MessageDescriptor } from 'react-intl';
-import { Link } from 'react-router-dom';
-import { Quote, Heart, Zap, X, ChevronRight } from 'lucide-react';
+import { Quote, Heart, Zap, X } from 'lucide-react';
 import { RepostIcon } from '@/components/icons/RepostIcon';
 import * as nip19 from '@/lib/nip19';
+import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 
+import { AnkhInteractionRow } from '@/ankh/components/AnkhInteractions';
+import { AnkhReactionEmoji } from '@/ankh/components/AnkhReactionButton';
+import { useAnkhInteractions } from '@/ankh/hooks/useAnkhInteractions';
+import { useCopiedUri, useCopiesAmong } from '@/ankh/hooks/useNostrCopies';
+import { asReaction, timeOf } from '@/ankh/lib/bodies';
+import { tryUriOfEvent } from '@/ankh/lib/subject';
+
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
+import { InteractionRowView, ReactionBadge } from '@/components/InteractionRowView';
 import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
@@ -16,11 +24,11 @@ import { CustomEmojiImg, EmojifiedText, SenderEmojiImg } from '@/components/Cust
 import { EmojiSourceFooter } from '@/components/EmojiSourceFooter';
 import { isCustomEmoji, isRenderableReactionKey, JUNK_REACTION_GLYPH } from '@/lib/customEmoji';
 import { useEventInteractions, type RepostEntry, type QuoteEntry, type ReactionEntry, type ZapEntry } from '@/hooks/useEventInteractions';
+import { useExternalReactors } from '@/hooks/useExternalReactions';
 import { useOnchainZaps, type OnchainZapEntry } from '@/hooks/useOnchainZaps';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { VerifiedNip05Text } from '@/components/Nip05Badge';
-import { timeAgo } from '@/lib/timeAgo';
 import { formatNumber } from '@/lib/formatNumber';
 import { useFormatMoney } from '@/hooks/useFormatMoney';
 import { cn } from '@/lib/utils';
@@ -46,31 +54,58 @@ interface UnifiedZap {
   message: string;
   /** Unix timestamp of the attestation event. */
   createdAt: number;
-  /** Pubkey + event id used for the source-event nevent link. */
-  linkPubkey: string;
+  /** The source event, which the row links to. */
   linkEventId: string;
   /** A Lightning receipt that couldn't be checked: labelled, and left out of the total. */
   unverified?: boolean;
 }
 
-interface InteractionsModalProps {
-  /** The target event. Required so we can fetch on-chain zaps (kind 8333),
-   * which need the full event to compute the `a` coordinate for
-   * addressable kinds. */
-  target: NostrEvent;
+/** What someone did, on either network. Each is drawn by its own network's row. */
+type Mixed<T> = { protocol: 'nostr'; entry: T } | { protocol: 'ankh'; record: AnkhRecord };
+
+const NO_EVENTS: NostrEvent[] = [];
+
+/** Both networks' in one list, the newest first. */
+function mix<T extends { createdAt: number }>(entries: readonly T[], records: readonly AnkhRecord[]): Mixed<T>[] {
+  const time = (item: Mixed<T>) => (item.protocol === 'nostr' ? item.entry.createdAt * 1000 : timeOf(item.record));
+  return [
+    ...entries.map((entry): Mixed<T> => ({ protocol: 'nostr', entry })),
+    ...records.map((record): Mixed<T> => ({ protocol: 'ankh', record })),
+  ].sort((a, b) => time(b) - time(a));
+}
+
+export interface InteractionsDialogProps {
+  /** What it's about on Nostr. The whole event, as on-chain zaps (kind 8333)
+   * of addressable kinds are found by its `a` coordinate. */
+  event?: NostrEvent;
+  /** What it's about on Ankh. With both, the event is the record's copy. */
+  recordUri?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Which tab to show initially. */
   initialTab?: InteractionTab;
 }
 
-export function InteractionsModal({ target, open, onOpenChange, initialTab = 'reposts' }: InteractionsModalProps) {
+/** Who did what with a Nostr event, and with the Ankh record that it's a copy of, if it is. */
+export function InteractionsModal({ target, ...dialog }: { target: NostrEvent } & Pick<InteractionsDialogProps, 'open' | 'onOpenChange' | 'initialTab'>) {
+  const originalUri = useCopiedUri(target);
+  return <InteractionsDialog {...dialog} event={target} recordUri={originalUri} />;
+}
+
+/** Who did what with something, on both networks. */
+export function InteractionsDialog({ event, recordUri, open, onOpenChange, initialTab = 'reposts' }: InteractionsDialogProps) {
   const intl = useIntl();
   const [activeTab, setActiveTab] = useState<InteractionTab>(initialTab);
-  const { data, isLoading } = useEventInteractions(open ? target.id : undefined, open ? target.pubkey : undefined, target.created_at);
-  const { zaps: onchainZaps, isLoading: isLoadingOnchain } = useOnchainZaps(
-    open ? target : undefined,
+  const target = open ? event : undefined;
+  const { data, isLoading: isLoadingNostr } = useEventInteractions(target?.id, target?.pubkey, target?.created_at);
+  const { zaps: onchainZaps, isLoading: isLoadingOnchain } = useOnchainZaps(target);
+  // People on Ankh name either by its URI, and those on Nostr may name the record by its own.
+  const external = useExternalReactors(open ? recordUri : undefined);
+  const uris = useMemo(
+    () => (open ? [target && tryUriOfEvent(target), recordUri].filter((uri) => uri !== undefined) : []),
+    [open, target, recordUri],
   );
+  const { data: onAnkh, isLoading: isLoadingAnkh } = useAnkhInteractions(uris);
   const { isMuted } = useMuteFilter();
 
   // Sync active tab whenever initialTab changes (e.g. clicking a different stat while modal is already open)
@@ -90,12 +125,26 @@ export function InteractionsModal({ target, open, onOpenChange, initialTab = 're
   );
 
   const reactions = useMemo(
-    () => (data?.reactions ?? []).filter((r) => !isMuted(r.event)),
-    [data?.reactions, isMuted],
+    () => mix([...(data?.reactions ?? []), ...(external.data ?? [])].filter((r) => !isMuted(r.event)), onAnkh.reactions),
+    [data?.reactions, external.data, onAnkh.reactions, isMuted],
+  );
+  const reposts = useMemo(() => mix(data?.reposts ?? [], onAnkh.reposts), [data?.reposts, onAnkh.reposts]);
+
+  // A quote that was posted to both networks is listed once.
+  const copies = useCopiesAmong(useMemo(() => data?.quotes.map((q) => q.event) ?? NO_EVENTS, [data?.quotes]));
+  const quotes = useMemo(() => {
+    const listed = new Set(onAnkh.quotes.map(uriOf));
+    return mix((data?.quotes ?? []).filter((q) => !listed.has(copies.get(q.eventId) ?? '')), onAnkh.quotes);
+  }, [data?.quotes, onAnkh.quotes, copies]);
+
+  const lists = { reposts, quotes, reactions, zaps: unifiedZaps };
+  // One network's list doesn't wait for the other's.
+  const isLoading = lists[activeTab].length === 0 && (
+    isLoadingNostr || (activeTab === 'zaps' ? isLoadingOnchain : isLoadingAnkh || (activeTab === 'reactions' && external.isLoading))
   );
 
-  const repostCount = data?.reposts.length ?? 0;
-  const quoteCount = data?.quotes.length ?? 0;
+  const repostCount = reposts.length;
+  const quoteCount = quotes.length;
   const reactionCount = reactions.length;
   const zapCount = unifiedZaps.length;
 
@@ -103,7 +152,8 @@ export function InteractionsModal({ target, open, onOpenChange, initialTab = 're
     { key: 'reposts', label: intl.formatMessage({ id: 'interactionsModal.tab.reposts', defaultMessage: 'Reposts' }), count: repostCount, icon: <RepostIcon className="size-4" /> },
     { key: 'quotes', label: intl.formatMessage({ id: 'interactionsModal.tab.quotes', defaultMessage: 'Quotes' }), count: quoteCount, icon: <Quote className="size-4" /> },
     { key: 'reactions', label: intl.formatMessage({ id: 'interactionsModal.tab.reactions', defaultMessage: 'Reactions' }), count: reactionCount, icon: <Heart className="size-4" /> },
-    { key: 'zaps', label: intl.formatMessage({ id: 'interactionsModal.tab.zaps', defaultMessage: 'Zaps' }), count: zapCount, icon: <Zap className="size-4" /> },
+    // Ankh has no zaps.
+    ...(event ? [{ key: 'zaps' as const, label: intl.formatMessage({ id: 'interactionsModal.tab.zaps', defaultMessage: 'Zaps' }), count: zapCount, icon: <Zap className="size-4" /> }] : []),
   ];
 
   return (
@@ -155,16 +205,16 @@ export function InteractionsModal({ target, open, onOpenChange, initialTab = 're
 
         {/* Content */}
         <div className="min-h-0 overflow-y-auto overscroll-contain sidebar:max-h-[60vh]">
-          {isLoading || (activeTab === 'zaps' && isLoadingOnchain && unifiedZaps.length === 0) ? (
+          {isLoading ? (
             <div className="divide-y divide-border-subtle">
               {Array.from({ length: 4 }).map((_, i) => (
                 <InteractionRowSkeleton key={i} />
               ))}
             </div>
           ) : activeTab === 'reposts' ? (
-            <RepostsTab reposts={data?.reposts ?? []} />
+            <RepostsTab reposts={reposts} />
           ) : activeTab === 'quotes' ? (
-            <QuotesTab quotes={data?.quotes ?? []} />
+            <QuotesTab quotes={quotes} />
           ) : activeTab === 'reactions' ? (
             <ReactionsTab reactions={reactions} />
           ) : (
@@ -177,30 +227,32 @@ export function InteractionsModal({ target, open, onOpenChange, initialTab = 're
 }
 
 /* ──── Reposts Tab ──── */
-function RepostsTab({ reposts }: { reposts: RepostEntry[] }) {
+function RepostsTab({ reposts }: { reposts: Mixed<RepostEntry>[] }) {
   if (reposts.length === 0) {
     return <EmptyState message={defineMessage({ id: 'interactionsModal.empty.reposts', defaultMessage: 'No reposts yet' })} />;
   }
 
   return (
     <div className="divide-y divide-border-subtle">
-      {reposts.map((repost, i) => (
-        <RepostRow key={`${repost.pubkey}-${i}`} entry={repost} />
+      {reposts.map((repost) => (repost.protocol === 'ankh'
+        ? <AnkhInteractionRow key={repost.record.id} record={repost.record} />
+        : <PersonRow key={repost.entry.eventId} entry={repost.entry} />
       ))}
     </div>
   );
 }
 
 /* ──── Quotes Tab ──── */
-function QuotesTab({ quotes }: { quotes: QuoteEntry[] }) {
+function QuotesTab({ quotes }: { quotes: Mixed<QuoteEntry>[] }) {
   if (quotes.length === 0) {
     return <EmptyState message={defineMessage({ id: 'interactionsModal.empty.quotes', defaultMessage: 'No quotes yet' })} />;
   }
 
   return (
     <div className="divide-y divide-border-subtle">
-      {quotes.map((quote, i) => (
-        <QuoteRow key={`${quote.pubkey}-${i}`} quote={quote} />
+      {quotes.map((quote) => (quote.protocol === 'ankh'
+        ? <AnkhInteractionRow key={quote.record.id} record={quote.record} note={quote.record.body.content as string} />
+        : <PersonRow key={quote.entry.eventId} entry={quote.entry} note={quote.entry.content} />
       ))}
     </div>
   );
@@ -210,17 +262,16 @@ function QuotesTab({ quotes }: { quotes: QuoteEntry[] }) {
 const MAX_REMOTE_EMOJI_LOOKUPS = 6;
 
 /* ──── Reactions Tab ──── */
-function ReactionsTab({ reactions }: { reactions: ReactionEntry[] }) {
+function ReactionsTab({ reactions }: { reactions: Mixed<ReactionEntry>[] }) {
   // Summary of unique emojis with counts, sorted by popularity
   const emojiSummary = useMemo(() => {
-    const counts = new Map<string, { count: number; url?: string; pubkey: string }>();
+    const counts = new Map<string, { count: number; url?: string; pubkey?: string; record?: AnkhRecord }>();
     for (const r of reactions) {
-      const existing = counts.get(r.emoji);
-      if (existing) {
-        existing.count++;
-      } else {
-        counts.set(r.emoji, { count: 1, url: r.emojiUrl, pubkey: r.pubkey });
-      }
+      const emoji = r.protocol === 'nostr' ? r.entry.emoji : asReaction(r.record)?.reactions[0];
+      if (!emoji) continue;
+      const existing = counts.get(emoji);
+      if (existing) existing.count++;
+      else counts.set(emoji, r.protocol === 'nostr' ? { count: 1, url: r.entry.emojiUrl, pubkey: r.entry.pubkey } : { count: 1, record: r.record });
     }
     return Array.from(counts.entries())
       .sort((a, b) => b[1].count - a[1].count);
@@ -231,7 +282,7 @@ function ReactionsTab({ reactions }: { reactions: ReactionEntry[] }) {
   const customEmojis = useMemo(() => {
     const seen = new Map<string, { url: string; name: string; pubkey: string }>();
     for (const [emoji, { url, pubkey }] of emojiSummary) {
-      if (url && isCustomEmoji(emoji) && !seen.has(url)) {
+      if (url && pubkey && isCustomEmoji(emoji) && !seen.has(url)) {
         seen.set(url, { url, name: emoji.slice(1, -1), pubkey });
       }
     }
@@ -247,11 +298,14 @@ function ReactionsTab({ reactions }: { reactions: ReactionEntry[] }) {
       {/* Emoji summary bar */}
       {emojiSummary.length > 1 && (
         <div className="flex items-center gap-2 px-4 py-2.5 bg-secondary/30 border-b border-border-subtle flex-wrap">
-          {emojiSummary.map(([emoji, { count, url }]) => {
+          {emojiSummary.map(([emoji, { count, url, record }]) => {
+            const onAnkh = record && asReaction(record);
             const customName = isCustomEmoji(emoji) ? emoji.slice(1, -1) : undefined;
             return (
               <span key={emoji} className="inline-flex items-center gap-1 text-sm">
-                {url && customName ? (
+                {onAnkh ? (
+                  <AnkhReactionEmoji body={onAnkh} className="inline-block h-5 w-5 object-contain" />
+                ) : url && customName ? (
                   <CustomEmojiImg name={customName} url={url} className="inline-block h-5 w-5 object-contain" />
                 ) : (
                   <span>{isRenderableReactionKey(emoji) ? emoji : JUNK_REACTION_GLYPH}</span>
@@ -283,8 +337,9 @@ function ReactionsTab({ reactions }: { reactions: ReactionEntry[] }) {
 
       {/* Flat list — each row shows the emoji badge inline */}
       <div className="divide-y divide-border-subtle">
-        {reactions.map((entry, i) => (
-          <ReactionRow key={`${entry.pubkey}-${i}`} entry={entry} />
+        {reactions.map((reaction) => (reaction.protocol === 'ankh'
+          ? <AnkhReactionRow key={reaction.record.id} record={reaction.record} />
+          : <ReactionRow key={reaction.entry.eventId} entry={reaction.entry} />
         ))}
       </div>
     </div>
@@ -335,146 +390,94 @@ function ZapsTab({ zaps }: { zaps: UnifiedZap[] }) {
 
 /* ──── Shared Row Components ──── */
 
-function RepostRow({ entry }: { entry: RepostEntry }) {
+/** Someone on Nostr who did something, as a link to the event by which they did. */
+function PersonRow({ entry, note, createdAt = entry.createdAt, aside, badge }: {
+  entry: { pubkey: string; eventId: string; createdAt: number };
+  note?: string;
+  /** `null` leaves the time out. */
+  createdAt?: number | null;
+  aside?: ReactNode;
+  badge?: ReactNode;
+}) {
   const intl = useIntl();
   const author = useAuthor(entry.pubkey);
   const metadata = author.data?.metadata;
-  const avatarShape = getAvatarShape(metadata);
   const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
   const nevent = useMemo(() => nip19.neventEncode({ id: entry.eventId, author: entry.pubkey }), [entry.eventId, entry.pubkey]);
 
   return (
-    <Link
+    <InteractionRowView
       to={`/${nevent}`}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors"
-    >
-      <Avatar shape={avatarShape} className="size-10 shrink-0">
-        <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-        <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          <AvatarInitial name={displayName} id={entry.pubkey} />
-        </AvatarFallback>
-      </Avatar>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="font-bold text-sm truncate">
-            {author.data?.event ? (
-              <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
-            ) : displayName}
-          </span>
+      avatar={(
+        <Avatar shape={getAvatarShape(metadata)} className="size-10 shrink-0">
+          <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
+          <AvatarFallback className="bg-primary/20 text-primary text-sm">
+            <AvatarInitial name={displayName} id={entry.pubkey} />
+          </AvatarFallback>
+        </Avatar>
+      )}
+      name={author.data?.event ? <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText> : displayName}
+      aside={(
+        <>
           {metadata?.nip05 && (
             <VerifiedNip05Text nip05={metadata.nip05} pubkey={entry.pubkey} className="text-xs text-muted-foreground truncate" />
           )}
-        </div>
-        <span className="text-xs text-muted-foreground">{timeAgo(entry.createdAt, intl)}</span>
-      </div>
-
-      <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-    </Link>
+          {aside}
+        </>
+      )}
+      note={note}
+      createdAt={createdAt ?? undefined}
+      badge={badge}
+    />
   );
 }
 
 function ReactionRow({ entry }: { entry: ReactionEntry }) {
-  const intl = useIntl();
-  const author = useAuthor(entry.pubkey);
-  const metadata = author.data?.metadata;
-  const avatarShape = getAvatarShape(metadata);
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const nevent = useMemo(() => nip19.neventEncode({ id: entry.eventId, author: entry.pubkey }), [entry.eventId, entry.pubkey]);
   const customName = isCustomEmoji(entry.emoji) ? entry.emoji.slice(1, -1) : undefined;
-
   return (
-    <Link
-      to={`/${nevent}`}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors"
-    >
-      <Avatar shape={avatarShape} className="size-10 shrink-0">
-        <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-        <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          <AvatarInitial name={displayName} id={entry.pubkey} />
-        </AvatarFallback>
-      </Avatar>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="font-bold text-sm truncate">
-            {author.data?.event ? (
-              <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
-            ) : displayName}
-          </span>
-          {metadata?.nip05 && (
-            <VerifiedNip05Text nip05={metadata.nip05} pubkey={entry.pubkey} className="text-xs text-muted-foreground truncate" />
+    <PersonRow
+      entry={entry}
+      badge={(
+        <ReactionBadge>
+          {entry.emojiUrl && customName ? (
+            <SenderEmojiImg pubkey={entry.pubkey} name={customName} url={entry.emojiUrl} className="inline-block h-5 w-5 object-contain" />
+          ) : (
+            <span className="text-base leading-none">
+              {isRenderableReactionKey(entry.emoji) ? entry.emoji : JUNK_REACTION_GLYPH}
+            </span>
           )}
-        </div>
-        <span className="text-xs text-muted-foreground">{timeAgo(entry.createdAt, intl)}</span>
-      </div>
-
-      {/* Reaction emoji badge */}
-      <div className="flex items-center justify-center shrink-0 bg-secondary/60 rounded-full size-8">
-        {entry.emojiUrl && customName ? (
-          <SenderEmojiImg pubkey={entry.pubkey} name={customName} url={entry.emojiUrl} className="inline-block h-5 w-5 object-contain" />
-        ) : (
-          <span className="text-base leading-none">
-            {isRenderableReactionKey(entry.emoji) ? entry.emoji : JUNK_REACTION_GLYPH}
-          </span>
-        )}
-      </div>
-
-      <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-    </Link>
+        </ReactionBadge>
+      )}
+    />
   );
 }
 
+function AnkhReactionRow({ record }: { record: AnkhRecord }) {
+  const reaction = asReaction(record);
+  return (
+    <AnkhInteractionRow
+      record={record}
+      badge={reaction && <ReactionBadge><AnkhReactionEmoji body={reaction} className="h-5 w-5 object-contain" /></ReactionBadge>}
+    />
+  );
+}
 
 function ZapRow({ zap }: { zap: UnifiedZap }) {
-  const intl = useIntl();
-  const author = useAuthor(zap.senderPubkey);
-  const metadata = author.data?.metadata;
-  const avatarShape = getAvatarShape(metadata);
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const nevent = useMemo(
-    () => nip19.neventEncode({ id: zap.linkEventId, author: zap.linkPubkey }),
-    [zap.linkEventId, zap.linkPubkey],
-  );
   const { format: formatMoney } = useFormatMoney();
-
   return (
-    <Link
-      to={`/${nevent}`}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors"
-    >
-      <Avatar shape={avatarShape} className="size-10 shrink-0">
-        <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-        <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          <AvatarInitial name={displayName} id={zap.senderPubkey} />
-        </AvatarFallback>
-      </Avatar>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="font-bold text-sm truncate">
-            {author.data?.event ? (
-              <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
-            ) : displayName}
-          </span>
-          {metadata?.nip05 && (
-            <VerifiedNip05Text nip05={metadata.nip05} pubkey={zap.senderPubkey} className="text-xs text-muted-foreground truncate" />
-          )}
-          {zap.unverified && <UnverifiedZapLabel className="ml-0" />}
+    <PersonRow
+      entry={{ pubkey: zap.senderPubkey, eventId: zap.linkEventId, createdAt: zap.createdAt }}
+      createdAt={null}
+      note={zap.message}
+      aside={zap.unverified && <UnverifiedZapLabel className="ml-0" />}
+      // Identical for Lightning + on-chain zaps by design.
+      badge={(
+        <div className="flex items-center gap-1 shrink-0 bg-amber-500/10 text-amber-500 rounded-full px-2.5 py-1">
+          <Zap className="size-3.5 fill-amber-500" />
+          <span className="text-xs font-bold tabular-nums">{formatMoney(zap.amountSats, { layout: 'compact' })}</span>
         </div>
-        {zap.message && (
-          <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{zap.message}</p>
-        )}
-      </div>
-
-      {/* Zap amount badge — identical for Lightning + on-chain zaps by design. */}
-      <div className="flex items-center gap-1 shrink-0 bg-amber-500/10 text-amber-500 rounded-full px-2.5 py-1">
-        <Zap className="size-3.5 fill-amber-500" />
-        <span className="text-xs font-bold tabular-nums">{formatMoney(zap.amountSats, { layout: 'compact' })}</span>
-      </div>
-
-      <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-    </Link>
+      )}
+    />
   );
 }
 
@@ -490,7 +493,6 @@ function mergeZaps(lightning: ZapEntry[], onchain: OnchainZapEntry[]): UnifiedZa
     amountSats: z.amountSats,
     message: z.message,
     createdAt: z.createdAt,
-    linkPubkey: z.senderPubkey,
     linkEventId: z.eventId,
     unverified: z.unverified,
   }));
@@ -501,51 +503,10 @@ function mergeZaps(lightning: ZapEntry[], onchain: OnchainZapEntry[]): UnifiedZa
     amountSats: z.amountSats,
     message: z.comment,
     createdAt: z.createdAt,
-    linkPubkey: z.senderPubkey,
     linkEventId: z.event.id,
   }));
 
   return [...lnRows, ...btcRows].sort((a, b) => b.createdAt - a.createdAt);
-}
-
-function QuoteRow({ quote }: { quote: QuoteEntry }) {
-  const intl = useIntl();
-  const author = useAuthor(quote.pubkey);
-  const metadata = author.data?.metadata;
-  const avatarShape = getAvatarShape(metadata);
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const nevent = useMemo(() => nip19.neventEncode({ id: quote.eventId, author: quote.pubkey }), [quote.eventId, quote.pubkey]);
-
-  return (
-    <Link
-      to={`/${nevent}`}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors"
-    >
-      <Avatar shape={avatarShape} className="size-10 shrink-0">
-        <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-        <AvatarFallback className="bg-primary/20 text-primary text-sm">
-          <AvatarInitial name={displayName} id={quote.pubkey} />
-        </AvatarFallback>
-      </Avatar>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="font-bold text-sm truncate">
-            {author.data?.event ? (
-              <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
-            ) : displayName}
-          </span>
-          {metadata?.nip05 && (
-            <VerifiedNip05Text nip05={metadata.nip05} pubkey={quote.pubkey} className="text-xs text-muted-foreground truncate" />
-          )}
-        </div>
-        {quote.content && (
-          <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{quote.content}</p>
-        )}
-        <span className="text-xs text-muted-foreground">{timeAgo(quote.createdAt, intl)}</span>
-      </div>
-    </Link>
-  );
 }
 
 function EmptyState({ message }: { message: MessageDescriptor }) {

@@ -15,14 +15,14 @@ export interface RepostEntry {
 }
 
 export interface ReactionEntry {
-  /** The kind 7 reaction event's ID. */
+  /** The ID of the reaction event (kind 7, or 17 to something that isn't on Nostr). */
   eventId: string;
   pubkey: string;
   emoji: string;
   /** For NIP-30 custom emojis, the image URL. */
   emojiUrl?: string;
   createdAt: number;
-  /** The kind 7 reaction event, for mute checks. */
+  /** The reaction event, for mute checks. */
   event: NostrEvent;
 }
 
@@ -47,6 +47,8 @@ export interface QuoteEntry {
   eventId: string;
   content: string;
   createdAt: number;
+  /** The quoting post, for telling whether it's a copy of one on Ankh. */
+  event: NostrEvent;
 }
 
 export interface EventInteractions {
@@ -120,6 +122,16 @@ export function extractZapMessage(event: NostrEvent): string {
   return '';
 }
 
+/** Reads a reaction (kind 7 or 17). A custom emoji without its image isn't one that can be shown. */
+export function reactionEntry(event: NostrEvent): ReactionEntry | undefined {
+  const content = event.content.trim();
+  const emoji = content === '+' || content === '' ? '👍' : content;
+  const isCustom = isCustomEmoji(emoji);
+  const emojiUrl = isCustom ? getCustomEmojiUrl(emoji, event.tags) : undefined;
+  if (isCustom && !emojiUrl) return undefined;
+  return { eventId: event.id, pubkey: event.pubkey, emoji, emojiUrl, createdAt: event.created_at, event };
+}
+
 /**
  * Fetches interaction events (reposts, quotes, reactions, zaps) for an event.
  * Zaps are limited to receipts paid to `author` and signed by one of their
@@ -184,20 +196,8 @@ export function useEventInteractions(eventId: string | undefined, author: string
             });
             break;
           case 7: {
-            const rawEmoji = e.content.trim();
-            const emoji = (rawEmoji === '+' || rawEmoji === '') ? '👍' : rawEmoji;
-            const isCustom = isCustomEmoji(emoji);
-            const emojiUrl = isCustom ? getCustomEmojiUrl(emoji, e.tags) : undefined;
-            // Skip malformed custom emoji reactions (shortcode without emoji tag)
-            if (isCustom && !emojiUrl) break;
-            reactions.push({
-              eventId: e.id,
-              pubkey: e.pubkey,
-              emoji,
-              emojiUrl,
-              createdAt: e.created_at,
-              event: e,
-            });
+            const reaction = reactionEntry(e);
+            if (reaction) reactions.push(reaction);
             break;
           }
           case 9735: {
@@ -224,6 +224,7 @@ export function useEventInteractions(eventId: string | undefined, author: string
           eventId: e.id,
           content: e.content,
           createdAt: e.created_at,
+          event: e,
         });
       }
 

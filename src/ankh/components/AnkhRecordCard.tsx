@@ -13,6 +13,7 @@ import { EmbeddedNote } from '@/components/EmbeddedNote';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ProfilePreview } from '@/components/ExternalContentHeader';
 import { RepostIcon } from '@/components/icons/RepostIcon';
+import type { InteractionTab } from '@/components/InteractionsModal';
 import { NoteCard } from '@/components/NoteCard';
 import { ReplyContext } from '@/components/ReplyContext';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -34,6 +35,7 @@ import { nostrTargetOf, type NostrTarget } from '../lib/subject';
 import { AnkhActionBar } from './AnkhActionBar';
 import { AnkhEmoji } from './AnkhEmoji';
 import { AnkhMediaGate, AnkhWarning } from './AnkhGate';
+import { AnkhInteractionsModal } from './AnkhInteractions';
 import { AnkhLabels } from './AnkhLabels';
 import { AnkhMedia } from './AnkhMedia';
 import { AnkhAvatarLink, AnkhName, AnkhPersonRow } from './AnkhPerson';
@@ -388,17 +390,24 @@ function Card({ record, reposts = [], threaded, threadedLast, threadedLineClassN
 export function AnkhFocusedRecord({ record }: { record: AnkhRecord }) {
   const intl = useIntl();
   const { reposts, reactions } = useRecordStats(record);
+  const [interactionsOpen, setInteractionsOpen] = useState(false);
+  const [tab, setTab] = useState<InteractionTab>('reposts');
+  const openInteractions = (of: InteractionTab) => {
+    setTab(of);
+    setInteractionsOpen(true);
+  };
   const count = (chunks: ReactNode) => <span className="font-bold text-foreground">{chunks}</span>;
   return (
     <article className="relative px-4 pt-3 pb-0">
       <div className="flex items-center gap-3"><AnkhAvatarLink identity={record.author} className="size-11" /><AuthorInfo record={record} /></div>
       <Body record={record} full />
       <div className="flex items-center gap-x-3 py-2 sidebar:py-2.5 mt-2 sidebar:mt-3 text-xs sidebar:text-sm text-muted-foreground">
-        {reposts > 0 && <span className="shrink-0"><FormattedMessage id="postDetail.stats.reposts" defaultMessage="{count, plural, one {<b>{formatted}</b> Repost} other {<b>{formatted}</b> Reposts}}" values={{ count: reposts, formatted: formatNumber(reposts), b: count }} /></span>}
-        {reactions > 0 && <span className="shrink-0">{count(formatNumber(reactions))} {intl.formatMessage({ id: 'postDetail.stats.likes', defaultMessage: '{count, plural, one {Like} other {Likes}}' }, { count: reactions })}</span>}
+        {reposts > 0 && <button type="button" onClick={() => openInteractions('reposts')} className="shrink-0 whitespace-nowrap hover:underline transition-colors"><FormattedMessage id="postDetail.stats.reposts" defaultMessage="{count, plural, one {<b>{formatted}</b> Repost} other {<b>{formatted}</b> Reposts}}" values={{ count: reposts, formatted: formatNumber(reposts), b: count }} /></button>}
+        {reactions > 0 && <button type="button" onClick={() => openInteractions('reactions')} className="shrink-0 whitespace-nowrap hover:underline transition-colors">{count(formatNumber(reactions))} {intl.formatMessage({ id: 'postDetail.stats.likes', defaultMessage: '{count, plural, one {Like} other {Likes}}' }, { count: reactions })}</button>}
         <span className={cn('shrink-0', (reposts > 0 || reactions > 0) && 'ml-auto')}>{formatFullDate(Math.floor(timeOf(record) / 1000), intl)}</span>
       </div>
       <AnkhActionBar record={record} className="justify-between py-1 border-t border-b border-border-subtle -mx-4 px-4 gap-0" />
+      <AnkhInteractionsModal record={record} open={interactionsOpen} onOpenChange={setInteractionsOpen} initialTab={tab} />
     </article>
   );
 }

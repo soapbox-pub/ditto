@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { recordCopiedBy } from '@/ankh/lib/copies';
 import { Batch } from '@/lib/batch';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { reactionEntry, type ReactionEntry } from '@/hooks/useEventInteractions';
 import { type ExternalContent } from '@/lib/externalContent';
 import { COMMENT_KINDS } from '@/lib/nostrEvents';
 
@@ -103,6 +104,24 @@ export function useExternalTally(identifier: string): ExternalTally {
     retry: false,
   });
   return data ?? NO_TALLY;
+}
+
+/** Who reacted on Nostr to something that isn't on it, and how: the newest of each person's, the newest first. */
+export function useExternalReactors(identifier: string | undefined) {
+  const { nostr } = useNostr();
+  return useQuery({
+    queryKey: ['external-reactors', identifier ?? ''],
+    queryFn: async ({ signal }): Promise<ReactionEntry[]> => {
+      const events = await nostr.query([{ kinds: [17], '#i': [identifier!], limit: TALLY_LIMIT }], { signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) });
+      const newest = new Map<string, NostrEvent>();
+      for (const event of [...events].sort((a, b) => b.created_at - a.created_at)) {
+        if (event.content.trim() !== '-' && !newest.has(event.pubkey)) newest.set(event.pubkey, event);
+      }
+      return [...newest.values()].flatMap((event) => reactionEntry(event) ?? []);
+    },
+    enabled: !!identifier,
+    retry: false,
+  });
 }
 
 /** Counts what the user just did, before relays do. */
