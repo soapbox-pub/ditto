@@ -244,8 +244,9 @@ function quote(p: Parts, record: AnkhRecord, text: TextBody, about: About | unde
   const title = page?.title ?? about?.title;
   const words = page?.summary ?? about?.text;
   p.fallback = title ?? words;
-  // The post's own files come first.
-  if (!text.media?.some(({ variant }) => variant === 'image' || variant === 'video')) p.image = safeUrl(page?.image?.url) ?? about?.image;
+  // A web page's picture stands for a post that links it, unless it has its own. Another
+  // post's doesn't: under this author's name, it would look like theirs.
+  if (safeUrl(uri) && !text.media?.some(({ variant }) => variant === 'image' || variant === 'video')) p.image = safeUrl(page?.image?.url);
   p.extra = `<blockquote>\n${words ? paragraph(escape(clamp(words, 500))) : ''}${paragraph(link(uri, title ?? uri))}</blockquote>\n`;
 }
 
