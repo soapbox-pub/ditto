@@ -3,6 +3,7 @@ import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 
 import { parseAuthorEvent } from '@/hooks/useAuthor';
 import { feedItemKey, isReactionKind, isRepostKind, parseRepostContent, type FeedItem } from '@/lib/feedUtils';
+import { removeRepliesFromThreads } from '@/lib/insertReply';
 import { COMMENT_KINDS, getParentEventId, isReplyEvent } from '@/lib/nostrEvents';
 import { addPendingStat, undoPendingStat, type StatField } from '@/lib/pendingStats';
 import { holdScrollAnchor } from '@/lib/scrollAnchor';
@@ -135,6 +136,7 @@ function syncDeletion(queryClient: QueryClient, deletion: NostrEvent, deleted: N
   removeFromEventFeeds(queryClient, (event, queryKey) =>
     isDeleted(event) || (queryKey[0] === 'profile-likes-infinite' && queryKey[1] === deletion.pubkey && unliked.has(event.id)),
   );
+  removeRepliesFromThreads(queryClient, isDeleted);
   markFeedsStale(queryClient);
 }
 
