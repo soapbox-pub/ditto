@@ -2,7 +2,10 @@
 /**
  * Copies the Ankh protocol's reference implementation into `vendor/ankh`.
  *
- *   npm run ankh:vendor -- ../ankh-protocol
+ *   npm run ankh:vendor              # the latest commit
+ *   npm run ankh:vendor -- <commit>  # or a commit, branch or tag
+ *
+ * It's fetched from Ankh's public repository, so no checkout of it is needed.
  *
  * Ankh is a draft: kinds and wire formats still change, so the copy is taken
  * whole, never edited, and says which commit it is. Its dependencies come from
@@ -14,11 +17,21 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const from = path.resolve(process.argv[2] ?? '../ankh-protocol');
+const REPOSITORY = 'https://github.com/ankh-protocol/ankh.git';
+const revision = process.argv[2] ?? 'HEAD';
+
+const temporary = mkdtempSync(path.join(tmpdir(), 'ankh-vendor-'));
+process.on('exit', () => rmSync(temporary, { recursive: true, force: true }));
+const from = path.join(temporary, 'ankh');
 const to = path.resolve(import.meta.dirname, '../vendor/ankh');
 
 const git = (...args) => execFileSync('git', ['-C', from, ...args], { encoding: 'utf8' }).trim();
-if (git('status', '--porcelain', '--', 'ref')) throw new Error(`${from}/ref has uncommitted changes`);
+mkdirSync(from);
+git('init', '--quiet');
+git('fetch', '--quiet', '--depth=1', REPOSITORY, revision);
+git('checkout', '--quiet', '--detach', 'FETCH_HEAD');
+// For its compiler and the types its sources need.
+execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: path.join(from, 'ref'), stdio: 'inherit' });
 
 const upstream = JSON.parse(readFileSync(path.join(from, 'ref/package.json'), 'utf8'));
 
@@ -34,21 +47,17 @@ cpSync(path.join(from, 'ref/src'), path.join(to, 'src'), {
 // Upstream is checked under stricter options than Ditto's, so its types come
 // from declarations made by its own compiler. Bundlers take the sources. Its
 // own config has its tests and scripts too, so this one names only the sources.
-const temporary = mkdtempSync(path.join(tmpdir(), 'ankh-vendor-'));
-try {
-  writeFileSync(path.join(temporary, 'tsconfig.json'), JSON.stringify({
-    extends: path.join(from, 'ref/tsconfig.json'),
-    compilerOptions: {
-      noEmit: false, declaration: true, emitDeclarationOnly: true, resolveJsonModule: true,
-      typeRoots: [path.join(from, 'ref/node_modules/@types')],
-      rootDir: path.join(from, 'ref'), outDir: path.join(to, 'types'),
-    },
-    include: [path.join(from, 'ref/src')],
-  }));
-  execFileSync(path.join(from, 'ref/node_modules/.bin/tsc'), ['-p', temporary], { stdio: 'inherit' });
-} finally {
-  rmSync(temporary, { recursive: true, force: true });
-}
+const config = path.join(temporary, 'tsconfig.json');
+writeFileSync(config, JSON.stringify({
+  extends: path.join(from, 'ref/tsconfig.json'),
+  compilerOptions: {
+    noEmit: false, declaration: true, emitDeclarationOnly: true, resolveJsonModule: true,
+    typeRoots: [path.join(from, 'ref/node_modules/@types')],
+    rootDir: path.join(from, 'ref'), outDir: path.join(to, 'types'),
+  },
+  include: [path.join(from, 'ref/src')],
+}));
+execFileSync(path.join(from, 'ref/node_modules/.bin/tsc'), ['-p', config], { stdio: 'inherit' });
 for (const name of LEFT_OUT) {
   rmSync(path.join(to, 'types/src', name), { recursive: true, force: true });
   rmSync(path.join(to, 'types/src', name + '.d.ts'), { force: true });
@@ -71,9 +80,9 @@ writeFileSync(path.join(to, 'package.json'), `${JSON.stringify({
 }, null, 2)}\n`);
 writeFileSync(path.join(to, 'README.md'), `# Ankh reference implementation
 
-Vendored, unedited, from the Ankh protocol's \`ref/\` at commit
+Vendored, unedited, from \`ref/\` of the [Ankh protocol](https://github.com/ankh-protocol/ankh) at commit
 \`${git('rev-parse', 'HEAD')}\`.
 
-To update it: \`npm run ankh:vendor -- <path to ankh-protocol> && npm install\`.
+To update it: \`npm run ankh:vendor && npm install\`.
 `);
 console.log(`vendor/ankh is now ${git('rev-parse', '--short', 'HEAD')}`);
