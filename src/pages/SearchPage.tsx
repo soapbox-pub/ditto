@@ -501,8 +501,10 @@ export function SearchPage() {
     staleTime: 60_000,
     // Keep the previously-built items visible while the next batch resolves.
     // Without this, the queryKey changing (on every streamed event / page) resets
-    // data to [] until buildFeedItems resolves, flashing the empty state.
-    placeholderData: (prev) => prev,
+    // data to [] until buildFeedItems resolves, flashing the empty state. With
+    // no posts left, as when the last one's author was muted, nothing would
+    // ever replace them.
+    placeholderData: (prev) => (posts.length > 0 ? prev : undefined),
   });
 
   // Fold likely-spam floods, the same display heuristic the thread view uses.
