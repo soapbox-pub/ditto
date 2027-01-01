@@ -30,7 +30,7 @@ const ankhSection: SettingsSection = {
   description: MAIN_PROTOCOL === 'ankh'
     ? defineMessage({ id: 'settings.sections.ankh.description', defaultMessage: 'Your Ankh profile, secret, and relays' })
     : defineMessage({ id: 'settings.sections.ankh.experiment', defaultMessage: 'An experimental network that you can be on as well' }),
-  illustration: '/profile-intro.png',
+  illustration: '/ankh-intro.png',
   path: '/settings/ankh',
 };
 
@@ -73,6 +73,7 @@ const settingsSections: SettingsSection[] = [
     path: '/settings/network',
     requiresAuth: true,
   },
+  ...(MAIN_PROTOCOL === 'ankh' ? [] : [ankhSection]),
   {
     id: 'data',
     label: defineMessage({ id: 'settings.sections.data.label', defaultMessage: 'Import & Export' }),
@@ -89,7 +90,6 @@ const settingsSections: SettingsSection[] = [
     path: '/settings/notifications',
     requiresAuth: true,
   },
-  ...(MAIN_PROTOCOL === 'ankh' ? [] : [ankhSection]),
   {
     id: 'advanced',
     label: defineMessage({ id: 'settings.sections.advanced.label', defaultMessage: 'Advanced' }),

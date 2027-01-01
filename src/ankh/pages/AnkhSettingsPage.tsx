@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link, useLocation } from 'react-router-dom';
 
+import { IntroImage } from '@/components/IntroImage';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,15 +60,20 @@ function OnAnkhToo() {
   const { copies, setCopies, isUnlinked, relink, isRelinking } = useAnkhCopying();
   return (
     <section className="space-y-3 px-4 py-5 border-b border-border-subtle">
-      <label className="flex items-center justify-between gap-4">
-        <span className="flex flex-wrap items-center gap-2"><span className="font-bold text-lg"><FormattedMessage id="ankh.join.title" defaultMessage="Be on Ankh too" /></span><AnkhExperiment /></span>
-        <Switch checked={!!me} onCheckedChange={(on) => (on ? offerAnkh() : me && void leaveAnkh(me))} />
-      </label>
-      <p className="text-sm text-muted-foreground">
-        {me
-          ? <FormattedMessage id="ankh.settings.turnOff" defaultMessage="Turning this off logs you out of Ankh here, and leaves what's there." />
-          : <FormattedMessage id="ankh.join.description" defaultMessage="Ankh is a new network we're building, with accounts made to withstand quantum computers. Your posts go there as well, and Nostr stays as it is." />}
-      </p>
+      <div className="flex items-center gap-4">
+        <IntroImage src="/ankh-intro.png" size="w-28" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <label className="flex items-center justify-between gap-4">
+            <span className="flex flex-wrap items-center gap-2"><span className="font-bold text-lg"><FormattedMessage id="ankh.join.title" defaultMessage="Be on Ankh too" /></span><AnkhExperiment /></span>
+            <Switch checked={!!me} onCheckedChange={(on) => (on ? offerAnkh() : me && void leaveAnkh(me))} />
+          </label>
+          <p className="text-sm text-muted-foreground">
+            {me
+              ? <FormattedMessage id="ankh.settings.turnOff" defaultMessage="Turning this off logs you out of Ankh here, and leaves what's there." />
+              : <FormattedMessage id="ankh.join.description" defaultMessage="Ankh is a new network we're building, with accounts made to withstand quantum computers. Your posts go there as well, and Nostr stays as it is." />}
+          </p>
+        </div>
+      </div>
       {copies !== undefined && <PostToBoth isOn={copies} onChange={setCopies} />}
       {isUnlinked && (
         <div className="inset-well flex items-center gap-3 p-3">
