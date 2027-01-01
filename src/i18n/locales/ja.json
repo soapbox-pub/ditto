@@ -146,6 +146,8 @@
   "ankh.join.secret": "Ankhアカウントのシークレットコードを保存してください。別の端末でログインするときに必要で、誰にもリセットできません。Nostrアカウントはこれがなくても使えます。",
   "ankh.join.title": "Ankhも使う",
   "ankh.join.use": "これを使う",
+  "ankh.json.address": "Ankhアドレス",
+  "ankh.json.record": "レコードのJSON",
   "ankh.kinds.copyId": "IDをコピー",
   "ankh.kinds.definedBy": "定義元",
   "ankh.kinds.definition": "定義",

@@ -146,6 +146,8 @@
   "ankh.join.secret": "Sichere den geheimen Code deines Ankh-Kontos. Du brauchst ihn, um dich auf einem anderen Gerät anzumelden, und niemand kann ihn zurücksetzen. Dein Nostr-Konto funktioniert auch ohne ihn.",
   "ankh.join.title": "Auch auf Ankh sein",
   "ankh.join.use": "Dieses nehmen",
+  "ankh.json.address": "Ankh-Adresse",
+  "ankh.json.record": "Record-JSON",
   "ankh.kinds.copyId": "ID kopieren",
   "ankh.kinds.definedBy": "Definiert von",
   "ankh.kinds.definition": "Definition",

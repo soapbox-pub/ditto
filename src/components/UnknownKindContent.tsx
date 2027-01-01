@@ -3,7 +3,7 @@ import { ChevronDown, Star } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import { CopyButton } from '@/components/EventJsonDialog';
+import { CopyButton } from '@/components/CopyButton';
 import { Button } from '@/components/ui/button';
 import {
   Collapsible,

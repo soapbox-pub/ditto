@@ -16,7 +16,6 @@ import { ProfileTabBar, type ProfileTabItem } from '@/components/ProfileTabBar';
 import { OwnProfileTheme, VisitedProfileTheme } from '@/components/ProfileTheme';
 import { StatusBubble } from '@/components/UserStatus';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { useAppContext } from '@/hooks/useAppContext';
@@ -28,6 +27,7 @@ import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { toast } from '@/hooks/useToast';
 import { canShare, shareOrCopy } from '@/lib/share';
 
+import { AnkhJsonDialog } from '../components/AnkhJsonDialog';
 import { AnkhReportDialog } from '../components/AnkhReportDialog';
 import { AnkhFeedList } from '../components/AnkhFeedList';
 import { AnkhLabels } from '../components/AnkhLabels';
@@ -320,12 +320,7 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
           <MenuCloseButton onClick={() => setOpen(undefined)}><FormattedMessage id="note.moreMenu.close" defaultMessage="Close" /></MenuCloseButton>
         </AdaptiveDialogContent>
       </AdaptiveDialog>
-      <Dialog open={open === 'json'} onOpenChange={() => setOpen(undefined)}>
-        <DialogContent className="max-w-2xl">
-          <DialogTitle><FormattedMessage id="ankh.menu.record" defaultMessage="Ankh record" /></DialogTitle>
-          <pre className="inset-well max-h-[60dvh] overflow-auto p-3 text-xs whitespace-pre-wrap break-all">{JSON.stringify(record, null, 2)}</pre>
-        </DialogContent>
-      </Dialog>
+      {record && <AnkhJsonDialog record={record} open={open === 'json'} onOpenChange={() => setOpen(undefined)} />}
       {picture && opened && <AnkhPictureLightbox picture={opened} filename={picture} onClose={() => setPicture(undefined)} />}
       {open === 'report' && <AnkhReportDialog subject={identity} isPerson open onOpenChange={() => setOpen(undefined)} />}
     </main>

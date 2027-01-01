@@ -5,15 +5,13 @@ import { isAddressable, uriOf, type AnkhRecord } from '@ankh-protocol/ankh/recor
 import { AtSign, Bell, BellOff, Copy, FileJson, Flag, Link, Pencil, Share2, StickyNote, Trash2, VolumeX } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { MenuAdvanced, MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { DeletePostDialogView } from '@/components/DeletePostDialog';
-import { CopyButton } from '@/components/EventJsonDialog';
 import { MountOnOpen } from '@/components/MountOnOpen';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { toast } from '@/hooks/useToast';
 import { impactLight } from '@/lib/haptics';
@@ -23,9 +21,9 @@ import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useMutingPerson, useMutingThread } from '../hooks/useMuting';
 import { useNostrCopying } from '../hooks/useNostrAccount';
-import { kindPath } from '../kinds/registry';
 import { asComment, asText } from '../lib/bodies';
 import { ankhLink, ankhPath } from '../lib/paths';
+import { AnkhJsonDialog } from './AnkhJsonDialog';
 import { useAnkhName } from './AnkhPerson';
 import { AnkhQuote } from './AnkhRecordCard';
 import { AnkhReportDialog } from './AnkhReportDialog';
@@ -78,8 +76,6 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
   const path = ankhPath(uri)!;
   const [person, thread] = [useMutingPerson(record.author), useMutingThread(asComment(record)?.ancestors[0] ?? uri)];
   const mine = me === record.author;
-  const json = JSON.stringify(record, null, 2);
-  const aboutKind = kindPath(record.kind);
   const close = () => onOpenChange(false);
 
   // What the menu opened hands back to it when it's dismissed, unless it did its job.
@@ -227,18 +223,7 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
       <ReplyComposeModal open={opened === 'mention'} onOpenChange={back} onSuccess={markDone} mention={record.author} title={intl.formatMessage({ id: 'note.moreMenu.mentionComposeTitle', defaultMessage: 'New post' })} />
       {mine && <ReplyComposeModal open={opened === 'edit'} onOpenChange={back} onSuccess={markDone} edit={record} />}
 
-      <Dialog open={opened === 'json'} onOpenChange={back}>
-        <DialogContent className="max-w-2xl rounded-2xl" onClick={(e) => e.stopPropagation()}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FormattedMessage id="ankh.menu.record" defaultMessage="Ankh record" />
-              <CopyButton text={json} label="JSON" />
-            </DialogTitle>
-          </DialogHeader>
-          <pre className="inset-well max-h-[60dvh] overflow-auto rounded-lg p-3 text-xs whitespace-pre-wrap break-all">{json}</pre>
-          {aboutKind && <RouterLink to={aboutKind} className="justify-self-start text-sm text-primary hover:underline"><FormattedMessage id="ankh.menu.aboutKind" defaultMessage="About this kind of record" /></RouterLink>}
-        </DialogContent>
-      </Dialog>
+      <AnkhJsonDialog record={record} open={opened === 'json'} onOpenChange={back} />
 
       <DeletePostDialogView
         open={opened === 'delete'}
