@@ -634,7 +634,7 @@ const ops: Ops = {
         const from = await where();
         if (tried.has(from)) continue;
         tried.add(from);
-        if (!from.startsWith('https://')) fail('invalid', 'Files are fetched over https');
+        if (!isRelayForAll(new URL('/', from).href)) fail('invalid', 'Files are fetched over https');
         const res = await fetch(from, { signal: AbortSignal.timeout(60_000), referrerPolicy: 'no-referrer', credentials: 'omit' });
         if (!res.ok) fail('unavailable', `The file's server answered ${res.status}`);
         const bytes = await readAtMost(res, sent);
