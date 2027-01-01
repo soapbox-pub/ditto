@@ -6,8 +6,6 @@ import { formatLink, parseAddress, parseLink, parseRecordUri } from '@ankh-proto
 import { isIdentity } from '@ankh-protocol/ankh/algs';
 
 const ROOT = '/';
-/** Where these pages were at first. Links to them there have been posted, so they redirect. */
-const OLD_ROOT = '/ankh/';
 const SCHEME = 'ankh:';
 
 /** What an Ankh page is of: a person by their DID, or a record by its URI. */
@@ -35,12 +33,6 @@ export const personPath = (identity: string): string => ROOT + identity;
 
 /** Is a path's first segment a DID, so that the page is Ankh's? */
 export const isDidSegment = (segment: string): boolean => segment.startsWith('did:');
-
-/** Where a page of the old paths, under `/ankh/`, is now. Undefined for any other path. */
-export function movedAnkhPath(pathname: string): string | undefined {
-  const rest = pathname.startsWith(OLD_ROOT) ? pathname.slice(OLD_ROOT.length) : '';
-  return isDidSegment(rest) ? ROOT + rest : undefined;
-}
 
 /** What the page at a path is of, and the relays its address names. */
 export function readAnkhPath(pathname: string, search: string): { target: AnkhTarget; relays: string[] } | undefined {

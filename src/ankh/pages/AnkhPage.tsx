@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Navigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
 import { PageHeader } from '@/components/PageHeader';
@@ -21,7 +21,7 @@ import { useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhArrivals, useAnkhFeed } from '../hooks/useAnkhFeed';
 import { useMyAnkhFollows } from '../hooks/useAnkhFollows';
 import { feedFilter } from '../lib/feedFilters';
-import { movedAnkhPath, readAnkhPath } from '../lib/paths';
+import { readAnkhPath } from '../lib/paths';
 import { AnkhPersonPage } from './AnkhPersonPage';
 import { AnkhThreadPage } from './AnkhThreadPage';
 
@@ -61,11 +61,9 @@ function AnkhFeedPage() {
 }
 
 export function AnkhPage() {
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search } = useLocation();
   const found = useMemo(() => readAnkhPath(pathname, search), [pathname, search]);
   if (/^\/ankh\/?$/.test(pathname)) return <AnkhFeedPage />;
-  const moved = movedAnkhPath(pathname);
-  if (moved) return <Navigate to={{ pathname: moved, search, hash }} replace />;
   if (!found) return <NotFound />;
   const { target, relays } = found;
   return target.type === 'person'

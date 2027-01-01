@@ -71,8 +71,8 @@ export default {
   routes: [
     String.raw`/:id((?:@|%40)?n(?:pub|profile|ote|event|addr)1[02-9ac-hj-np-z]+){/}?`,
     String.raw`/:name((?:@|%40)?[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+){/}?`,
-    // Someone on Ankh, or a record of theirs, where such pages are and where they were.
-    String.raw`{/ankh}?/:did(did(?::|%3[Aa])key(?::|%3[Aa])[\w-]+){/:rest(.*)}?`,
+    // Someone on Ankh, or a record of theirs.
+    String.raw`/:did(did(?::|%3[Aa])key(?::|%3[Aa])[\w-]+){/:rest(.*)}?`,
   ],
 
   async preview(request: Request, { nostr, signal }: Context): Promise<Preview | null> {
@@ -80,7 +80,7 @@ export default {
     const config = dittoConfig();
     const appName = typeof config.appName === 'string' && config.appName ? config.appName : 'Ditto';
 
-    if (/^\/(?:ankh\/)?did(?::|%3a)/i.test(url.pathname)) {
+    if (/^\/did(?::|%3a)/i.test(url.pathname)) {
       const { ankhPreview } = await import('@/ankh/npanel/preview');
       return ankhPreview(url, { appName, relays: config.ankhRelays, nostr, signal });
     }

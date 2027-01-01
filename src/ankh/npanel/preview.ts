@@ -24,7 +24,7 @@ import { type Ask, askRelay, Reader } from '../engine/relays';
 import type { AnkhQuery } from '../engine/types';
 import { ARTICLE_KIND, PROFILE_THEME_KIND } from '../kinds/definitions';
 import { asProfileTheme, type ProfileThemeBody, timeOf } from '../lib/bodies';
-import { ankhPath, movedAnkhPath, personPath, readAnkhPath, targetOf } from '../lib/paths';
+import { ankhPath, personPath, readAnkhPath, targetOf } from '../lib/paths';
 import { DITTO_ANKH_RELAYS, isRelayForAll } from '../lib/relayUrls';
 import { nostrTargetOf } from '../lib/subject';
 import { isOfPerson, readPerson, readRecord, type Subject, subjectUri } from './records';
@@ -50,8 +50,8 @@ const MAX_HOMES = 2;
 
 export async function ankhPreview(url: URL, { appName, relays: configured, nostr, signal }: Context): Promise<Preview | null> {
   // A crawler may have encoded the colons of a DID. A slot stays as it is.
-  const pathname = url.pathname.replace(/^(?:\/ankh)?\/[^/]+/, decodeURIComponent);
-  const found = readAnkhPath((movedAnkhPath(pathname) ?? pathname).replace(/^(\/[^/]+)\/$/, '$1'), '');
+  const pathname = url.pathname.replace(/^\/[^/]+/, decodeURIComponent);
+  const found = readAnkhPath(pathname.replace(/^(\/[^/]+)\/$/, '$1'), '');
   if (!found) return null;
   const { target } = found;
   const identity = target.type === 'person' ? target.identity : target.author;

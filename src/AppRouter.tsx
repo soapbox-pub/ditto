@@ -196,10 +196,10 @@ export function AppRouter() {
         />
         <Route path="/settings/magic" element={<MagicSettingsPage />} />
         <Route path="/settings/ankh" element={<AnkhSettingsPage />} />
-        {/* What's only about Ankh, and the old paths of its people and records, which are at the root now, below. */}
+        {/* What's only about Ankh. Its people and records are at the root, below. */}
         <Route path="/ankh/kinds" element={<AnkhKindsPage />} />
         <Route path="/ankh/kinds/:name" element={<AnkhKindPage />} />
-        <Route path="/ankh/*" element={<AnkhPage />} />
+        <Route path="/ankh" element={<AnkhPage />} />
         <Route path="/settings/network" element={<NetworkSettingsPage />} />
         <Route path="/settings/data" element={<DataSettingsPage />} />
         <Route path="/lists" element={<UserListsPage />} />
