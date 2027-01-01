@@ -1,10 +1,8 @@
-import { profileName } from '@/lib/getDisplayName';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { useAppContext } from '@/hooks/useAppContext';
 import {
   SlidersHorizontal,
   Search as SearchIcon,
-  UserRoundCheck,
   User,
   RotateCcw,
   BookmarkPlus,
@@ -17,7 +15,7 @@ import {
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useInView } from '@/hooks/useInView';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
 import { BlockedSearchNotice } from '@/components/BlockedSearchNotice';
@@ -25,10 +23,6 @@ import { NoteCard } from '@/components/NoteCard';
 import { containsBlockedTerm } from '@/lib/blockedTerms';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { NewPostsPill } from '@/components/NewPostsPill';
-import { AvatarInitial } from '@/components/AvatarInitial';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { getAvatarShape } from '@/lib/avatarShape';
-import { parseProfileImeta } from '@/lib/profileImeta';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -37,15 +31,14 @@ import { HelpTip } from '@/components/HelpTip';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { EmojifiedText } from '@/components/CustomEmoji';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { buildKindOptions } from '@/lib/feedFilterUtils';
 import { KindPicker, AuthorChip, AuthorFilterDropdown } from '@/components/SavedFeedFiltersEditor';
 import { useSearchProfiles } from '@/hooks/useSearchProfiles';
-import { useAuthor } from '@/hooks/useAuthor';
 import { MAIN_PROTOCOL } from '@/ankh/accounts';
 import { AnkhFeedRow } from '@/ankh/components/AnkhFeedRow';
 import { AnkhPersonRow } from '@/ankh/components/AnkhPerson';
+import { PersonRow, PersonRowSkeleton } from '@/components/PersonRow';
 import { useAnkhUser } from '@/ankh/hooks/useAnkh';
 import { useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
 import { useMyAnkhFollows } from '@/ankh/hooks/useAnkhFollows';
@@ -65,7 +58,6 @@ import { useFollowPacks } from '@/hooks/useFollowPacks';
 
 import { ListPackPicker } from '@/components/SavedFeedFiltersEditor';
 
-import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
 import { TabButton } from '@/components/TabButton';
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
@@ -76,7 +68,6 @@ import { PageHeader } from '@/components/PageHeader';
 import { DittoLogo } from '@/components/DittoLogo';
 import { buildFeedItems, dedupeFeedItems, feedItemKey, type FeedItem } from '@/lib/feedUtils';
 import { LazyFeedItem } from '@/components/LazyFeedItem';
-import * as nip19 from '@/lib/nip19';
 
 type TabType = 'posts' | 'accounts';
 
@@ -591,7 +582,7 @@ export function SearchPage() {
     }
   }, [postsInView, mixedHasMore, isFetchingMixed, fetchMixed, mixedPages, activeTab]);
 
-  const ankhRows = ankhPeople.map((identity) => <AnkhPersonRow key={identity} identity={identity} />);
+  const ankhRows = ankhPeople.map((identity) => <AnkhPersonRow key={identity} identity={identity} isFollowed={ankhFollows.includes(identity)} />);
 
   return (
     <main className="flex-1 min-w-0">
@@ -1019,7 +1010,7 @@ export function SearchPage() {
                   <div className="divide-y divide-border">
                     {MAIN_PROTOCOL === 'ankh' && ankhRows}
                     {profiles?.map((profile) => (
-                      <AccountItem key={profile.pubkey} profile={profile} isFollowed={followedPubkeys.has(profile.pubkey)} />
+                      <PersonRow key={profile.pubkey} pubkey={profile.pubkey} profile={profile} isFollowed={followedPubkeys.has(profile.pubkey)} />
                     ))}
                     {MAIN_PROTOCOL !== 'ankh' && ankhRows}
                   </div>
@@ -1038,55 +1029,6 @@ export function SearchPage() {
 }
 
 /* ── Shared sub-components ── */
-
-function AccountItem({ profile, isFollowed }: { profile: { pubkey: string; metadata: Record<string, unknown>; event?: { tags: string[][] } }; isFollowed: boolean }) {
-  const intl = useIntl();
-  const npub = useMemo(() => nip19.npubEncode(profile.pubkey), [profile.pubkey]);
-  const metadata = profile.metadata as { name?: string; display_name?: string; nip05?: string; picture?: string; about?: string; bot?: boolean };
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const profileAvatarShape = getAvatarShape(metadata);
-  const tags = profile.event?.tags ?? [];
-
-  return (
-    <Link
-      to={`/${npub}`}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors"
-    >
-      <div className="relative shrink-0">
-        <Avatar shape={profileAvatarShape} className="size-11">
-          <AvatarImage src={metadata?.picture} imeta={parseProfileImeta(tags, metadata)?.picture} alt={displayName} />
-          <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            <AvatarInitial name={displayName} id={profile.pubkey} />
-          </AvatarFallback>
-        </Avatar>
-        {isFollowed && (
-          <span
-            className="absolute -bottom-0.5 -right-0.5 size-[18px] rounded-full bg-primary flex items-center justify-center ring-2 ring-background"
-            title={intl.formatMessage({ id: 'search.following', defaultMessage: 'Following' })}
-          >
-            <UserRoundCheck className="size-2.5 text-primary-foreground" strokeWidth={3} />
-          </span>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <p className="font-bold text-[15px] truncate">
-            <EmojifiedText tags={tags}>{displayName}</EmojifiedText>
-          </p>
-          {metadata?.bot && <span className="text-xs" title={intl.formatMessage({ id: 'profileHoverCard.botAccount', defaultMessage: 'Bot account' })}>🤖</span>}
-        </div>
-        {metadata?.nip05 && (
-          <VerifiedNip05Text nip05={metadata.nip05} pubkey={profile.pubkey} className="text-sm text-muted-foreground truncate block" />
-        )}
-        {metadata?.about && (
-          <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
-            <EmojifiedText tags={tags}>{metadata.about}</EmojifiedText>
-          </p>
-        )}
-      </div>
-    </Link>
-  );
-}
 
 const FOLLOWS_PAGE_SIZE = 30;
 
@@ -1112,7 +1054,7 @@ function FollowsList() {
   return (
     <div className="divide-y divide-border">
       {visiblePubkeys.map((pubkey) => (
-        <FollowItem key={pubkey} pubkey={pubkey} />
+        <PersonRow key={pubkey} pubkey={pubkey} isFollowed />
       ))}
       {hasMore && (
         <div ref={sentinelRef} className="divide-y divide-border">
@@ -1122,58 +1064,6 @@ function FollowsList() {
         </div>
       )}
     </div>
-  );
-}
-
-function FollowItem({ pubkey }: { pubkey: string }) {
-  const intl = useIntl();
-  const author = useAuthor(pubkey);
-  const metadata = author.data?.metadata;
-  const avatarShape = getAvatarShape(metadata);
-  const npub = useMemo(() => nip19.npubEncode(pubkey), [pubkey]);
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const tags = author.data?.event?.tags ?? [];
-
-  if (author.isLoading) {
-    return <AccountSkeleton />;
-  }
-
-  return (
-    <Link
-      to={`/${npub}`}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors"
-    >
-      <div className="relative shrink-0">
-        <Avatar shape={avatarShape} className="size-11">
-          <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-          <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            <AvatarInitial name={displayName} id={pubkey} />
-          </AvatarFallback>
-        </Avatar>
-        <span
-          className="absolute -bottom-0.5 -right-0.5 size-[18px] rounded-full bg-primary flex items-center justify-center ring-2 ring-background"
-          title={intl.formatMessage({ id: 'search.following', defaultMessage: 'Following' })}
-        >
-          <UserRoundCheck className="size-2.5 text-primary-foreground" strokeWidth={3} />
-        </span>
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <p className="font-bold text-[15px] truncate">
-            <EmojifiedText tags={tags}>{displayName}</EmojifiedText>
-          </p>
-          {metadata?.bot && <span className="text-xs" title={intl.formatMessage({ id: 'profileHoverCard.botAccount', defaultMessage: 'Bot account' })}>🤖</span>}
-        </div>
-        {metadata?.nip05 && (
-          <VerifiedNip05Text nip05={metadata.nip05} pubkey={pubkey} className="text-sm text-muted-foreground truncate block" />
-        )}
-        {metadata?.about && (
-          <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
-            <EmojifiedText tags={tags}>{metadata.about}</EmojifiedText>
-          </p>
-        )}
-      </div>
-    </Link>
   );
 }
 
@@ -1295,15 +1185,7 @@ function PostSkeleton() {
 }
 
 function AccountSkeleton() {
-  return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <Skeleton className="size-11 rounded-full shrink-0" />
-      <div className="flex-1 space-y-1.5">
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-3 w-36" />
-      </div>
-    </div>
-  );
+  return <div className="flex items-center gap-3 px-4 py-3"><PersonRowSkeleton /></div>;
 }
 
 /**

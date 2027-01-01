@@ -1,7 +1,6 @@
 import { FOLLOW_KIND } from '@ankh-protocol/ankh/kinds';
 import { useQuery } from '@tanstack/react-query';
 import { Copy, FileJson, Flag, Link2, MapPin, MoreHorizontal, Share2, VolumeX } from 'lucide-react';
-import * as nip19 from '@/lib/nip19';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl, type IntlShape } from 'react-intl';
 import { Link } from 'react-router-dom';
@@ -9,19 +8,16 @@ import { Link } from 'react-router-dom';
 import { MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
-import { EmojifiedText } from '@/components/CustomEmoji';
-import { FollowButton } from '@/components/FollowButton';
 import { NoTabsEmptyState } from '@/components/NoTabsEmptyState';
+import { PeopleDialogView } from '@/components/PeopleDialog';
+import { PersonRow } from '@/components/PersonRow';
 import { ProfileTabBar, type ProfileTabItem } from '@/components/ProfileTabBar';
 import { OwnProfileTheme, VisitedProfileTheme } from '@/components/ProfileTheme';
 import { StatusBubble } from '@/components/UserStatus';
-import { AvatarInitial } from '@/components/AvatarInitial';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
-import { useAuthor } from '@/hooks/useAuthor';
 import { useAppContext } from '@/hooks/useAppContext';
 import { useFeedSettings } from '@/hooks/useFeedSettings';
 import { usePaintedProfileTheme } from '@/hooks/usePaintedProfileTheme';
@@ -29,8 +25,6 @@ import { useProfileTab } from '@/hooks/useProfileTab';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { toast } from '@/hooks/useToast';
-import { getAvatarShape } from '@/lib/avatarShape';
-import { profileName } from '@/lib/getDisplayName';
 import { canShare, shareOrCopy } from '@/lib/share';
 
 import { AnkhReportDialog } from '../components/AnkhReportDialog';
@@ -73,28 +67,9 @@ function useFollowers(identity: string) {
   return { where, relays, count: count.data ?? 0 };
 }
 
-/** Someone on Nostr in a list, as `AnkhPersonRow` is for someone on Ankh. */
-function NostrPersonRow({ pubkey, onSelect }: { pubkey: string; onSelect: () => void }) {
-  const intl = useIntl();
-  const { data } = useAuthor(pubkey);
-  const name = profileName(data?.metadata) ?? intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  return (
-    <Link to={`/${nip19.npubEncode(pubkey)}`} onClick={onSelect} className="flex items-center gap-3 px-4 py-3 border-b border-border-subtle hover:bg-secondary/30 transition-colors focus-visible:outline-none focus-visible:bg-secondary/60">
-      <Avatar shape={getAvatarShape(data?.metadata)} className="size-11">
-        <AvatarImage src={data?.metadata?.picture} imeta={data?.imeta?.picture} alt={name} />
-        <AvatarFallback className="bg-primary/20 text-primary text-sm"><AvatarInitial name={name} id={pubkey} /></AvatarFallback>
-      </Avatar>
-      <div className="min-w-0 flex-1">
-        <p className="font-bold text-[15px] truncate"><EmojifiedText tags={data?.event?.tags ?? []}>{name}</EmojifiedText></p>
-        <p className="text-sm text-muted-foreground truncate">{data?.metadata?.about?.trim() || nip19.npubEncode(pubkey)}</p>
-      </div>
-      <FollowButton pubkey={pubkey} />
-    </Link>
-  );
-}
-
 /** Who follows someone, or whom they follow. */
 function PeopleDialog({ identity, which, onClose }: { identity: string; which: 'followers' | 'following'; onClose: () => void }) {
+  const name = useAnkhName(identity);
   const { where, relays } = useFollowers(identity);
   const { identities: following, pubkeys } = useAnkhFollows(identity);
   const { data: followers = [], isLoading } = useQuery({
@@ -103,20 +78,22 @@ function PeopleDialog({ identity, which, onClose }: { identity: string; which: '
     enabled: which === 'followers',
   });
   const people = which === 'followers' ? followers : following;
+  const onNostr = which === 'following' ? pubkeys : [];
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-md gap-0 p-0">
-        <DialogTitle className="p-4 text-base">
-          {which === 'followers' ? <FormattedMessage id="ankh.person.followersTitle" defaultMessage="Followers" /> : <FormattedMessage id="ankh.person.followingTitle" defaultMessage="Following" />}
-        </DialogTitle>
-        <div className="max-h-[70dvh] overflow-y-auto">
-          {isLoading && which === 'followers' && <Skeleton className="m-4 h-12" />}
-          {people.map((p) => <AnkhPersonRow key={p} identity={p} onSelect={onClose} />)}
-          {which === 'following' && pubkeys.map((pubkey) => <NostrPersonRow key={pubkey} pubkey={pubkey} onSelect={onClose} />)}
-          {!isLoading && people.length + (which === 'following' ? pubkeys.length : 0) === 0 && <p className="px-4 py-12 text-center text-muted-foreground"><FormattedMessage id="ankh.person.nobody" defaultMessage="Nobody yet." /></p>}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <PeopleDialogView
+      open
+      onOpenChange={onClose}
+      title={which === 'followers'
+        ? <FormattedMessage id="profile.followers.title" defaultMessage="{name}'s followers" values={{ name }} />
+        : <FormattedMessage id="ankh.person.followingTitle" defaultMessage="Following" />}
+      isLoading={isLoading && which === 'followers'}
+      empty={people.length + onNostr.length === 0 && (which === 'followers'
+        ? <FormattedMessage id="profile.followers.empty" defaultMessage="No followers found." />
+        : <FormattedMessage id="ankh.person.nobody" defaultMessage="Nobody yet." />)}
+    >
+      {people.map((p) => <AnkhPersonRow key={p} identity={p} onClick={onClose} compact />)}
+      {onNostr.map((pubkey) => <PersonRow key={pubkey} pubkey={pubkey} onClick={onClose} compact />)}
+    </PeopleDialogView>
   );
 }
 

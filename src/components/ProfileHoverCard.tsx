@@ -24,7 +24,6 @@ import { BadgeThumbnail } from '@/components/BadgeThumbnail';
 import { StreakBadge } from '@/components/StreakBadge';
 import { useVerifiedProfileBadges } from '@/hooks/useVerifiedProfileBadges';
 import { useBadgeDefinitions } from '@/hooks/useBadgeDefinitions';
-import { cn } from '@/lib/utils';
 
 interface ProfileHoverCardProps {
   pubkey: string;
@@ -59,9 +58,9 @@ function ProfileHoverCardBody({ pubkey }: { pubkey: string }) {
   }, [pubkey, queryClient]);
 
   return (
-    <>
-      {/* Mini banner */}
-      <div className="h-16 bg-secondary relative">
+    <ProfileHoverCardView
+      profileUrl={profileUrl}
+      banner={(
         <FallbackImage
           src={metadata?.banner}
           imeta={author.data?.imeta?.banner}
@@ -69,91 +68,109 @@ function ProfileHoverCardBody({ pubkey }: { pubkey: string }) {
           loading="lazy"
           decoding="async"
         />
-        {/* Follow button over the banner */}
-        <div className="absolute top-2 right-2">
-          <FollowButton pubkey={pubkey} size="sm" />
+      )}
+      followButton={<FollowButton pubkey={pubkey} size="sm" />}
+      avatar={(
+        <Avatar shape={avatarShape} outlined className="size-16">
+          <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
+          <AvatarFallback className="bg-primary/20 text-primary text-lg">
+            <AvatarInitial name={displayName} id={pubkey} />
+          </AvatarFallback>
+        </Avatar>
+      )}
+      name={author.data?.event ? (
+        <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
+      ) : displayName}
+      handle={nip05Display && (
+        <>
+          <span className="truncate">@{nip05Display}</span>
+          {nip05Domain && (
+            <ExternalFavicon url={`https://${nip05Domain}`} size={14} className="shrink-0" />
+          )}
+        </>
+      )}
+      bio={metadata?.about && <BioContent tags={author.data?.event?.tags}>{metadata.about}</BioContent>}
+      status={userStatus && <NostrStatus status={userStatus} url={statusUrl} tags={statusTags} />}
+      footer={badgeRefs.length > 0 && (
+        <div className="flex items-center gap-1.5 mt-2">
+          {firstFive.map((ref) => {
+            const badge = badgeMap.get(ref.aTag);
+            if (!badge) return null;
+            return (
+              <Link
+                key={ref.aTag}
+                to={`/${nip19.naddrEncode({ kind: 30009, pubkey: ref.pubkey, identifier: ref.identifier })}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <BadgeThumbnail badge={badge} size={28} />
+              </Link>
+            );
+          })}
+          {badgeRefs.length > 5 && (
+            <span className="text-[10px] text-muted-foreground font-medium">+{badgeRefs.length - 5}</span>
+          )}
         </div>
+      )}
+    >
+      {metadata?.bot && (
+        <span
+          className="text-xs text-primary mt-1 inline-block"
+          title={intl.formatMessage({ id: 'profileHoverCard.botAccount', defaultMessage: 'Bot account' })}
+        >
+          <FormattedMessage id="profileHoverCard.bot" defaultMessage="Bot" />
+        </span>
+      )}
+
+      <StreakBadge pubkey={pubkey} tooltip={false} className="flex mt-1" />
+    </ProfileHoverCardView>
+  );
+}
+
+interface ProfileHoverCardViewProps {
+  profileUrl: string;
+  /** Fills the strip at the top. */
+  banner?: React.ReactNode;
+  followButton: React.ReactNode;
+  /** Outlined, and 64 pixels wide. */
+  avatar: React.ReactNode;
+  name: React.ReactNode;
+  /** What tells them from others of that name. */
+  handle?: React.ReactNode;
+  bio?: React.ReactNode;
+  status?: React.ReactNode;
+  /** Below everything else. */
+  footer?: React.ReactNode;
+  /** What else there is to say of them before their bio. */
+  children?: React.ReactNode;
+}
+
+/** What a hover card shows of someone, on either protocol. */
+export function ProfileHoverCardView({ profileUrl, banner, followButton, avatar, name, handle, bio, status, footer, children }: ProfileHoverCardViewProps) {
+  return (
+    <>
+      <div className="h-16 bg-secondary relative">
+        {banner}
+        <div className="absolute top-2 right-2">{followButton}</div>
       </div>
 
-      {/* Profile info */}
       <div className="px-4 pb-4">
         {/* Avatar overlapping the banner */}
-        <div className="-mt-8 mb-2">
-          <Link to={profileUrl} onClick={(e) => e.stopPropagation()}>
-            <Avatar shape={avatarShape} className="size-16 border-3 border-background">
-              <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-              <AvatarFallback className="bg-primary/20 text-primary text-lg">
-                <AvatarInitial name={displayName} id={pubkey} />
-              </AvatarFallback>
-            </Avatar>
-          </Link>
+        <div className="relative w-fit -mt-8 mb-2">
+          <Link to={profileUrl} onClick={(e) => e.stopPropagation()}>{avatar}</Link>
         </div>
 
-        {/* Name + NIP-05 */}
         <Link
           to={profileUrl}
           className="font-bold text-[15px] hover:underline block truncate"
           onClick={(e) => e.stopPropagation()}
         >
-          {author.data?.event ? (
-            <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
-          ) : displayName}
+          {name}
         </Link>
-
-        {nip05Display && (
-          <div className="flex items-center gap-1 text-sm text-muted-foreground mt-0.5">
-            <span className="truncate">@{nip05Display}</span>
-            {nip05Domain && (
-              <ExternalFavicon url={`https://${nip05Domain}`} size={14} className="shrink-0" />
-            )}
-          </div>
-        )}
-
-        {metadata?.bot && (
-          <span
-            className="text-xs text-primary mt-1 inline-block"
-            title={intl.formatMessage({ id: 'profileHoverCard.botAccount', defaultMessage: 'Bot account' })}
-          >
-            <FormattedMessage id="profileHoverCard.bot" defaultMessage="Bot" />
-          </span>
-        )}
-
-        <StreakBadge pubkey={pubkey} tooltip={false} className="flex mt-1" />
-
-        {/* Bio */}
-        {metadata?.about && (
-          <p className={cn(
-            'text-sm text-muted-foreground mt-2 whitespace-pre-wrap break-words',
-            'line-clamp-3',
-          )}>
-            <BioContent tags={author.data?.event?.tags}>{metadata.about}</BioContent>
-          </p>
-        )}
-
-        {/* NIP-38 user status */}
-        {userStatus && <StatusLine><NostrStatus status={userStatus} url={statusUrl} tags={statusTags} /></StatusLine>}
-
-        {/* Badge preview */}
-        {badgeRefs.length > 0 && (
-          <div className="flex items-center gap-1.5 mt-2">
-            {firstFive.map((ref) => {
-              const badge = badgeMap.get(ref.aTag);
-              if (!badge) return null;
-              return (
-                <Link
-                  key={ref.aTag}
-                  to={`/${nip19.naddrEncode({ kind: 30009, pubkey: ref.pubkey, identifier: ref.identifier })}`}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <BadgeThumbnail badge={badge} size={28} />
-                </Link>
-              );
-            })}
-            {badgeRefs.length > 5 && (
-              <span className="text-[10px] text-muted-foreground font-medium">+{badgeRefs.length - 5}</span>
-            )}
-          </div>
-        )}
+        {handle && <div className="flex items-center gap-1 text-sm text-muted-foreground mt-0.5">{handle}</div>}
+        {children}
+        {bio && <p dir="auto" className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap break-words line-clamp-3">{bio}</p>}
+        {status && <StatusLine>{status}</StatusLine>}
+        {footer}
       </div>
     </>
   );

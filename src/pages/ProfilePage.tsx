@@ -7,7 +7,7 @@ import { useNostr } from '@nostrify/react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import * as nip19 from '@/lib/nip19';
-import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, X, QrCode, Loader2, Trash2, RotateCcw, MessageSquare, Heart, Mail, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
+import { Zap, Link2, Share2, MoreHorizontal, ClipboardCopy, Crown, VolumeX, Volume2, Flag, Pin, QrCode, Loader2, Trash2, RotateCcw, MessageSquare, Heart, Mail, ListPlus, Award, PanelLeft, Cake, HeartHandshake, HeartMinus, HeartPlus, FileJson } from 'lucide-react';
 
 import { LazyFeedItem } from '@/components/LazyFeedItem';
 import { AvatarInitial } from '@/components/AvatarInitial';
@@ -19,10 +19,12 @@ import { useProfileImageSource } from '@/hooks/useProfileImageSource';
 import { isValidBlurhash } from '@/lib/blurhash';
 import type { ImetaEntry } from '@/lib/imeta';
 import { parseBadgeDefinition, pickBadgeImage } from '@/lib/parseBadgeDefinition';
-import { getAvatarShape, isEmoji, emojiAvatarBorderStyle } from '@/lib/avatarShape';
+import { getAvatarShape } from '@/lib/avatarShape';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
+import { PeopleDialogView } from '@/components/PeopleDialog';
+import { PersonRow } from '@/components/PersonRow';
 import { useLayoutOptions } from '@/contexts/LayoutContext';
 import { ProfileRightSidebar } from '@/components/ProfileRightSidebar';
 import { ExternalIdentityLinks } from '@/components/ExternalIdentityLinks';
@@ -591,57 +593,6 @@ function ProfileMenuHeader({ pubkey, displayName }: { pubkey: string; displayNam
   );
 }
 
-// ----- Following User Row -----
-
-function FollowingUserRow({ pubkey, onNavigate }: { pubkey: string; onNavigate?: () => void }) {
-  const intl = useIntl();
-  const author = useAuthor(pubkey);
-  const metadata = author.data?.metadata;
-  const avatarShape = getAvatarShape(metadata);
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const npubEncoded = useMemo(() => nip19.npubEncode(pubkey), [pubkey]);
-
-  return (
-    <Link
-      to={`/${npubEncoded}`}
-      onClick={onNavigate}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/40 transition-colors"
-    >
-      {author.isLoading ? (
-        <>
-          <Skeleton className="size-10 rounded-full shrink-0" />
-          <div className="space-y-1.5 min-w-0">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-3 w-36" />
-          </div>
-        </>
-      ) : (
-        <>
-          <Avatar shape={avatarShape} className="size-10 shrink-0">
-            <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-            <AvatarFallback className="bg-primary/20 text-primary text-sm">
-              <AvatarInitial name={displayName} id={pubkey} />
-            </AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1">
-            <div className="font-bold text-sm truncate">
-              {author.data?.event ? (
-                <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
-              ) : displayName}
-            </div>
-            {metadata?.nip05 && (
-              <VerifiedNip05Text nip05={metadata.nip05} pubkey={pubkey} className="text-xs text-muted-foreground truncate block" />
-            )}
-            {metadata?.about && (
-              <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{metadata.about}</div>
-            )}
-          </div>
-        </>
-      )}
-    </Link>
-  );
-}
-
 // ----- Favicon (mobile) -----
 
 
@@ -938,7 +889,6 @@ function SharedInterests({ tags }: { tags: string[] }) {
 function FollowersListModal({ pubkey, open, onOpenChange, displayName }: FollowersListModalProps) {
   const handleNavigate = useCallback(() => onOpenChange(false), [onOpenChange]);
   const { nostr } = useNostr();
-  const intl = useIntl();
 
   const {
     data,
@@ -1016,45 +966,20 @@ function FollowersListModal({ pubkey, open, onOpenChange, displayName }: Followe
   }, [inView, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
-    <AdaptiveDialog open={open} onOpenChange={onOpenChange}>
-      <AdaptiveDialogContent className="max-w-md p-0 gap-0 rounded-2xl overflow-hidden [&>button]:hidden" aria-describedby={undefined}>
-        <div className="flex items-center justify-between px-4 py-3 shrink-0">
-          <AdaptiveDialogTitle className="text-base font-bold">
-            <FormattedMessage id="profile.followers.title" defaultMessage="{name}'s followers" values={{ name: displayName }} />
-          </AdaptiveDialogTitle>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-full size-8"
-            onClick={() => onOpenChange(false)}
-            aria-label={intl.formatMessage({ id: 'widgets.common.close', defaultMessage: 'Close' })}
-          >
-            <X className="size-4" />
-          </Button>
+    <PeopleDialogView
+      open={open}
+      onOpenChange={onOpenChange}
+      title={<FormattedMessage id="profile.followers.title" defaultMessage="{name}'s followers" values={{ name: displayName }} />}
+      isLoading={isLoading}
+      empty={allFollowers.length === 0 && <FormattedMessage id="profile.followers.empty" defaultMessage="No followers found." />}
+    >
+      {allFollowers.map((pk) => <PersonRow key={pk} pubkey={pk} onClick={handleNavigate} compact />)}
+      {hasNextPage && (
+        <div ref={loadMoreRef} className="py-4 flex justify-center">
+          {isFetchingNextPage && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
         </div>
-        <MenuDivider className="mx-4 shrink-0" />
-        <div className="min-h-0 overflow-y-auto overscroll-contain sidebar:max-h-[60vh]">
-          {isLoading ? (
-            <div className="py-12 flex justify-center">
-              <Loader2 className="size-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : allFollowers.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground text-sm">
-              <FormattedMessage id="profile.followers.empty" defaultMessage="No followers found." />
-            </div>
-          ) : (
-            <>
-              {allFollowers.map((pk) => <FollowingUserRow key={pk} pubkey={pk} onNavigate={handleNavigate} />)}
-              {hasNextPage && (
-                <div ref={loadMoreRef} className="py-4 flex justify-center">
-                  {isFetchingNextPage && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </AdaptiveDialogContent>
-    </AdaptiveDialog>
+      )}
+    </PeopleDialogView>
   );
 }
 
@@ -1299,7 +1224,6 @@ function ProfilePageInner() {
   // Flagged by isBlockedProfile: render nothing of this profile (see BlockedProfileNotice).
   const profileBlocked = !!author.data?.blocked;
   const avatarShape = getAvatarShape(metadata);
-  const isEmojiShape = !!avatarShape && isEmoji(avatarShape);
   const profileStatus = useUserStatus(pubkey);
 
   // Refetch the author's profile whenever we navigate to this profile page.
@@ -1946,14 +1870,12 @@ function ProfilePageInner() {
                       onClick={() => metadata?.picture && setLightboxImage(metadata.picture)}
                       disabled={!metadata?.picture}
                     >
-                      <div style={isEmojiShape ? emojiAvatarBorderStyle : undefined}>
-                        <Avatar shape={avatarShape} className={cn(isEmojiShape ? 'size-[88px] md:size-[120px]' : 'size-24 md:size-32 border-4 border-background', metadata?.picture && 'cursor-pointer')}>
-                          <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} loading="eager" />
-                          <AvatarFallback className="bg-primary/20 text-primary text-2xl md:text-3xl">
-                            <AvatarInitial name={displayName} id={pubkey} />
-                          </AvatarFallback>
-                        </Avatar>
-                      </div>
+                      <Avatar shape={avatarShape} outlined className={cn('size-24 md:size-32', metadata?.picture && 'cursor-pointer')}>
+                        <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} loading="eager" />
+                        <AvatarFallback className="bg-primary/20 text-primary text-2xl md:text-3xl">
+                          <AvatarInitial name={displayName} id={pubkey} />
+                        </AvatarFallback>
+                      </Avatar>
                     </button>
 
                     {/* Birthday party hat — perched on the avatar's head,

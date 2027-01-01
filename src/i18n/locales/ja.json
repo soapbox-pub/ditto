@@ -265,7 +265,6 @@
   "ankh.person.copied": "IDをコピーしました",
   "ankh.person.empty": "まだ何もありません。",
   "ankh.person.followers": "{count, plural, other {フォロワー{shown}人}}",
-  "ankh.person.followersTitle": "フォロワー",
   "ankh.person.following": "{count}人をフォロー中",
   "ankh.person.followingTitle": "フォロー中",
   "ankh.person.media": "メディア",

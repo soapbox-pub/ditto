@@ -2,15 +2,15 @@
 
 import { useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { FollowButton, FollowButtonView } from '@/components/FollowButton';
-import { HoverCardTrigger } from '@/components/ProfileHoverCard';
-import { StatusLine } from '@/components/UserStatus';
+import { PersonRowView } from '@/components/PersonRow';
+import { HoverCardTrigger, ProfileHoverCardView } from '@/components/ProfileHoverCard';
 import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { toast } from '@/hooks/useToast';
-import { isValidAvatarShape, shapedAvatarBorderStyle } from '@/lib/avatarShape';
+import { isValidAvatarShape } from '@/lib/avatarShape';
 import { impactMedium } from '@/lib/haptics';
 import { cn } from '@/lib/utils';
 
@@ -45,19 +45,14 @@ export function AnkhAvatar({ identity, className, outlined }: AnkhAvatarProps) {
   const { theme } = useAnkhProfileTheme(identity);
   const name = useAnkhName(identity);
   const shape = isValidAvatarShape(theme?.shape) ? theme.shape : undefined;
-  const picture = (
-    <>
+  return (
+    <Avatar shape={shape} outlined={outlined} className={cn('text-sm', className)}>
       {profile.avatar ? <AnkhPicture picture={profile.avatar} className="size-full" /> : (
         <AvatarFallback className="bg-primary/20 text-primary"><AvatarInitial name={profile.name} id={identity} /></AvatarFallback>
       )}
       <span className="sr-only">{name}</span>
-    </>
+    </Avatar>
   );
-  // A border would be cut off with the rest, so the outline follows the shape.
-  if (shape && outlined) {
-    return <div className={cn('shrink-0 p-1 text-sm', className)} style={shapedAvatarBorderStyle}><Avatar shape={shape} className="size-full">{picture}</Avatar></div>;
-  }
-  return <Avatar shape={shape} className={cn('text-sm', outlined && 'border-4 border-background', className)}>{picture}</Avatar>;
 }
 
 /** Who someone is, for a pointer that rests on their name or picture. */
@@ -66,21 +61,16 @@ function HoverCard({ identity }: { identity: string }) {
   const name = useAnkhName(identity);
   const status = useAnkhStatus(identity);
   return (
-    <>
-      <div className="h-16 bg-secondary relative">
-        {profile.banner && <AnkhPicture picture={profile.banner} className="size-full" />}
-        <div className="absolute top-2 right-2"><AnkhFollowButton identity={identity} /></div>
-      </div>
-      <div className="px-4 pb-4">
-        <div className="relative -mt-8 mb-2">
-          <Link to={personPath(identity)}><AnkhAvatar identity={identity} outlined className="size-16 text-lg" /></Link>
-        </div>
-        <Link to={personPath(identity)} className="font-bold text-[15px] hover:underline block truncate"><bdi>{name}</bdi></Link>
-        <p className="text-sm text-muted-foreground mt-0.5 truncate">{shortIdentity(identity)}</p>
-        {profile.content && <p dir="auto" className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap break-words line-clamp-3">{profile.content}</p>}
-        {status && <StatusLine><AnkhStatus status={status} /></StatusLine>}
-      </div>
-    </>
+    <ProfileHoverCardView
+      profileUrl={personPath(identity)}
+      banner={profile.banner && <AnkhPicture picture={profile.banner} className="size-full" />}
+      followButton={<AnkhFollowButton identity={identity} />}
+      avatar={<AnkhAvatar identity={identity} outlined className="size-16 text-lg" />}
+      name={<bdi>{name}</bdi>}
+      handle={<span className="truncate">{shortIdentity(identity)}</span>}
+      bio={profile.content}
+      status={status && <AnkhStatus status={status} />}
+    />
   );
 }
 
@@ -144,18 +134,29 @@ export function AnkhFollowButton({ identity, className }: { identity: string; cl
   );
 }
 
-/** A person in a list: who they are, what they say of themselves, and a button to follow them. */
-export function AnkhPersonRow({ identity, onSelect }: { identity: string; onSelect?: () => void }) {
-  const { profile } = useAnkhProfile(identity);
+interface AnkhPersonRowProps {
+  identity: string;
+  onClick?: () => void;
+  /** Whether to mark them as someone whom the reader follows. */
+  isFollowed?: boolean;
+  /** At the end of the row. */
+  action?: ReactNode;
+  /** Smaller, for dialogs. */
+  compact?: boolean;
+}
+
+/** Someone on Ankh in a list, as `PersonRow` is for someone on Nostr. */
+export function AnkhPersonRow({ identity, ...view }: AnkhPersonRowProps) {
+  const { profile, isLoading } = useAnkhProfile(identity);
   const name = useAnkhName(identity);
   return (
-    <Link to={personPath(identity)} onClick={onSelect} className="flex items-center gap-3 px-4 py-3 border-b border-border-subtle hover:bg-secondary/30 transition-colors focus-visible:outline-none focus-visible:bg-secondary/60">
-      <AnkhAvatar identity={identity} className="size-11" />
-      <div className="min-w-0 flex-1">
-        <p className="font-bold text-[15px] truncate"><bdi>{name}</bdi></p>
-        <p className="text-sm text-muted-foreground truncate">{profile.content?.trim() || shortIdentity(identity)}</p>
-      </div>
-      <AnkhFollowButton identity={identity} />
-    </Link>
+    <PersonRowView
+      {...view}
+      to={personPath(identity)}
+      isLoading={isLoading}
+      avatar={(className) => <AnkhAvatar identity={identity} className={className} />}
+      name={<bdi className="truncate">{name}</bdi>}
+      about={profile.content?.trim() || shortIdentity(identity)}
+    />
   );
 }

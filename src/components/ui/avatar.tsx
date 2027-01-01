@@ -5,7 +5,7 @@ import { useProfileImageSource } from "@/hooks/useProfileImageSource"
 import type { ImetaEntry } from "@/lib/imeta"
 import { markIfAlreadyLoaded, markImageLoaded } from "@/lib/fadeOnLoad"
 import { cn } from "@/lib/utils"
-import { type AvatarShape, isEmoji, getAvatarMaskUrl, isValidAvatarShape } from "@/lib/avatarShape"
+import { type AvatarShape, isEmoji, getAvatarMaskUrl, isValidAvatarShape, shapedAvatarBorderStyle } from "@/lib/avatarShape"
 
 /**
  * Shared ref so AvatarFallback can check if a sibling AvatarImage
@@ -20,10 +20,12 @@ const AvatarShapeContext = React.createContext<AvatarShape | undefined>(undefine
 export interface AvatarProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Avatar mask shape. Defaults to "circle" (the standard rounded-full). */
   shape?: AvatarShape;
+  /** Whether it's set off from what's behind it, such as a banner. The size includes the outline. */
+  outlined?: boolean;
 }
 
 const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
-  ({ className, children, shape, style, ...props }, ref) => {
+  ({ className, children, shape, outlined, style, ...props }, ref) => {
     const hasSrcRef = React.useRef(false)
     // Reset per render so stale values don't persist
     hasSrcRef.current = false
@@ -55,7 +57,11 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
       return style ?? {}
     }, [maskUrl, style])
 
-    return (
+    // A mask cuts a border off with the rest, so there the outline is drawn
+    // around the shape from outside.
+    const outlinesShape = outlined && hasCustomShape
+
+    const avatar = (
       <AvatarHasSrcContext.Provider value={hasSrcRef}>
         <AvatarShapeContext.Provider value={shape}>
           <div
@@ -63,7 +69,8 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
             className={cn(
               "relative flex h-10 w-10 shrink-0 overflow-hidden bg-muted",
               !hasCustomShape && "rounded-full",
-              className
+              outlined && !hasCustomShape && "border-4 border-background",
+              outlinesShape ? "size-full" : className
             )}
             style={mergedStyle}
             {...props}
@@ -73,6 +80,10 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
         </AvatarShapeContext.Provider>
       </AvatarHasSrcContext.Provider>
     )
+
+    return outlinesShape
+      ? <div className={cn("shrink-0 p-1", className)} style={shapedAvatarBorderStyle}>{avatar}</div>
+      : avatar
   }
 )
 Avatar.displayName = "Avatar"

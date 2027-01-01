@@ -2,50 +2,70 @@
 
 import { FormattedMessage } from 'react-intl';
 
+import { SearchPersonItemView } from '@/components/SearchPersonItem';
 import { cn } from '@/lib/utils';
 
+import { useMyAnkhFollows } from '../hooks/useAnkhFollows';
 import type { AnkhSuggestion } from '../hooks/useAnkhSuggestions';
 import { shortIdentity } from '../lib/paths';
-import { AnkhAvatar, useAnkhName } from './AnkhPerson';
 import { AnkhIcon } from './AnkhIcon';
+import { AnkhAvatar, useAnkhName } from './AnkhPerson';
 
-function Person({ identity }: { identity: string }) {
+interface ItemProps {
+  isSelected: boolean;
+  /** Whether it's in the sheet on phones, whose rows are larger. */
+  inSheet?: boolean;
+  onClick: () => void;
+}
+
+function Person({ identity, ...view }: ItemProps & { identity: string }) {
   const name = useAnkhName(identity);
+  const { identities: followed } = useMyAnkhFollows();
   return (
-    <>
-      <AnkhAvatar identity={identity} className="size-10" />
-      <span className="min-w-0 flex-1">
-        <bdi className="block truncate text-sm font-semibold">{name}</bdi>
-        <span className="block truncate text-xs text-muted-foreground">Ankh · {shortIdentity(identity)}</span>
-      </span>
-    </>
+    <SearchPersonItemView
+      {...view}
+      avatar={(className) => <AnkhAvatar identity={identity} className={className} />}
+      name={<bdi>{name}</bdi>}
+      identifier={shortIdentity(identity)}
+      isKey
+      isFollowed={followed.includes(identity)}
+    />
   );
 }
 
-/** `selected` is the index in `suggestions` of the one that the keyboard is on. */
-export function AnkhSearchItems({ suggestions, selected, onNavigate }: { suggestions: AnkhSuggestion[]; selected: number; onNavigate: (path: string) => void }) {
+/** What was pasted, which may be anything. */
+function Pasted({ isSelected, inSheet, onClick }: ItemProps) {
+  return (
+    <button
+      type="button"
+      data-search-item
+      role="option"
+      aria-selected={isSelected}
+      onClick={onClick}
+      // The text field keeps the focus.
+      onMouseDown={(e) => e.preventDefault()}
+      className={cn('flex w-full items-center gap-3 text-left transition-colors', inSheet ? 'px-4 py-3' : 'px-3 py-2.5', isSelected ? 'bg-accent text-accent-foreground' : 'hover:bg-secondary/60')}
+    >
+      <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary', inSheet ? 'size-9' : 'size-10')}><AnkhIcon className="size-5" /></span>
+      <span className="text-sm font-medium"><FormattedMessage id="ankh.search.open" defaultMessage="Open on Ankh" /></span>
+    </button>
+  );
+}
+
+interface AnkhSearchItemsProps extends Pick<ItemProps, 'inSheet'> {
+  suggestions: AnkhSuggestion[];
+  /** The index in `suggestions` of the one that the keyboard is on. */
+  selected: number;
+  onNavigate: (path: string) => void;
+}
+
+export function AnkhSearchItems({ suggestions, selected, inSheet, onNavigate }: AnkhSearchItemsProps) {
   return (
     <>
-      {suggestions.map(({ path, identity }, i) => (
-        <button
-          key={path}
-          type="button"
-          data-search-item
-          role="option"
-          aria-selected={i === selected}
-          onClick={() => onNavigate(path)}
-          // The text field keeps the focus.
-          onMouseDown={(e) => e.preventDefault()}
-          className={cn('flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors', i === selected ? 'bg-accent text-accent-foreground' : 'hover:bg-secondary/60')}
-        >
-          {identity ? <Person identity={identity} /> : (
-            <>
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><AnkhIcon className="size-5" /></span>
-              <span className="text-sm font-medium"><FormattedMessage id="ankh.search.open" defaultMessage="Open on Ankh" /></span>
-            </>
-          )}
-        </button>
-      ))}
+      {suggestions.map(({ path, identity }, i) => {
+        const item: ItemProps = { isSelected: i === selected, inSheet, onClick: () => onNavigate(path) };
+        return identity ? <Person key={path} identity={identity} {...item} /> : <Pasted key={path} {...item} />;
+      })}
     </>
   );
 }

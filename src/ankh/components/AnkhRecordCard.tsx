@@ -40,7 +40,7 @@ import { AnkhEmoji } from './AnkhEmoji';
 import { AnkhMediaScope, AnkhWarning, useAnkhWarning } from './AnkhGate';
 import { AnkhLabels } from './AnkhLabels';
 import { AnkhMedia } from './AnkhMedia';
-import { AnkhAvatarLink, AnkhName, AnkhPersonRow } from './AnkhPerson';
+import { AnkhAvatarLink, AnkhFollowButton, AnkhName, AnkhPersonRow } from './AnkhPerson';
 import { AnkhPicture } from './AnkhPicture';
 import { AnkhPoll } from './AnkhPoll';
 import { AnkhReactionEmoji } from './AnkhReactionButton';
@@ -250,7 +250,7 @@ function BodyOfKind({ record, quoted, full, unfolded }: BodyProps) {
   const poll = asPoll(record);
   if (poll) return <AnkhPoll record={record} poll={poll} />;
 
-  if (asProfile(record)) return <div className="object-card mt-2"><AnkhPersonRow identity={record.author} /></div>;
+  if (asProfile(record)) return <div className="object-card mt-2"><AnkhPersonRow identity={record.author} action={<AnkhFollowButton identity={record.author} />} /></div>;
 
   const reaction = asReaction(record);
   const target = asRepost(record) ?? reaction;

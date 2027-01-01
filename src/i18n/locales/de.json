@@ -265,7 +265,6 @@
   "ankh.person.copied": "Identität kopiert",
   "ankh.person.empty": "Hier ist noch nichts.",
   "ankh.person.followers": "{count, plural, other {{shown} Follower}}",
-  "ankh.person.followersTitle": "Follower",
   "ankh.person.following": "{count} gefolgt",
   "ankh.person.followingTitle": "Folgt",
   "ankh.person.media": "Medien",
