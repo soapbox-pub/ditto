@@ -571,8 +571,10 @@ export function ComposeView({
                 ? intl.formatMessage({ id: 'compose.poll.questionPlaceholder', defaultMessage: 'Ask a question…' })
                 : placeholder ?? intl.formatMessage({ id: 'compose.placeholder', defaultMessage: "What's on your mind?" })}
               className={cn(
-                'w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none outline-none text-lg pt-2.5 pb-2 opacity-85 break-words overflow-hidden transition-[min-height] duration-200 ease-in-out',
-                isExpanded ? 'min-h-[100px]' : 'min-h-[44px]',
+                'w-full bg-transparent text-foreground placeholder:text-muted-foreground resize-none outline-none text-lg pt-2.5 pb-2 opacity-85 break-words overflow-hidden',
+                // Only opening is animated: on closing, the height is measured
+                // right away, and comes out no lower than the minimum is by then.
+                isExpanded ? 'min-h-[100px] transition-[min-height] duration-200 ease-in-out' : 'min-h-[44px]',
               )}
               rows={1}
               disabled={!canPost}
