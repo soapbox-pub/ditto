@@ -122,11 +122,10 @@ interface NostrComposeBoxProps extends ComposeLayoutProps {
   onSuccess?: () => void;
   replyTo?: NostrEvent | AnkhRecord | ExternalReplyRoot;
   quotedEvent?: NostrEvent;
-  canSwitch?: boolean;
 }
 
 /** Ditto's composer, writing Nostr events. */
-export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = true, ...layout }: NostrComposeBoxProps) {
+export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, ...layout }: NostrComposeBoxProps) {
   const { user, metadata, imeta: userImeta, event: userEvent, isLoading: isProfileLoading } = useCurrentUserProfile();
   const avatarShape = getAvatarShape(metadata);
   const userProfileUrl = useProfileUrl(user?.pubkey ?? '', metadata);
@@ -590,7 +589,6 @@ export function NostrComposeBox({ onSuccess, replyTo, quotedEvent, canSwitch = t
         avatar,
         draftKey,
         canPoll: !replyTo,
-        canSwitch,
         spoilerReason: true,
         isPending: isPending || isCommentPending,
         isPollPending: isPending,

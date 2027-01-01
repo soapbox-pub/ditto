@@ -124,7 +124,7 @@ export function AnkhNostrAccount({ account }: { account: AnkhAccount }) {
             <label className="flex items-center justify-between gap-4 py-1">
               <span className="space-y-0.5">
                 <span className="block text-sm font-medium"><FormattedMessage id="ankh.nostr.copies" defaultMessage="Post to both" /></span>
-                <span className="block text-xs text-muted-foreground"><FormattedMessage id="ankh.nostr.copiesDescription" defaultMessage="What you post on Ankh from this device goes to Nostr too. You can change it for each post." /></span>
+                <span className="block text-xs text-muted-foreground"><FormattedMessage id="ankh.nostr.copiesDescription" defaultMessage="What you post from this device goes to both Ankh and Nostr. Polls only go to Ankh." /></span>
               </span>
               <Switch checked={copies} onCheckedChange={setCopies} />
             </label>

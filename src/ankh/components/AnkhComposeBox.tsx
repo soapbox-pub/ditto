@@ -13,7 +13,6 @@ import { ComposeView, MAX_CHARS, type ComposeLayoutProps, type ComposeNetwork, t
 import { EmbeddedPost } from '@/components/EmbeddedPost';
 import { ToastAction } from '@/components/ui/toast';
 import { useAppContext } from '@/hooks/useAppContext';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useCustomEmojis } from '@/hooks/useCustomEmojis';
 import { fetchLinkPreview } from '@/hooks/useLinkPreview';
 import { toast } from '@/hooks/useToast';
@@ -106,7 +105,6 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
   const client = useQueryClient();
   const { config } = useAppContext();
   const { me } = useAnkhUser();
-  const { user } = useCurrentUser();
   const { emojis: customEmojis } = useCustomEmojis();
   const { about, attach, attachCopy, customEmoji, post, comment, poll, edit: change } = useAnkhActions();
   const { copies, copy } = useNostrCopying();
@@ -115,7 +113,7 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
   const { profile: mentioned } = useAnkhProfile(mention);
   const mentionText = `@${mentioned.name?.trim() || (mention ? shortIdentity(mention) : '')}`;
 
-  // The same as Nostr's for the same thing, so that switching networks keeps the text.
+  // The same as Nostr's for the same thing, so that the text is kept when one composer takes over from the other.
   const draftKey = edit ? `compose-draft:edit:${uriOf(edit)}`
     : replyTo ? `compose-draft:${typeof replyTo === 'string' || replyTo instanceof URL ? '' : 'reply:'}${targetKey(replyTo)}`
       : quoted ? `compose-draft:quote:${targetKey(quoted)}` : 'compose-draft:new';
@@ -332,8 +330,6 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
         draftKey,
         maxChars: edit ? Math.max(MAX_CHARS, contentOf(edit).length) : MAX_CHARS,
         canPoll: !replyTo && !quoted && !edit,
-        // Nostr can't answer or quote what's on Ankh.
-        canSwitch: !!user && !edit && !isRecord(quoted),
         initialSpoiler: !!edit && !!asText(edit)?.labels?.includes('sensitive'),
         isPending,
         isPollPending: isPending,

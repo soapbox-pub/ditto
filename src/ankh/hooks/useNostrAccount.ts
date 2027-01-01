@@ -107,6 +107,7 @@ function usePublishAs() {
 /**
  * What this device does with the Nostr account of the Ankh one in use. It was
  * maybe linked, changed or unlinked on another device, so the link has the last word.
+ * Posts go to both unless that was turned off here.
  */
 function useChosenAccount(): NostrAccountOf | undefined {
   const { me } = useAnkhUser();
@@ -115,11 +116,18 @@ function useChosenAccount(): NostrAccountOf | undefined {
   const linked = link?.pubkey;
   return useMemo(() => {
     if (isLoading || isError || (kept && kept.pubkey === linked)) return kept;
-    return linked ? { pubkey: linked, post: false } : undefined;
+    return linked ? { pubkey: linked, post: true } : undefined;
   }, [isLoading, isError, kept, linked]);
 }
 
-/** Copies posts to the Nostr account that goes with the Ankh one, for whoever asked for that. */
+/** The Nostr account that posts of the Ankh one in use are copied to, if they are. */
+export function useCopiedTo(): string | undefined {
+  const { users } = useCurrentUser();
+  const chosen = useChosenAccount();
+  return chosen?.post && users.some((u) => u.pubkey === chosen.pubkey) ? chosen.pubkey : undefined;
+}
+
+/** Copies posts to the Nostr account that goes with the Ankh one, unless that's turned off. */
 export function useNostrCopying() {
   const { nostr } = useNostr();
   const { me } = useAnkhUser();

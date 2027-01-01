@@ -2,7 +2,6 @@ import { lazy, Suspense, useState, useRef, useCallback, useMemo, useEffect, type
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Paperclip, Smile, AlertTriangle, X, Loader2, Mic, Square, Sticker, BarChart3, Plus, ChevronLeft } from 'lucide-react';
 
-import { NetworkSwitch } from '@/ankh/components/NetworkSwitch';
 import { AttachmentProgress, type AttachmentStage } from '@/components/AttachmentProgress';
 import { EmojiShortcodeAutocomplete } from '@/components/EmojiShortcodeAutocomplete';
 import { GifPicker } from '@/components/GifPicker';
@@ -28,7 +27,7 @@ export const MAX_CHARS = 5000;
 
 export type VoiceRecording = NonNullable<Awaited<ReturnType<ReturnType<typeof useVoiceRecorder>['stopRecording']>>>;
 
-/** What was being written, for the composer that takes over when the user switches networks. */
+/** What was being written, for the composer that takes over when another account comes to the front. */
 export interface ComposeCarry {
   content?: string;
   expanded?: boolean;
@@ -71,8 +70,6 @@ export interface ComposeNetwork {
   canPoll: boolean;
   /** Not when changing a post. */
   canAttach?: boolean;
-  /** Whether it could go to the other network as well. */
-  canSwitch: boolean;
   /** Whether a spoiler can say what it's about. */
   spoilerReason?: boolean;
   initialSpoiler?: boolean;
@@ -326,7 +323,7 @@ export function ComposeView({
     wasExpanded.current = expanded;
   }, [expanded]);
 
-  // What the other network's composer starts from, if the user switches to it.
+  // What the other network's composer starts from, if it takes over.
   carry.current = { content, expanded, mode };
 
   const { isPreviewable } = network;
@@ -940,8 +937,6 @@ export function ComposeView({
                     </span>
                   </div>
                 )}
-
-                {network.canSwitch && <NetworkSwitch />}
 
                 {mode === 'poll' ? (
                   <Button
