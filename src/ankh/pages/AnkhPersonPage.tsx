@@ -46,7 +46,7 @@ import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useAnkhFeed } from '../hooks/useAnkhFeed';
 import { useAnkhFollows } from '../hooks/useAnkhFollows';
-import { useAnkhMutes } from '../hooks/useAnkhMutes';
+import { useMutingPerson } from '../hooks/useMuting';
 import { useAnkhProfileFromHomes, useAnkhProfileTabs, useAnkhStatus } from '../hooks/useAnkhRecords';
 import { useAnkhTheme, useThemeFiles } from '../hooks/useAnkhTheme';
 import type { ProfileTabBody } from '../lib/bodies';
@@ -147,8 +147,8 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
   const { identities, pubkeys, isLoaded } = useAnkhFollows(identity);
   const following = identities.length + pubkeys.length;
   const { count: followers } = useFollowers(identity);
-  const { mutesOf } = useAnkhMutes();
-  const { mute, unmute, setLooks, setTabs, attachToTheme, attempt } = useAnkhActions();
+  const { isMuted, toggle: toggleMute } = useMutingPerson(identity);
+  const { setLooks, setTabs, attachToTheme, attempt } = useAnkhActions();
   const { theme, isFetched } = useAnkhTheme(identity);
   const { feedSettings } = useFeedSettings();
   usePaintedProfileTheme(useThemeFiles(theme, identity), { enabled: identity === me || feedSettings.showCustomProfileThemes !== false, settled: isFetched });
@@ -159,7 +159,6 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
     setChanging(false);
     return ok;
   };
-  const mutes = mutesOf(identity);
   const [people, setPeople] = useState<'followers' | 'following'>();
   const [open, setOpen] = useState<'menu' | 'json' | 'report'>();
   const [picture, setPicture] = useState<'avatar' | 'banner'>();
@@ -321,19 +320,19 @@ export function AnkhPersonPage({ identity }: { identity: string }) {
               <div className="py-1"><MenuItem icon={<FileJson className="size-5" />} label={intl.formatMessage({ id: 'ankh.menu.json', defaultMessage: 'View Record JSON' })} onClick={() => setOpen('json')} /></div>
             </>
           )}
-          {me && me !== identity && (
+          {toggleMute && me !== identity && (
             <>
               <MenuDivider />
               <div className="py-1">
                 <MenuItem
                   icon={<VolumeX className="size-5" />}
-                  label={mutes.length > 0 ? intl.formatMessage({ id: 'profile.menu.unmute', defaultMessage: 'Unmute @{name}' }, { name }) : intl.formatMessage({ id: 'profile.menu.mute', defaultMessage: 'Mute @{name}' }, { name })}
+                  label={isMuted ? intl.formatMessage({ id: 'profile.menu.unmute', defaultMessage: 'Unmute @{name}' }, { name }) : intl.formatMessage({ id: 'profile.menu.mute', defaultMessage: 'Mute @{name}' }, { name })}
                   onClick={() => {
                     setOpen(undefined);
-                    void attempt(() => (mutes.length > 0 ? unmute(mutes) : mute(identity)));
+                    void attempt(toggleMute);
                   }}
                 />
-                <MenuItem icon={<Flag className="size-5" />} label={intl.formatMessage({ id: 'profile.menu.report', defaultMessage: 'Report @{name}' }, { name })} onClick={() => setOpen('report')} destructive />
+                {me && <MenuItem icon={<Flag className="size-5" />} label={intl.formatMessage({ id: 'profile.menu.report', defaultMessage: 'Report @{name}' }, { name })} onClick={() => setOpen('report')} destructive />}
               </div>
             </>
           )}

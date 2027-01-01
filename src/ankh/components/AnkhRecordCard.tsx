@@ -3,7 +3,7 @@
 
 import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { AlertTriangle } from 'lucide-react';
-import { lazy, memo, Suspense, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 
@@ -25,8 +25,9 @@ import { timeAgo } from '@/lib/timeAgo';
 import { cn } from '@/lib/utils';
 
 import type { AnkhFeedItem } from '../hooks/useAnkhFeed';
-import { useAnkhMutes } from '../hooks/useAnkhMutes';
+import { useAnkhMuteFilter } from '../hooks/useAnkhMuteFilter';
 import { useAnkhProfile, useAnkhRecord } from '../hooks/useAnkhRecords';
+import { useNostrVersion } from '../hooks/useNostrCopies';
 import { useRecordStats } from '../hooks/useRecordStats';
 import { asArticle, asComment, asPoll, asProfile, asReaction, asRepost, asText, hintsFor, kindName, refsOf, sharedOf, timeOf, type RefBody, type TextBody } from '../lib/bodies';
 import { ankhPath } from '../lib/paths';
@@ -92,7 +93,7 @@ function Elsewhere({ uri, className, full }: { uri: string; className?: string; 
 /** Shows what another record names, or that it isn't there. */
 export function AnkhQuote({ uri, hints, className, full, by }: { uri: string; hints?: string[]; className?: string; /** Not cut short. */ full?: boolean; /** Who quotes it. */ by?: string }) {
   const { data: record, isLoading } = useAnkhRecord(uri, hints);
-  const { isMuted } = useAnkhMutes();
+  const isMuted = useAnkhMuteFilter(useMemo(() => (record ? [record] : []), [record]));
   if (!uri.startsWith('ankh:')) return <Elsewhere uri={uri} className={className} full={full} />;
   if (isLoading) return <Skeleton className={cn('h-24 rounded-2xl', className)} />;
   if (!record || isMuted(record)) {
@@ -405,6 +406,10 @@ export function AnkhFocusedRecord({ record }: { record: AnkhRecord }) {
 
 /** An Ankh record. One that breaks while it's drawn doesn't take the feed with it. */
 export const AnkhRecordCard = memo(function AnkhRecordCard(props: AnkhRecordCardProps) {
+  const { isReported, isInMutedThread } = useMuteFilter();
+  const version = useNostrVersion(props.record);
+  // Whoever reported a post on Nostr, or muted its conversation, won't see it as this one either.
+  if (version && (isReported(version) || isInMutedThread(version))) return null;
   return (
     <ErrorBoundary
       resetKeys={[props.record.id]}
@@ -431,12 +436,14 @@ export const AnkhFeedCard = memo(function AnkhFeedCard({ item, highlight }: { it
   const first = item.reposts[0];
   // What was reposted came with the page, unless the relay doesn't have it.
   const { data, isLoading } = useAnkhRecord(item.record ? undefined : item.uri, first ? hintsFor(first, item.uri) : undefined);
-  const { isMuted } = useAnkhMutes();
-  const record = item.record ?? data;
+  const late = item.record ? undefined : data;
+  const isMuted = useAnkhMuteFilter(useMemo(() => (late ? [late] : []), [late]));
+  const record = item.record ?? late;
   const target = nostrTargetOf(item.uri);
   if (target) return <RepostedFromNostr target={target} reposts={item.reposts} highlight={highlight} />;
   if (isLoading) return <AnkhCardSkeleton />;
-  if (!record || isMuted(record)) return null;
+  // The feed itself leaves out what's muted, where it does that, but for what it didn't have.
+  if (!record || (late && isMuted(late))) return null;
   return <AnkhRecordCard record={record} reposts={item.reposts} highlight={highlight} />;
 });
 

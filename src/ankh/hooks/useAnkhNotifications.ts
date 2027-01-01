@@ -12,7 +12,7 @@ import { containsBlockedCodeword } from '@/lib/blockedTerms';
 import { engine } from '../engine';
 import type { AnkhPage } from '../engine/types';
 import { asComment, asReaction, asRepost, timeOf } from '../lib/bodies';
-import { useAnkhMutes } from './useAnkhMutes';
+import { useAnkhMuteFilter } from './useAnkhMuteFilter';
 import { AUTHORS, keepPage } from './useAnkhRecords';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
 
@@ -69,7 +69,6 @@ export function useAnkhNotifications() {
   const relays = useAnkhRelays();
   const client = useQueryClient();
   const { me } = useAnkhUser();
-  const { isMuted } = useAnkhMutes();
   const until = useSyncExternalStore(subscribeRead, () => readUntil(me), () => '');
 
   const query = useInfiniteQuery({
@@ -93,6 +92,7 @@ export function useAnkhNotifications() {
     staleTime: 60_000,
   });
 
+  const isMuted = useAnkhMuteFilter(useMemo(() => (query.data?.pages ?? []).flatMap((page) => page.records), [query.data?.pages]));
   const items = useMemo(() => {
     const groups = new Map<string, AnkhNotification>();
     const seen = new Set<string>();

@@ -8,6 +8,8 @@ import {
 import type { Facet } from '@ankh-protocol/ankh/facets';
 import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 
+import { isSensitiveHashtag } from '@/lib/contentWarning';
+
 import type { FileRef } from '../engine/types';
 import { ARTICLE_KIND, knownKinds, POLL_KIND, PROFILE_TABS_KIND, PROFILE_THEME_KIND, USER_STATUS_KIND } from '../kinds/definitions';
 
@@ -155,10 +157,11 @@ export const asFollow = reader<SubjectBody>(FOLLOW_KIND);
 const HIDES_ALL = ['spoiler', 'sensitive'];
 const HIDES_MEDIA = ['graphic-media', 'nudity', 'sexual', 'porn'];
 
-/** The first label for which a record is to be hidden until asked for. */
+/** The first label for which a record is to be hidden until asked for, or `sensitive` if it only has a hashtag for that, as `getContentWarning` has it for Nostr. */
 export function warningOf(record: AnkhRecord): string | undefined {
-  const labels = record.body.labels;
-  return Array.isArray(labels) ? labels.find((l): l is string => typeof l === 'string' && [...HIDES_ALL, ...HIDES_MEDIA].includes(l)) : undefined;
+  const { labels, topics } = record.body;
+  const label = Array.isArray(labels) ? labels.find((l): l is string => typeof l === 'string' && [...HIDES_ALL, ...HIDES_MEDIA].includes(l)) : undefined;
+  return label ?? (Array.isArray(topics) && topics.some((t) => typeof t === 'string' && isSensitiveHashtag(t)) ? 'sensitive' : undefined);
 }
 
 /** The fields that kinds share (upstream's kinds/fields.md), of a record that Ditto has no card for. */

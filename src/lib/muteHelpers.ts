@@ -28,6 +28,8 @@ export interface MuteMatcher {
    * muted thread is hidden too, not only acting on its root.
    */
   inMutedThread: (event: NostrEvent) => boolean;
+  /** Whether the list mutes what something that isn't an event says, by a word in it or one of its hashtags. */
+  hidesText: (text: string, hashtags: readonly string[]) => boolean;
   /** The muted words, lowercased and sorted, joined into a stable key. */
   wordsKey: string;
 }
@@ -73,6 +75,13 @@ export function createMuteMatcher(muteItems: MuteListItem[]): MuteMatcher {
     return words.some((word) => text.includes(word));
   };
 
+  const hidesText = (text: string, tags: readonly string[]): boolean => {
+    if (tags.some((tag) => hashtags.has(tag.toLowerCase()))) return true;
+    if (words.length === 0) return false;
+    const lower = text.toLowerCase();
+    return words.some((word) => lower.includes(word));
+  };
+
   const isMuted = (event: NostrEvent, options?: MuteCheckOptions): boolean => {
     // A zap receipt is muted by its sender or by the wallet service that signed it.
     if (pubkeys.has(event.pubkey) || pubkeys.has(muteAuthor(event))) return true;
@@ -91,7 +100,7 @@ export function createMuteMatcher(muteItems: MuteListItem[]): MuteMatcher {
     return hasMutedWord(event);
   };
 
-  return { isMuted, hasMutedWord, inMutedThread, wordsKey: [...new Set(words)].sort().join('\n') };
+  return { isMuted, hasMutedWord, inMutedThread, hidesText, wordsKey: [...new Set(words)].sort().join('\n') };
 }
 
 /**

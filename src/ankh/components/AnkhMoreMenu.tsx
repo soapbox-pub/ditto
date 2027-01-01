@@ -23,7 +23,7 @@ import { canShare, shareOrCopy } from '@/lib/share';
 
 import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
-import { useAnkhMutes } from '../hooks/useAnkhMutes';
+import { useMutingPerson, useMutingThread } from '../hooks/useMuting';
 import { useNostrCopying } from '../hooks/useNostrAccount';
 import { kindPath } from '../kinds/registry';
 import { asComment, asText } from '../lib/bodies';
@@ -53,7 +53,7 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
   const relays = useAnkhRelays();
   const { me } = useAnkhUser();
   const name = useAnkhName(record.author);
-  const { mute, unmute, remove, attempt } = useAnkhActions();
+  const { remove, attempt } = useAnkhActions();
   const { uncopy } = useNostrCopying();
   const deletePost = async () => {
     if (!(await attempt(() => remove(record)))) return;
@@ -67,14 +67,12 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
       });
     });
   };
-  const { mutesOf } = useAnkhMutes();
   const [opened, setOpened] = useState<Opened>();
   const [advanced, setAdvanced] = useState(false);
 
   const uri = uriOf(record);
   const path = ankhPath(uri)!;
-  const root = asComment(record)?.ancestors[0] ?? uri;
-  const [personMutes, threadMutes] = [mutesOf(record.author), mutesOf(root)];
+  const [person, thread] = [useMutingPerson(record.author), useMutingThread(asComment(record)?.ancestors[0] ?? uri)];
   const mine = me === record.author;
   const json = JSON.stringify(record, null, 2);
   const aboutKind = kindPath(record.kind);
@@ -100,10 +98,10 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
     done.current = true;
   };
 
-  const act = (action: () => Promise<unknown>, title: string) => {
+  const act = (action: (() => Promise<unknown>) | undefined, title: string) => {
     impactLight();
     close();
-    if (!me) return askForAnkh();
+    if (!action) return askForAnkh();
     void attempt(action).then((ok) => ok && toast({ title }));
   };
   const linkCopied = () => toast({ title: intl.formatMessage({ id: 'note.moreMenu.linkCopied', defaultMessage: 'Link copied to clipboard' }) });
@@ -165,34 +163,34 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
             <>
               <MenuDivider label={intl.formatMessage({ id: 'note.moreMenu.section.feed', defaultMessage: 'Your feed' })} uppercase />
               <div className="py-1">
-                {threadMutes.length > 0 ? (
+                {thread.isMuted ? (
                   <MenuItem
                     icon={<Bell className="size-5" />}
                     label={intl.formatMessage({ id: 'note.moreMenu.unmuteConversation', defaultMessage: 'Unmute Conversation' })}
-                    onClick={() => act(() => unmute(threadMutes), intl.formatMessage({ id: 'note.moreMenu.conversationUnmuted', defaultMessage: 'Conversation unmuted' }))}
+                    onClick={() => act(thread.toggle, intl.formatMessage({ id: 'note.moreMenu.conversationUnmuted', defaultMessage: 'Conversation unmuted' }))}
                   />
                 ) : (
                   <MenuItem
                     icon={<BellOff className="size-5" />}
                     label={intl.formatMessage({ id: 'note.moreMenu.muteConversation', defaultMessage: 'Mute Conversation' })}
-                    onClick={() => act(() => mute(root), intl.formatMessage({ id: 'note.moreMenu.conversationMuted', defaultMessage: 'Conversation muted' }))}
+                    onClick={() => act(thread.toggle, intl.formatMessage({ id: 'note.moreMenu.conversationMuted', defaultMessage: 'Conversation muted' }))}
                   />
                 )}
               </div>
               <MenuDivider label={intl.formatMessage({ id: 'note.moreMenu.section.user', defaultMessage: '@{name}' }, { name })} />
               <div className="py-1">
                 <MenuItem icon={<AtSign className="size-5" />} label={intl.formatMessage({ id: 'note.moreMenu.mention', defaultMessage: 'Mention' })} onClick={() => show('mention')} />
-                {personMutes.length > 0 ? (
+                {person.isMuted ? (
                   <MenuItem
                     icon={<VolumeX className="size-5" />}
                     label={intl.formatMessage({ id: 'note.moreMenu.unmuteUser', defaultMessage: 'Unmute' })}
-                    onClick={() => act(() => unmute(personMutes), intl.formatMessage({ id: 'note.moreMenu.userUnmuted', defaultMessage: 'Unmuted @{name}' }, { name }))}
+                    onClick={() => act(person.toggle, intl.formatMessage({ id: 'note.moreMenu.userUnmuted', defaultMessage: 'Unmuted @{name}' }, { name }))}
                   />
                 ) : (
                   <MenuItem
                     icon={<VolumeX className="size-5" />}
                     label={intl.formatMessage({ id: 'note.moreMenu.muteUser', defaultMessage: 'Mute' })}
-                    onClick={() => act(() => mute(record.author), intl.formatMessage({ id: 'note.moreMenu.userMuted', defaultMessage: 'Muted @{name}' }, { name }))}
+                    onClick={() => act(person.toggle, intl.formatMessage({ id: 'note.moreMenu.userMuted', defaultMessage: 'Muted @{name}' }, { name }))}
                   />
                 )}
                 <MenuItem icon={<Flag className="size-5" />} label={intl.formatMessage({ id: 'note.moreMenu.report', defaultMessage: 'Report' })} onClick={() => show('report')} destructive />

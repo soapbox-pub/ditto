@@ -13,7 +13,7 @@ import { asRepost, timeOf, warningOf } from '../lib/bodies';
 import { eventCopiedBy } from '../lib/copies';
 import { feedFilter } from '../lib/feedFilters';
 import { withHomes } from '../lib/homes';
-import { useAnkhMutes } from './useAnkhMutes';
+import { useAnkhMuteFilter } from './useAnkhMuteFilter';
 import { AUTHORS, keepPage } from './useAnkhRecords';
 import { useAnkhRelays, useAnkhUser } from './useAnkh';
 
@@ -45,7 +45,7 @@ interface Cursor {
 
 export interface AnkhFeedOptions {
   enabled?: boolean;
-  /** For strangers' records: leaves out what's labelled as something to hide. */
+  /** For strangers' records: leaves out what there's a warning for. */
   curated?: boolean;
   /** Shows even those whom the reader muted, as on their own profiles. */
   showMuted?: boolean;
@@ -57,7 +57,6 @@ export interface AnkhFeedOptions {
 export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated = false, showMuted = false, of }: AnkhFeedOptions = {}) {
   const relays = useAnkhRelays();
   const client = useQueryClient();
-  const { isMuted } = useAnkhMutes();
 
   const query = useInfiniteQuery({
     queryKey: ['ankh', 'feed', where ?? {}, relays],
@@ -76,6 +75,8 @@ export function useAnkhFeed(where: Filter | undefined, { enabled = true, curated
     getNextPageParam: ({ cursor }, _pages, last): Cursor | undefined => (cursor === undefined ? undefined : { at: cursor, past: last?.at === cursor }),
     enabled: enabled && !!where && relays.length > 0,
   });
+
+  const isMuted = useAnkhMuteFilter(useMemo(() => (showMuted ? [] : (query.data?.pages ?? []).flatMap((page) => [...page.records, ...page.included])), [showMuted, query.data?.pages]));
 
   const items = useMemo(() => {
     const byUri = new Map<string, AnkhFeedItem>();
