@@ -877,7 +877,7 @@ function MentionNotification({ item, isNew }: { item: NotificationItem; isNew: b
         : <AtSign className="size-4 text-primary" />}
       actors={[actorOf(item.event.pubkey)]}
       action={isReply
-        ? <FormattedMessage id="notifications.action.repliedToNote" defaultMessage="replied to your note" />
+        ? <AnswerAction noun={notificationNouns.post} isReply />
         : <FormattedMessage id="notifications.action.mentioned" defaultMessage="mentioned you" />}
     >
       <NoteCard event={item.event} className="border-0" />

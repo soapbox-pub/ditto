@@ -3723,7 +3723,6 @@
   "notifications.action.reacted": "があなたの{noun}にリアクションしました",
   "notifications.action.reactedGroup": "があなたの{noun}にリアクションしました",
   "notifications.action.replied": "があなたの{noun}に返信しました",
-  "notifications.action.repliedToNote": "があなたの投稿に返信しました",
   "notifications.action.reposted": "があなたの{noun}をリポストしました",
   "notifications.action.repostedGroup": "があなたの{noun}をリポストしました",
   "notifications.action.sentLetter": "があなたに手紙を送りました",

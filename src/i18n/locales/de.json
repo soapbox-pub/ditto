@@ -3723,7 +3723,6 @@
   "notifications.action.reacted": "hat auf {noun} reagiert",
   "notifications.action.reactedGroup": "haben auf {noun} reagiert",
   "notifications.action.replied": "hat auf {noun} geantwortet",
-  "notifications.action.repliedToNote": "hat auf deinen Beitrag geantwortet",
   "notifications.action.reposted": "hat {noun} repostet",
   "notifications.action.repostedGroup": "haben {noun} repostet",
   "notifications.action.sentLetter": "hat dir einen Brief geschickt",
