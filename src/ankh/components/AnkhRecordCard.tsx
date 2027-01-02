@@ -1,6 +1,7 @@
 // Ankh records as rows of a feed, as quotes, and in full. Each kind that people
 // read has a body of its own; any other shows what it says of itself.
 
+import { facetsOf } from '@ankh-protocol/ankh/facets';
 import { uriOf, type AnkhRecord } from '@ankh-protocol/ankh/record';
 import { AlertTriangle } from 'lucide-react';
 import { lazy, memo, Suspense, useMemo, useState, type MouseEvent } from 'react';
@@ -11,7 +12,7 @@ import { EmbeddedCardFrame } from '@/components/EmbeddedCardShell';
 import { EmbeddedNaddr } from '@/components/EmbeddedNaddr';
 import { EmbeddedNote } from '@/components/EmbeddedNote';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { ProfilePreview } from '@/components/ExternalContentHeader';
+import { PersonRow } from '@/components/PersonRow';
 import { FOLDED_CHARS, PostFold, QuoteFold } from '@/components/Fold';
 import { RepostIcon } from '@/components/icons/RepostIcon';
 import type { InteractionTab } from '@/components/InteractionsModal';
@@ -19,9 +20,11 @@ import { NoteCard } from '@/components/NoteCard';
 import { PostStats } from '@/components/PostStats';
 import { ReplyContext } from '@/components/ReplyContext';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAppContext } from '@/hooks/useAppContext';
 import { useAddrEvent, useEvent } from '@/hooks/useEvent';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useOpenPost } from '@/hooks/useOpenPost';
+import { readDittoLink, uriOfDittoLink } from '@/lib/dittoLink';
 import { isCaption } from '@/lib/noteContent';
 import { timeAgo } from '@/lib/timeAgo';
 import { cn } from '@/lib/utils';
@@ -33,7 +36,7 @@ import { useNostrVersion } from '../hooks/useNostrCopies';
 import { useRecordStats } from '../hooks/useRecordStats';
 import { POLL_KIND } from '../kinds/definitions';
 import { asArticle, asComment, asPoll, asProfile, asReaction, asRepost, asText, hintsFor, kindName, refsOf, sharedOf, timeOf, type RefBody, type TextBody } from '../lib/bodies';
-import { ankhPath, authorIn, kindIn } from '../lib/paths';
+import { ankhPath, authorIn, kindIn, targetOf } from '../lib/paths';
 import { nostrTargetOf, type NostrTarget } from '../lib/subject';
 import { AnkhActionBar } from './AnkhActionBar';
 import { AnkhEmoji } from './AnkhEmoji';
@@ -81,11 +84,12 @@ function AuthorInfo({ record, full }: { record: AnkhRecord; full?: boolean }) {
   );
 }
 
-/** Something on Nostr, or anywhere else, that a record names, in its own network's card. */
+/** Someone, or something that isn't on Ankh, that a record or a link names, in its own network's card. */
 function Elsewhere({ uri, className, full }: { uri: string; className?: string; full?: boolean }) {
+  if (targetOf(uri)?.type === 'person') return <div className={cn('embed-bubble rounded-2xl overflow-hidden', className)}><AnkhPersonRow identity={uri} /></div>;
   const target = nostrTargetOf(uri);
   switch (target?.type) {
-    case 'person': return <div className={cn('embed-bubble rounded-2xl overflow-hidden', className)}><ProfilePreview pubkey={target.pubkey} /></div>;
+    case 'person': return <div className={cn('embed-bubble rounded-2xl overflow-hidden', className)}><PersonRow pubkey={target.pubkey} /></div>;
     case 'event': return <EmbeddedNote eventId={target.id} className={className} fullContent={full} />;
     case 'addr': return <EmbeddedNaddr addr={target.addr} className={className} />;
     default: return <p className={cn('text-sm truncate', className)}><AnkhLink uri={uri}>{uri}</AnkhLink></p>;
@@ -162,15 +166,44 @@ function previewOf(record: AnkhRecord, text: TextBody): RefBody | undefined {
   return undefined;
 }
 
+interface Linked {
+  uri: string;
+  hints?: string[];
+  /** How many characters of the text come before it, if it's the last of them. */
+  before?: number;
+}
+
+/** What's on Ditto that a text links: it's shown as if it were quoted, and its address isn't if it only ends the text. */
+function linkedIn(record: AnkhRecord, text: TextBody, shareOrigin: string | undefined): Linked | undefined {
+  if (text.quote) return undefined;
+  for (const { feature, start, end } of facetsOf(record.body)) {
+    const link = feature?.variant === 'link' ? readDittoLink(feature.uri, shareOrigin) : undefined;
+    if (!link) continue;
+    const points = [...text.content];
+    const isAddress = points.slice(start, end).join('').startsWith('https://') && !points.slice(end).join('').trim();
+    return {
+      uri: uriOfDittoLink(link),
+      hints: link.type === 'ankh' ? link.relays : undefined,
+      before: isAddress ? [...points.slice(0, start).join('').trimEnd()].length : undefined,
+    };
+  }
+  return undefined;
+}
+
 function TextRecord({ record, text, quoted, full, unfolded }: BodyProps & { text: TextBody }) {
-  const page = previewOf(record, text);
-  const words = (isWhole: boolean) => text.content && (
-    <AnkhText body={record.body} most={isWhole ? undefined : FOLDED_CHARS} className={cn(quoted ? 'text-sm' : 'text-[15px]', 'leading-relaxed')} />
+  const { shareOrigin } = useAppContext().config;
+  const linked = useMemo(() => linkedIn(record, text, shareOrigin), [record, text, shareOrigin]);
+  const page = linked ? undefined : previewOf(record, text);
+  // In a quote, what it links isn't shown, so its address is.
+  const end = quoted ? undefined : linked?.before;
+  const words = (isWhole: boolean) => text.content && end !== 0 && (
+    <AnkhText body={record.body} most={isWhole ? end : Math.min(end ?? Infinity, FOLDED_CHARS)} className={cn(quoted ? 'text-sm' : 'text-[15px]', 'leading-relaxed')} />
   );
   const rest = (
     <>
       {text.media && text.media.length > 0 && <AnkhMedia media={text.media} by={record.author} quoted={quoted} />}
       {page && <Preview page={page} />}
+      {linked && !quoted && <AnkhQuote uri={linked.uri} hints={linked.hints} className="mt-2" />}
       {text.quote && !page && (quoted
         // One quote deep is enough: the rest is a click away.
         ? <p className="mt-1.5 text-sm"><AnkhLink uri={text.quote}><FormattedMessage id="ankh.card.quotes" defaultMessage="Quotes something" /></AnkhLink></p>

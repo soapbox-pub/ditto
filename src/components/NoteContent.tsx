@@ -10,6 +10,8 @@ import { getAvatarShape } from '@/lib/avatarShape';
 import { LinkEmbed } from '@/components/LinkEmbed';
 import { EmbeddedNote } from '@/components/EmbeddedNote';
 import { EmbeddedNaddr } from '@/components/EmbeddedNaddr';
+import { AnkhQuote } from '@/ankh/components/AnkhRecordCard';
+import { PersonRow } from '@/components/PersonRow';
 import { ArmadaInviteEmbed } from '@/components/ArmadaInviteEmbed';
 import { LightningInvoiceCard } from '@/components/LightningInvoiceCard';
 import { VideoFileCard } from '@/components/VideoFileCard';
@@ -37,6 +39,7 @@ import { getEffectiveBlossomServers } from '@/lib/appBlossom';
 import { parseImetaEntries, parseImetaMap, type ImetaEntry } from '@/lib/imeta';
 import { sanitizeUrl } from '@/lib/sanitizeUrl';
 import { parseArmadaInvite, type ArmadaInvite } from '@/lib/armadaInvite';
+import { pathOfAnkhLink, readDittoLink } from '@/lib/dittoLink';
 import { isNostrId } from '@/lib/nostrId';
 import { parseBitcoinUri } from '@/lib/esploraApi';
 import { isBitcoinAuthority, isLightningAuthority } from '@/lib/paymentTargets';
@@ -313,6 +316,8 @@ type ContentToken =
   | { type: 'mention'; pubkey: string }
   | { type: 'nevent-embed'; eventId: string; relays?: string[]; author?: string }
   | { type: 'naddr-embed'; addr: AddrCoords; relays?: string[]; url?: string }
+  | { type: 'person-embed'; pubkey: string }
+  | { type: 'ankh-embed'; uri: string; relays: string[] }
   | { type: 'armada-invite'; invite: ArmadaInvite }
   | { type: 'nostr-link'; id: string; raw: string }
   | { type: 'hashtag'; tag: string; raw: string }
@@ -330,7 +335,7 @@ function isBlockToken(token: ContentToken, disableEmbeds: boolean, disableNoteEm
   return token.type === 'image-embed' || token.type === 'image-gallery' || token.type === 'media-embed'
     || token.type === 'file-embed' || token.type === 'blossom-uri'
     || (token.type === 'link-embed' && !disableEmbeds)
-    || ((token.type === 'nevent-embed' || token.type === 'naddr-embed') && !disableNoteEmbeds)
+    || ((token.type === 'nevent-embed' || token.type === 'naddr-embed' || token.type === 'person-embed' || token.type === 'ankh-embed') && !disableNoteEmbeds)
     || (token.type === 'lightning-invoice' && !disableEmbeds);
 }
 
@@ -666,9 +671,16 @@ export function NoteContent({
         } else if (naddrFromUrl) {
           result.push({ type: 'naddr-embed', addr: naddrFromUrl.addr, relays: naddrFromUrl.relays, url });
         } else if (isEndOfLine && linkEmbeds < MAX_LINK_EMBEDS) {
-          // Standalone URL at end of line → rich embed (YouTube, Tweet, or link preview)
+          // Standalone URL at end of line → rich embed (YouTube, Tweet, or link
+          // preview). A link to something on Ditto is the thing itself, as if quoted.
           linkEmbeds++;
-          result.push({ type: 'link-embed', url });
+          const ditto = disableEmbeds ? undefined : readDittoLink(url, config.shareOrigin);
+          switch (ditto?.type) {
+            case 'person': result.push({ type: 'person-embed', pubkey: ditto.pubkey }); break;
+            case 'event': result.push({ type: 'nevent-embed', eventId: ditto.id, relays: ditto.relays, author: ditto.author }); break;
+            case 'ankh': result.push({ type: 'ankh-embed', uri: ditto.uri, relays: ditto.relays }); break;
+            default: result.push({ type: 'link-embed', url });
+          }
         } else {
           // Inline URL mid-sentence, or past the embed cap → plain clickable link
           result.push({ type: 'inline-link', url });
@@ -876,7 +888,7 @@ export function NoteContent({
 
     // Filter out empty text tokens
     return result.filter((t) => !(t.type === 'text' && t.value === ''));
-  }, [event, preserveEdgeWhitespace, blossomServers, cleanLinks, disableEmbeds, disableNoteEmbeds]);
+  }, [event, preserveEdgeWhitespace, blossomServers, cleanLinks, config.shareOrigin, disableEmbeds, disableNoteEmbeds]);
 
   // Build emoji map for NIP-30 custom emoji rendering.
   // Merge the event's own emoji tags with the viewer's custom emoji collection
@@ -1172,6 +1184,28 @@ export function NoteContent({
             // how nevent/link embeds behave. When the naddr came from a
             // non-Ditto URL the card surfaces an "Open" button via `sourceUrl`.
             return <EmbeddedNaddr key={i} addr={token.addr} relays={token.relays} className="my-2.5" sourceUrl={token.url} />;
+          case 'person-embed':
+            if (disableNoteEmbeds) return <NostrMention key={i} pubkey={token.pubkey} />;
+            return (
+              <div key={i} className="my-2.5 embed-bubble rounded-2xl overflow-hidden whitespace-normal">
+                <PersonRow pubkey={token.pubkey} />
+              </div>
+            );
+          case 'ankh-embed':
+            if (disableNoteEmbeds) {
+              const path = pathOfAnkhLink(token);
+              return (
+                <Link
+                  key={i}
+                  to={path}
+                  className="text-primary hover:underline break-all"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {path.slice(1, 17)}…
+                </Link>
+              );
+            }
+            return <AnkhQuote key={i} uri={token.uri} hints={token.relays} className="my-2.5" />;
           case 'armada-invite':
             return <ArmadaInviteEmbed key={i} invite={token.invite} />;
           case 'mention':
