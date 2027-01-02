@@ -1,7 +1,11 @@
 import { profileName } from '@/lib/getDisplayName';
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { FormattedMessage, defineMessages, useIntl, type MessageDescriptor } from 'react-intl';
+import { PROFILE_KIND } from '@ankh-protocol/ankh/kinds';
+import { uriOf } from '@ankh-protocol/ankh/record';
+import { FormattedMessage, useIntl } from 'react-intl';
+import { useAtFirst } from '@/hooks/useAtFirst';
 import { useEntryState } from '@/hooks/useEntryState';
+import { useHeadStart } from '@/hooks/useHeadStart';
 import { useInView } from '@/hooks/useInView';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { NoteCard } from '@/components/NoteCard';
+import { AnswerAction, NotificationRow, type NotificationActor, type NotificationReaction } from '@/components/NotificationRow';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
 import { TabButton } from '@/components/TabButton';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
@@ -22,11 +27,18 @@ import { isHighlightMention } from '@/lib/notificationTarget';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useEvent } from '@/hooks/useEvent';
 import type { NostrEvent } from '@nostrify/nostrify';
-import { AnkhNotificationRow } from '@/ankh/components/AnkhNotificationRow';
-import { useAnkhNotifications } from '@/ankh/hooks/useAnkhNotifications';
-import { mixByTime } from '@/lib/mixedTimeline';
+import { MAIN_PROTOCOL } from '@/ankh/accounts';
+import { ankhReactions } from '@/ankh/components/ankhActors';
+import { AnkhNotificationRow, AnkhSubjectCard } from '@/ankh/components/AnkhNotificationRow';
+import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { useAnkhNotifications, type AnkhNotification } from '@/ankh/hooks/useAnkhNotifications';
+import { namesPerson } from '@/ankh/lib/bodies';
 import { recordCopiedBy } from '@/ankh/lib/copies';
-import { uriOf } from '@ankh-protocol/ankh/record';
+import { nounFor } from '@/ankh/lib/kindNouns';
+import { kindIn } from '@/ankh/lib/paths';
+import { tryUriOfEvent } from '@/ankh/lib/subject';
+import { joinSame, mixByTime, withoutCopies, type MixedItem, type Shown } from '@/lib/mixedTimeline';
+import { getNotificationKindNoun, notificationNouns } from '@/lib/notificationNouns';
 import { useNotifications, type GroupedNotificationItem, type NotificationItem } from '@/hooks/useNotifications';
 import { useMuteFilter } from '@/hooks/useMuteFilter';
 import { useNotificationFlood } from '@/hooks/useNotificationFlood';
@@ -67,174 +79,6 @@ import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
 
 type NotificationTab = 'all' | 'mentions';
 
-/** Bare noun labels for notification action text, keyed by name. */
-const kindNouns = defineMessages({
-  profile: { id: 'notifications.kindNoun.profile', defaultMessage: 'profile' },
-  post: { id: 'notifications.kindNoun.post', defaultMessage: 'post' },
-  encryptedMessage: { id: 'notifications.kindNoun.encryptedMessage', defaultMessage: 'encrypted message' },
-  repost: { id: 'notifications.kindNoun.repost', defaultMessage: 'repost' },
-  reaction: { id: 'notifications.kindNoun.reaction', defaultMessage: 'reaction' },
-  badgeAward: { id: 'notifications.kindNoun.badgeAward', defaultMessage: 'badge award' },
-  photo: { id: 'notifications.kindNoun.photo', defaultMessage: 'photo' },
-  video: { id: 'notifications.kindNoun.video', defaultMessage: 'video' },
-  requestToVanish: { id: 'notifications.kindNoun.requestToVanish', defaultMessage: 'request to vanish' },
-  file: { id: 'notifications.kindNoun.file', defaultMessage: 'file' },
-  poll: { id: 'notifications.kindNoun.poll', defaultMessage: 'poll' },
-  comment: { id: 'notifications.kindNoun.comment', defaultMessage: 'comment' },
-  voiceMessage: { id: 'notifications.kindNoun.voiceMessage', defaultMessage: 'voice message' },
-  liveChatMessage: { id: 'notifications.kindNoun.liveChatMessage', defaultMessage: 'live chat message' },
-  patch: { id: 'notifications.kindNoun.patch', defaultMessage: 'patch' },
-  pullRequest: { id: 'notifications.kindNoun.pullRequest', defaultMessage: 'pull request' },
-  pullRequestUpdate: { id: 'notifications.kindNoun.pullRequestUpdate', defaultMessage: 'pull request update' },
-  issue: { id: 'notifications.kindNoun.issue', defaultMessage: 'issue' },
-  statusUpdate: { id: 'notifications.kindNoun.statusUpdate', defaultMessage: 'status update' },
-  highlight: { id: 'notifications.kindNoun.highlight', defaultMessage: 'highlight' },
-  torrent: { id: 'notifications.kindNoun.torrent', defaultMessage: 'torrent' },
-  tarotReading: { id: 'notifications.kindNoun.tarotReading', defaultMessage: 'tarot reading' },
-  relayList: { id: 'notifications.kindNoun.relayList', defaultMessage: 'relay list' },
-  linkedAccounts: { id: 'notifications.kindNoun.linkedAccounts', defaultMessage: 'linked accounts' },
-  webBookmark: { id: 'notifications.kindNoun.webBookmark', defaultMessage: 'web bookmark' },
-  loveList: { id: 'notifications.kindNoun.loveList', defaultMessage: 'Love List' },
-  top8: { id: 'notifications.kindNoun.top8', defaultMessage: 'Top 8' },
-  attestation: { id: 'notifications.kindNoun.attestation', defaultMessage: 'attestation' },
-  report: { id: 'notifications.kindNoun.report', defaultMessage: 'report' },
-  birdDetection: { id: 'notifications.kindNoun.birdDetection', defaultMessage: 'bird detection' },
-  birdex: { id: 'notifications.kindNoun.birdex', defaultMessage: 'Birdex' },
-  colorMoment: { id: 'notifications.kindNoun.colorMoment', defaultMessage: 'color moment' },
-  ocarinaSong: { id: 'notifications.kindNoun.ocarinaSong', defaultMessage: 'ocarina song' },
-  foundLog: { id: 'notifications.kindNoun.foundLog', defaultMessage: 'found log' },
-  nsiteSnapshot: { id: 'notifications.kindNoun.nsiteSnapshot', defaultMessage: 'nsite snapshot' },
-  nsite: { id: 'notifications.kindNoun.nsite', defaultMessage: 'nsite' },
-  theme: { id: 'notifications.kindNoun.theme', defaultMessage: 'theme' },
-  profileBadges: { id: 'notifications.kindNoun.profileBadges', defaultMessage: 'profile badges' },
-  badgeSet: { id: 'notifications.kindNoun.badgeSet', defaultMessage: 'badge set' },
-  badge: { id: 'notifications.kindNoun.badge', defaultMessage: 'badge' },
-  article: { id: 'notifications.kindNoun.article', defaultMessage: 'article' },
-  ebook: { id: 'notifications.kindNoun.ebook', defaultMessage: 'ebook' },
-  magazine: { id: 'notifications.kindNoun.magazine', defaultMessage: 'magazine' },
-  magazineIssue: { id: 'notifications.kindNoun.magazineIssue', defaultMessage: 'magazine issue' },
-  emojiPack: { id: 'notifications.kindNoun.emojiPack', defaultMessage: 'emoji pack' },
-  podcastEpisode: { id: 'notifications.kindNoun.podcastEpisode', defaultMessage: 'podcast episode' },
-  podcastTrailer: { id: 'notifications.kindNoun.podcastTrailer', defaultMessage: 'podcast trailer' },
-  softwareAsset: { id: 'notifications.kindNoun.softwareAsset', defaultMessage: 'software asset' },
-  softwareRelease: { id: 'notifications.kindNoun.softwareRelease', defaultMessage: 'software release' },
-  stream: { id: 'notifications.kindNoun.stream', defaultMessage: 'stream' },
-  room: { id: 'notifications.kindNoun.room', defaultMessage: 'room' },
-  meeting: { id: 'notifications.kindNoun.meeting', defaultMessage: 'meeting' },
-  status: { id: 'notifications.kindNoun.status', defaultMessage: 'status' },
-  listing: { id: 'notifications.kindNoun.listing', defaultMessage: 'listing' },
-  repository: { id: 'notifications.kindNoun.repository', defaultMessage: 'repository' },
-  repositoryUpdate: { id: 'notifications.kindNoun.repositoryUpdate', defaultMessage: 'repository update' },
-  customNip: { id: 'notifications.kindNoun.customNip', defaultMessage: 'custom NIP' },
-  calendarEvent: { id: 'notifications.kindNoun.calendarEvent', defaultMessage: 'calendar event' },
-  softwareApp: { id: 'notifications.kindNoun.softwareApp', defaultMessage: 'software app' },
-  playlist: { id: 'notifications.kindNoun.playlist', defaultMessage: 'playlist' },
-  shortVideo: { id: 'notifications.kindNoun.shortVideo', defaultMessage: 'short video' },
-  community: { id: 'notifications.kindNoun.community', defaultMessage: 'community' },
-  track: { id: 'notifications.kindNoun.track', defaultMessage: 'track' },
-  magicDeck: { id: 'notifications.kindNoun.magicDeck', defaultMessage: 'Magic deck' },
-  treasure: { id: 'notifications.kindNoun.treasure', defaultMessage: 'treasure' },
-  quiz: { id: 'notifications.kindNoun.quiz', defaultMessage: 'quiz' },
-  object3d: { id: 'notifications.kindNoun.object3d', defaultMessage: '3D object' },
-  quizResult: { id: 'notifications.kindNoun.quizResult', defaultMessage: 'quiz result' },
-  constellation: { id: 'notifications.kindNoun.constellation', defaultMessage: 'constellation' },
-  followPack: { id: 'notifications.kindNoun.followPack', defaultMessage: 'follow pack' },
-});
-
-/**
- * Maps event kind numbers to bare noun labels for notification action text.
- * e.g. "reacted to your **badge**", "reposted your **theme**".
- * Falls back to "post" for unknown kinds.
- */
-const NOTIFICATION_KIND_NOUNS: Record<number, MessageDescriptor> = {
-  0: kindNouns.profile,
-  1: kindNouns.post,
-  4: kindNouns.encryptedMessage,
-  6: kindNouns.repost,
-  7: kindNouns.reaction,
-  8: kindNouns.badgeAward,
-  16: kindNouns.repost,
-  20: kindNouns.photo,
-  21: kindNouns.video,
-  22: kindNouns.video,
-  34235: kindNouns.video,
-  62: kindNouns.requestToVanish,
-  1063: kindNouns.file,
-  1068: kindNouns.poll,
-  11: kindNouns.post,
-  1111: kindNouns.comment,
-  1222: kindNouns.voiceMessage,
-  1244: kindNouns.voiceMessage,
-  1311: kindNouns.liveChatMessage,
-  1617: kindNouns.patch,
-  1618: kindNouns.pullRequest,
-  1619: kindNouns.pullRequestUpdate,
-  1621: kindNouns.issue,
-  1630: kindNouns.statusUpdate,
-  1631: kindNouns.statusUpdate,
-  1632: kindNouns.statusUpdate,
-  1633: kindNouns.statusUpdate,
-  9802: kindNouns.highlight,
-  2003: kindNouns.torrent,
-  2256: kindNouns.tarotReading,
-  10002: kindNouns.relayList,
-  10011: kindNouns.linkedAccounts,
-  39701: kindNouns.webBookmark,
-  15683: kindNouns.loveList,
-  18678: kindNouns.top8,
-  31871: kindNouns.attestation,
-  1984: kindNouns.report,
-  2473: kindNouns.birdDetection,
-  12473: kindNouns.birdex,
-  3367: kindNouns.colorMoment,
-  1853: kindNouns.ocarinaSong,
-  7516: kindNouns.foundLog,
-  5128: kindNouns.nsiteSnapshot,
-  15128: kindNouns.nsite,
-  16767: kindNouns.theme,
-  10008: kindNouns.profileBadges,
-  // 30008 is overloaded (legacy profile badges with d=profile_badges vs.
-  // NIP-51 badge set). The badge-set reading is more common today; for
-  // legacy profile-badges events the noun will be slightly off ("reacted
-  // to your badge set" instead of "profile badges"), which is acceptable
-  // since 10008 is the canonical kind for profile badges now.
-  30008: kindNouns.badgeSet,
-  30009: kindNouns.badge,
-  30023: kindNouns.article,
-  33953: kindNouns.ebook,
-  34609: kindNouns.magazine,
-  39731: kindNouns.magazineIssue,
-  30030: kindNouns.emojiPack,
-  30054: kindNouns.podcastEpisode,
-  30055: kindNouns.podcastTrailer,
-  3063: kindNouns.softwareAsset,
-  30063: kindNouns.softwareRelease,
-  30311: kindNouns.stream,
-  30312: kindNouns.room,
-  30313: kindNouns.meeting,
-  30315: kindNouns.status,
-  30402: kindNouns.listing,
-  30617: kindNouns.repository,
-  30618: kindNouns.repositoryUpdate,
-  30817: kindNouns.customNip,
-  31922: kindNouns.calendarEvent,
-  31923: kindNouns.calendarEvent,
-  32267: kindNouns.softwareApp,
-  34139: kindNouns.playlist,
-  34236: kindNouns.shortVideo,
-  34550: kindNouns.community,
-  35128: kindNouns.nsite,
-  36767: kindNouns.theme,
-  36787: kindNouns.track,
-  37381: kindNouns.magicDeck,
-  37516: kindNouns.treasure,
-  37849: kindNouns.quiz,
-  33331: kindNouns.object3d,
-  7849: kindNouns.quizResult,
-  30621: kindNouns.constellation,
-  39089: kindNouns.followPack,
-};
-
 /**
  * Parent kinds (lowercase `k` on a NIP-22 comment) that make the comment a
  * reply in a conversation rather than a comment on some other object.
@@ -245,18 +89,12 @@ const REPLY_PARENT_KINDS = new Set(['1', '11', '1111', '1222', '1244']);
 const FLOOD_KINDS = NOTIFICATION_FLOOD_KINDS;
 
 /**
- * One rendered row of the notification list: either a normal group, or a run of
+ * One rendered row of Nostr's notifications: either a normal group, or a run of
  * flood-flagged groups folded behind a single expandable line.
  */
-type NotificationRow =
+type NostrRow =
   | { type: 'group'; key: string; group: GroupedNotificationItem }
   | { type: 'flood' | 'unknown'; key: string; groups: GroupedNotificationItem[] };
-
-/** Get a bare noun label for a kind number, defaulting to "post". */
-function getNotificationKindNoun(kind: number | undefined): MessageDescriptor {
-  if (kind === undefined) return kindNouns.post;
-  return NOTIFICATION_KIND_NOUNS[kind] ?? kindNouns.post;
-}
 
 /**
  * Returns true if the event content contains a literal `nostr:npub1…` or
@@ -285,7 +123,31 @@ function contentMentionsPubkey(event: NostrEvent, pubkey: string): boolean {
 }
 
 /** When the newest of a row happened, in milliseconds. */
-const rowTime = (row: NotificationRow): number => (row.type === 'group' ? row.group : row.groups[0]).actors[0].event.created_at * 1000;
+const rowTime = (row: NostrRow): number => (row.type === 'group' ? row.group : row.groups[0]).actors[0].event.created_at * 1000;
+
+/**
+ * What a row of reactions or reposts is about, so that both networks' rows about
+ * one post of the reader's are found: what was done, and the original's URI.
+ */
+function aboutNostr(row: NostrRow, me: string | undefined): string | undefined {
+  if (row.type !== 'group' || ![7, 6, 16].includes(row.group.kind)) return undefined;
+  const { kind, referencedEvent: event } = row.group;
+  // Only the reader can say that their post is a copy of something. Reactions to a profile stand alone.
+  if (!event || event.pubkey !== me || event.kind === 0) return undefined;
+  return `${kind === 7 ? 'reaction' : 'repost'}:${recordCopiedBy(event) ?? tryUriOfEvent(event)}`;
+}
+
+const aboutAnkh = ({ type, uri, about }: AnkhNotification): string | undefined => uri && `${type}:${about?.source ?? uri}`;
+
+/** What was written, and what it's a copy of, so that it's shown once. */
+function shownBy(i: MixedItem<NostrRow, AnkhNotification>): Shown {
+  if (i.protocol === 'ankh') {
+    const { type, records: [record] } = i.item;
+    return type === 'mention' || type === 'comment' ? { uri: uriOf(record), original: record.source } : {};
+  }
+  const event = i.item.type === 'group' ? i.item.group.actors[0].event : undefined;
+  return event ? { uri: tryUriOfEvent(event), original: recordCopiedBy(event) } : {};
+}
 
 export function NotificationsPage() {
   const intl = useIntl();
@@ -325,26 +187,23 @@ export function NotificationsPage() {
   // Mark notifications as read when user visits the page. Gate on hasUnread
   // (raw, relay-level) rather than newNotificationIds (visible items only):
   // an unread event that was filtered out of the list still lights the nav
-  // dot and must advance the cursor, or the dot never clears.
+  // dot and must advance the cursor, or the dot never clears. Both networks'
+  // are marked at once, so that there's only one settings event to sign.
+  const { me, hasUnread: ankhUnread, markAsRead: markAnkhAsRead } = ankh;
   useEffect(() => {
-    if (!user || !hasUnread) return;
+    if (!hasUnread && !ankhUnread) return;
 
     const timer = setTimeout(() => {
-      markAsRead();
+      const also = markAnkhAsRead();
+      if (user) void markAsRead(also);
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, [user, hasUnread, markAsRead]);
+  }, [user, hasUnread, markAsRead, ankhUnread, markAnkhAsRead]);
 
-  // The same for Ankh's, which keep a highlight for as long as the page is open.
-  const { me, hasUnread: ankhUnread, markAsRead: markAnkhAsRead } = ankh;
-  const [ankhReadBefore, setAnkhReadBefore] = useState({ me, until: ankh.readUntil });
-  if (ankhReadBefore.me !== me) setAnkhReadBefore({ me, until: ankh.readUntil });
-  useEffect(() => {
-    if (!ankhUnread) return;
-    const timer = setTimeout(markAnkhAsRead, 1000);
-    return () => clearTimeout(timer);
-  }, [ankhUnread, markAnkhAsRead]);
+  // As with Nostr's, what's new stays marked while the page is open.
+  const ankhReadBefore = useAtFirst('ankhNotificationsCursor', me, ankh.readUntil);
+  const isNewOnAnkh = ({ records }: AnkhNotification) => ankhReadBefore !== null && records[0].published > ankhReadBefore;
 
   // Auto-fetch page 2 as soon as page 1 arrives for smoother scrolling
   useEffect(() => {
@@ -427,11 +286,11 @@ export function NotificationsPage() {
   // root; an inbox is a chronology that keeps growing as pages load, so folding
   // where the run happens is the only placement that leaves the surrounding
   // notifications where the reader last saw them.
-  const rows = useMemo<NotificationRow[]>(() => {
+  const rows = useMemo<NostrRow[]>(() => {
     if (floodedIds.size === 0 && unknownAuthors.size === 0 && untrustedIds.size === 0) {
       return filteredGroups.map((group) => ({ type: 'group', key: group.key, group }));
     }
-    const out: NotificationRow[] = [];
+    const out: NostrRow[] = [];
     for (const group of filteredGroups) {
       // Every actor must be flagged: a group holding even one unflagged actor
       // is a conversation the reader should see, not a wall.
@@ -452,24 +311,27 @@ export function NotificationsPage() {
     return out;
   }, [filteredGroups, floodedIds, unknownAuthors, untrustedIds]);
 
-  // Both networks' notifications, newest first. A page that failed isn't asked
-  // for again by itself.
-  const ankhHasMore = ankh.hasNextPage && !ankh.isFetchNextPageError;
+  // Both networks' notifications, newest first. Nostr's don't wait for a page of
+  // Ankh's that failed, even while it's tried again.
+  const ankhHasMore = ankh.hasNextPage && ankh.failureCount === 0;
   const { fetchNextPage: fetchAnkh, isFetchingNextPage: isFetchingAnkh } = ankh;
   const ankhRows = useMemo(
-    () => (activeTab === 'mentions' ? ankh.items.filter((n) => n.type === 'mention' || n.type === 'comment') : ankh.items),
-    [ankh.items, activeTab],
+    () => (activeTab === 'mentions' && me ? ankh.items.filter(({ type, records }) => (type === 'mention' || type === 'comment') && namesPerson(records[0], me)) : ankh.items),
+    [ankh.items, activeTab, me],
   );
+  const isPending = !!user && (isLoading || !hasFetched);
+  const isWaiting = useHeadStart(MAIN_PROTOCOL === 'nostr' ? isPending && groupedItems.length === 0 : ankh.isLoading, user?.pubkey ?? '');
   const mixed = useMemo(() => {
-    // What someone wrote on both networks is one row, for what's on Ankh.
-    const onAnkh = new Set(ankhRows.flatMap((n) => (n.type === 'mention' || n.type === 'comment' ? [uriOf(n.records[0])] : [])));
-    const once = onAnkh.size === 0 ? rows : rows.filter((row) => row.type !== 'group' || !onAnkh.has(recordCopiedBy(row.group.actors[0].event) ?? ''));
     const { items, next } = mixByTime(
-      { items: once, timeOf: rowTime, keyOf: (row) => row.key, hasMore: !!user && !!hasNextPage },
+      { items: rows, timeOf: rowTime, keyOf: (row) => row.key, hasMore: !!user && !!hasNextPage },
       { items: ankhRows, timeOf: (n) => n.time, keyOf: (n) => n.key, hasMore: ankhHasMore },
     );
     return {
-      items,
+      items: joinSame(
+        withoutCopies(items, shownBy),
+        { items: rows, aboutOf: (row) => aboutNostr(row, user?.pubkey) },
+        { items: ankhRows, aboutOf: aboutAnkh },
+      ),
       hasMore: next !== undefined,
       isFetching: next === 'ankh' ? isFetchingAnkh : isFetchingNextPage,
       fetchNextPage: () => void (next === 'ankh' ? fetchAnkh() : fetchNextPage()),
@@ -515,7 +377,7 @@ export function NotificationsPage() {
           <div className="py-16 text-center text-muted-foreground">
             <FormattedMessage id="notifications.loggedOut" defaultMessage="Log in to see your notifications." />
           </div>
-        ) : mixed.items.length === 0 && ((!!user && (isLoading || !hasFetched)) || ankh.isLoading) ? (
+        ) : isWaiting || (mixed.items.length === 0 && (isPending || ankh.isLoading)) ? (
           <div className="divide-y divide-border">
             {Array.from({ length: 4 }).map((_, i) => (
               <NotificationSkeleton key={i} />
@@ -523,13 +385,20 @@ export function NotificationsPage() {
           </div>
         ) : mixed.items.length > 0 ? (
           <div>
-            {mixed.items.map(({ protocol, key, item }) => (
-              protocol === 'ankh'
-                ? <AnkhNotificationRow key={key} notification={item} isNew={item.records[0].published > ankhReadBefore.until} />
-                : item.type === 'group'
-                  ? <GroupedNotificationView key={key} group={item.group} />
-                  : <CollapsedFloodNotifications key={key} groups={item.groups} reason={item.type} />
-            ))}
+            {mixed.items.map((i) => {
+              switch (i.protocol) {
+                case 'both':
+                  return i.nostr.type === 'group' && <ReactionsNotification key={i.key} nostr={i.nostr.group} ankh={i.ankh} isNew={i.nostr.group.isNew || isNewOnAnkh(i.ankh)} />;
+                case 'ankh':
+                  return i.item.uri
+                    ? <ReactionsNotification key={i.key} ankh={i.item} isNew={isNewOnAnkh(i.item)} />
+                    : <AnkhNotificationRow key={i.key} notification={i.item} isNew={isNewOnAnkh(i.item)} />;
+                default:
+                  return i.item.type === 'group'
+                    ? <GroupedNotificationView key={i.key} group={i.item.group} />
+                    : <CollapsedFloodNotifications key={i.key} groups={i.item.groups} reason={i.item.type} />;
+              }
+            })}
             {mixed.hasMore && (
               <div ref={scrollRef} className="py-4">
                 {mixed.isFetching && (
@@ -556,14 +425,9 @@ function GroupedNotificationView({ group }: { group: GroupedNotificationItem }) 
 
   switch (group.kind) {
     case 7:
-      return solo
-        ? <LikeNotification item={group.actors[0]} isNew={group.isNew} />
-        : <LikeNotificationGroup group={group} />;
     case 6:
     case 16:
-      return solo
-        ? <RepostNotification item={group.actors[0]} isNew={group.isNew} />
-        : <RepostNotificationGroup group={group} />;
+      return <ReactionsNotification nostr={group} isNew={group.isNew} />;
     case 9735:
     case 8333:
       return solo
@@ -580,13 +444,9 @@ function GroupedNotificationView({ group }: { group: GroupedNotificationItem }) 
     case LETTER_KIND:
       return <LetterNotification item={group.actors[0]} isNew={group.isNew} />;
     case 9802:
-      return solo
-        ? <HighlightNotification item={group.actors[0]} isNew={group.isNew} />
-        : <HighlightNotificationGroup group={group} />;
+      return <HighlightNotification group={group} />;
     case 7849:
-      return solo
-        ? <QuizResultNotification item={group.actors[0]} isNew={group.isNew} />
-        : <QuizResultNotificationGroup group={group} />;
+      return <QuizResultNotification group={group} />;
     default:
       return null;
   }
@@ -651,18 +511,6 @@ function CollapsedFloodNotifications({ groups, reason }: { groups: GroupedNotifi
   );
 }
 
-/** Wrapper that adds the new-notification indicator. */
-function NotificationWrapper({ isNew, children }: { isNew: boolean; children: React.ReactNode }) {
-  return (
-    <div className={cn('relative border-b border-border-subtle', isNew && 'bg-primary/5')}>
-      {isNew && (
-        <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary z-10" />
-      )}
-      {children}
-    </div>
-  );
-}
-
 /**
  * Renders the referenced event as a NoteCard.
  * Uses the pre-fetched event from the group, falling back to useEvent.
@@ -687,29 +535,14 @@ function ReferencedNoteCard({ item }: { item: NotificationItem }) {
 }
 
 // ──────────────────────────────────────
-// Actor avatars row for condensed groups
+// Who did it
 // ──────────────────────────────────────
 
-/** Shows up to MAX_SHOWN actor avatars with an overflow "+N" badge. */
-const MAX_SHOWN = 5;
-
-function ActorAvatars({ actors }: { actors: NotificationItem[] }) {
-  const shown = actors.slice(0, MAX_SHOWN);
-  const overflow = actors.length - MAX_SHOWN;
-
-  return (
-    <div className="flex items-center gap-1.5 flex-wrap">
-      {shown.map((item) => (
-        <ActorAvatar key={item.event.id} pubkey={item.event.pubkey} />
-      ))}
-      {overflow > 0 && (
-        <span className="text-xs text-muted-foreground font-medium pl-0.5">
-          <FormattedMessage id="notifications.moreActors" defaultMessage="+{count} more" values={{ count: overflow }} />
-        </span>
-      )}
-    </div>
-  );
-}
+const actorOf = (pubkey: string): NotificationActor => ({
+  key: pubkey,
+  avatar: <ActorAvatar pubkey={pubkey} />,
+  name: <ActorName pubkey={pubkey} />,
+});
 
 function ActorAvatar({ pubkey }: { pubkey: string }) {
   const intl = useIntl();
@@ -730,89 +563,25 @@ function ActorAvatar({ pubkey }: { pubkey: string }) {
       >
         <Avatar className={cn("size-7", !isEmojiShape && "ring-2 ring-background")} shape={shape}>
           {metadata?.picture && <AvatarImage src={metadata.picture} imeta={author.data?.imeta?.picture} alt={name} />}
-          <AvatarFallback className="text-[10px]"><AvatarInitial name={name} id={pubkey} letters={2} /></AvatarFallback>
+          <AvatarFallback className="bg-primary/20 text-primary text-[10px]"><AvatarInitial name={name} id={pubkey} /></AvatarFallback>
         </Avatar>
       </Link>
     </ProfileHoverCard>
   );
 }
 
-// ──────────────────────────────────────
-// Condensed group header: avatars + action text
-// ──────────────────────────────────────
-
-function GroupHeader({
-  actors,
-  icon,
-  action,
-}: {
-  actors: NotificationItem[];
-  icon: React.ReactNode;
-  action: React.ReactNode;
-}) {
-  // Build a human-readable subject line from the first 2 actor names
-  const firstActor = actors[0];
-  const secondActor = actors[1];
-  const totalCount = actors.length;
-
-  const firstName = useActorName(firstActor.event.pubkey);
-  const secondName = useActorName(secondActor?.event.pubkey ?? '');
-
-  let subject: React.ReactNode;
-
-  if (totalCount === 1) {
-    subject = <ActorLink pubkey={firstActor.event.pubkey} name={firstName} />;
-  } else if (totalCount === 2) {
-    subject = (
-      <FormattedMessage
-        id="notifications.subject.two"
-        defaultMessage="{first} and {second}"
-        values={{
-          first: <ActorLink pubkey={firstActor.event.pubkey} name={firstName} />,
-          second: <ActorLink pubkey={secondActor.event.pubkey} name={secondName} />,
-        }}
-      />
-    );
-  } else {
-    subject = (
-      <FormattedMessage
-        id="notifications.subject.many"
-        defaultMessage="{first} and {count, plural, one {# other} other {# others}}"
-        values={{
-          first: <ActorLink pubkey={firstActor.event.pubkey} name={firstName} />,
-          count: totalCount - 1,
-        }}
-      />
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-2 px-4 pt-3 pb-2">
-      <ActorAvatars actors={actors} />
-      <div className="flex items-center gap-1.5 text-sm">
-        <span className="shrink-0 text-muted-foreground">{icon}</span>
-        <span className="font-medium min-w-0 truncate">{subject}</span>
-        <span className="text-muted-foreground shrink-0">{action}</span>
-      </div>
-    </div>
-  );
-}
-
-/** Helper hook to get a display name for a pubkey. */
-function useActorName(pubkey: string): string {
+function ActorName({ pubkey }: { pubkey: string }) {
   const intl = useIntl();
-  const author = useAuthor(pubkey || 'dummy');
-  return profileName(author.data?.metadata) ?? intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-}
-
-function ActorLink({ pubkey, name }: { pubkey: string; name: string }) {
   const author = useAuthor(pubkey);
   const metadata = author.data?.metadata;
+  const name = profileName(metadata) ?? intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
   const profileUrl = useProfileUrl(pubkey, metadata);
+
+  if (author.isLoading) return <Skeleton className="inline-block h-4 w-24 align-middle" />;
 
   return (
     <ProfileHoverCard pubkey={pubkey} asChild>
-      <Link to={profileUrl} className="font-bold hover:underline">
+      <Link to={profileUrl} className="font-bold hover:underline truncate min-w-0">
         {author.data?.event ? (
           <EmojifiedText tags={author.data.event.tags}>{name}</EmojifiedText>
         ) : name}
@@ -822,54 +591,60 @@ function ActorLink({ pubkey, name }: { pubkey: string; name: string }) {
 }
 
 // ──────────────────────────────────────
-// Like Notification (single actor)
+// Reactions and reposts, of either network or both
 // ──────────────────────────────────────
-function LikeNotification({ item, isNew }: { item: NotificationItem; isNew: boolean }) {
-  const isProfileReaction = item.referencedEvent?.kind === 0
-    || item.event.tags.some(([name, value]) => name === 'a' && value?.startsWith('0:'));
-  const noun = isProfileReaction ? kindNouns.profile : getNotificationKindNoun(item.referencedEvent?.kind);
-  return (
-    <NotificationWrapper isNew={isNew}>
-      <div className={cn('px-4 pt-3', isProfileReaction && 'pb-3')}>
-        <NotificationHeader
-          actorPubkey={item.event.pubkey}
-          icon={
-            <span className="text-base leading-none size-4 flex items-center justify-center">
-              <ReactionEmoji content={item.event.content.trim()} tags={item.event.tags} pubkey={item.event.pubkey} className="inline-block h-4 w-4 object-contain" />
-            </span>
-          }
-          action={
-            <ActionLink event={item.event}>
-              <FormattedMessage id="notifications.action.reacted" defaultMessage="reacted to your {noun}" values={{ noun: <FormattedMessage {...noun} /> }} />
-            </ActionLink>
-          }
-        />
-      </div>
-      {!isProfileReaction && <ReferencedNoteCard item={item} />}
-    </NotificationWrapper>
-  );
+
+function nostrReactions({ kind, actors }: GroupedNotificationItem): NotificationReaction[] {
+  return actors.map(({ event }) => ({
+    ...actorOf(event.pubkey),
+    time: event.created_at * 1000,
+    icon: kind === 7
+      ? <ReactionEmoji content={event.content.trim()} tags={event.tags} pubkey={event.pubkey} className="inline-block h-4 w-4 object-contain" />
+      : <RepostIcon className="size-4 text-accent" />,
+    to: `/${encodeEventAddress(event)}`,
+  }));
 }
 
-// ──────────────────────────────────────
-// Repost Notification (single actor)
-// ──────────────────────────────────────
-function RepostNotification({ item, isNew }: { item: NotificationItem; isNew: boolean }) {
-  const noun = getNotificationKindNoun(item.referencedEvent?.kind);
+/** Reactions to a profile, which stand alone and have no post to show. */
+const isToProfile = ({ referencedEvent, actors: [{ event }] }: GroupedNotificationItem): boolean =>
+  referencedEvent?.kind === 0 || event.tags.some(([name, value]) => name === 'a' && value?.startsWith('0:'));
+
+/**
+ * Everyone who reacted to one thing of the reader's, or who reposted it. If it's
+ * on both networks, that's people of either, and it's shown as on the one in front.
+ */
+function ReactionsNotification({ nostr, ankh, isNew }: { nostr?: GroupedNotificationItem; ankh?: AnkhNotification; isNew: boolean }) {
+  const front = useFrontProtocol();
+  const reactions = [...(nostr ? nostrReactions(nostr) : []), ...(ankh ? ankhReactions(ankh.records) : [])].sort((a, b) => b.time - a.time);
+  const [newest] = reactions;
+  const shown = nostr && ankh ? front : nostr ? 'nostr' : 'ankh';
+  const ankhKind = ankh?.about?.kind ?? kindIn(ankh?.uri);
+  const isProfile = nostr ? isToProfile(nostr) : ankhKind === PROFILE_KIND;
+  const noun = isProfile ? notificationNouns.profile : nostr ? getNotificationKindNoun(nostr.referencedEvent?.kind) : nounFor(ankhKind);
+  const values = { noun: <FormattedMessage {...noun} /> };
+  const isReaction = nostr ? nostr.kind === 7 : ankh?.type === 'reaction';
+
   return (
-    <NotificationWrapper isNew={isNew}>
-      <div className="px-4 pt-3">
-        <NotificationHeader
-          actorPubkey={item.event.pubkey}
-          icon={<RepostIcon className="size-4 text-accent" />}
-          action={
-            <ActionLink event={item.event}>
-              <FormattedMessage id="notifications.action.reposted" defaultMessage="reposted your {noun}" values={{ noun: <FormattedMessage {...noun} /> }} />
-            </ActionLink>
-          }
-        />
-      </div>
-      <ReferencedNoteCard item={item} />
-    </NotificationWrapper>
+    <NotificationRow
+      isNew={isNew}
+      icon={newest.icon}
+      actors={reactions}
+      action={
+        <Link to={newest.to} className="hover:underline">
+          {isReaction
+            ? reactions.length === 1
+              ? <FormattedMessage id="notifications.action.reacted" defaultMessage="reacted to your {noun}" values={values} />
+              : <FormattedMessage id="notifications.action.reactedGroup" defaultMessage="reacted to your {noun}" values={values} />
+            : reactions.length === 1
+              ? <FormattedMessage id="notifications.action.reposted" defaultMessage="reposted your {noun}" values={values} />
+              : <FormattedMessage id="notifications.action.repostedGroup" defaultMessage="reposted your {noun}" values={values} />}
+        </Link>
+      }
+    >
+      {!isProfile && (shown === 'ankh' && ankh?.uri
+        ? <AnkhSubjectCard uri={ankh.uri} />
+        : nostr && <ReferencedNoteCard item={nostr.actors[0]} />)}
+    </NotificationRow>
   );
 }
 
@@ -932,23 +707,21 @@ function ZapNotification({ item, isNew }: { item: NotificationItem; isNew: boole
     : undefined;
 
   return (
-    <NotificationWrapper isNew={isNew}>
-      <div className="px-4 pt-3">
-        <NotificationHeader
-          actorPubkey={senderPubkey}
-          icon={<Zap className="size-4 text-amber-500 fill-amber-500" />}
-          action={
-            <>
-              <ActionLink event={event}>{actionText}</ActionLink>
-              {item.unverified && <UnverifiedZapLabel own />}
-            </>
-          }
-        />
-      </div>
+    <NotificationRow
+      isNew={isNew}
+      icon={<Zap className="size-4 text-amber-500 fill-amber-500" />}
+      actors={[actorOf(senderPubkey)]}
+      action={
+        <>
+          <ActionLink event={event}>{actionText}</ActionLink>
+          {item.unverified && <UnverifiedZapLabel own />}
+        </>
+      }
+    >
       {recipientPubkey
         ? <ZapRecipientCard recipientPubkey={recipientPubkey} timestamp={event.created_at} />
         : <ReferencedNoteCard item={item} />}
-    </NotificationWrapper>
+    </NotificationRow>
   );
 }
 
@@ -1039,56 +812,6 @@ function ZapRecipientCard({
 }
 
 // ──────────────────────────────────────
-// Like Notification (grouped)
-// ──────────────────────────────────────
-function LikeNotificationGroup({ group }: { group: GroupedNotificationItem }) {
-  // Use the first actor's reaction emoji as the icon
-  const firstEvent = group.actors[0].event;
-  const isProfileReaction = group.referencedEvent?.kind === 0
-    || firstEvent.tags.some(([name, value]) => name === 'a' && value?.startsWith('0:'));
-  const noun = isProfileReaction ? kindNouns.profile : getNotificationKindNoun(group.referencedEvent?.kind);
-  return (
-    <NotificationWrapper isNew={group.isNew}>
-      <GroupHeader
-        actors={group.actors}
-        icon={
-          <span className="text-base leading-none size-4 flex items-center justify-center">
-            <ReactionEmoji content={firstEvent.content.trim()} tags={firstEvent.tags} pubkey={firstEvent.pubkey} className="inline-block h-4 w-4 object-contain" />
-          </span>
-        }
-        action={
-          <ActionLink event={firstEvent}>
-            <FormattedMessage id="notifications.action.reactedGroup" defaultMessage="reacted to your {noun}" values={{ noun: <FormattedMessage {...noun} /> }} />
-          </ActionLink>
-        }
-      />
-      {!isProfileReaction && <ReferencedNoteCard item={group.actors[0]} />}
-    </NotificationWrapper>
-  );
-}
-
-// ──────────────────────────────────────
-// Repost Notification (grouped)
-// ──────────────────────────────────────
-function RepostNotificationGroup({ group }: { group: GroupedNotificationItem }) {
-  const noun = getNotificationKindNoun(group.referencedEvent?.kind);
-  return (
-    <NotificationWrapper isNew={group.isNew}>
-      <GroupHeader
-        actors={group.actors}
-        icon={<RepostIcon className="size-4 text-accent" />}
-        action={
-          <ActionLink event={group.actors[0].event}>
-            <FormattedMessage id="notifications.action.repostedGroup" defaultMessage="reposted your {noun}" values={{ noun: <FormattedMessage {...noun} /> }} />
-          </ActionLink>
-        }
-      />
-      <ReferencedNoteCard item={group.actors[0]} />
-    </NotificationWrapper>
-  );
-}
-
-// ──────────────────────────────────────
 // Zap Notification (grouped)
 // ──────────────────────────────────────
 function ZapNotificationGroup({ group }: { group: GroupedNotificationItem }) {
@@ -1112,35 +835,30 @@ function ZapNotificationGroup({ group }: { group: GroupedNotificationItem }) {
     }
   }
 
-  // Extract sender pubkeys from zap events to use as the actor pubkeys
-  // (for 9735 the receipt is signed by the LNURL provider; for 8333 the
-  // sender already authors the event).
-  const zapActors = useMemo<NotificationItem[]>(() => {
-    return group.actors.map((item) => {
-      const senderPubkey = getZapSenderPubkey(item.event);
-      if (senderPubkey === item.event.pubkey) return item;
-      return { ...item, event: { ...item.event, pubkey: senderPubkey } };
-    });
-  }, [group.actors]);
-
   const { format: formatMoney } = useFormatMoney();
   const amount = totalSats > 0 ? formatMoney(totalSats) : undefined;
+  // Someone may have zapped more than once.
+  const senders = [...new Set(group.actors.map((item) => getZapSenderPubkey(item.event)))];
 
   return (
-    <NotificationWrapper isNew={group.isNew}>
-      <GroupHeader
-        actors={zapActors}
-        icon={<Zap className="size-4 text-amber-500 fill-amber-500" />}
-        action={
-          <ActionLink event={group.actors[0].event}>
-            {amount
+    <NotificationRow
+      isNew={group.isNew}
+      icon={<Zap className="size-4 text-amber-500 fill-amber-500" />}
+      actors={senders.map(actorOf)}
+      action={
+        <ActionLink event={group.actors[0].event}>
+          {senders.length === 1
+            ? amount
+              ? <FormattedMessage id="notifications.action.zappedAmount" defaultMessage="zapped you {amount}" values={{ amount }} />
+              : <FormattedMessage id="notifications.action.zapped" defaultMessage="zapped you" />
+            : amount
               ? <FormattedMessage id="notifications.action.zappedGroupAmount" defaultMessage="zapped you {amount}" values={{ amount }} />
               : <FormattedMessage id="notifications.action.zappedGroup" defaultMessage="zapped you" />}
-          </ActionLink>
-        }
-      />
+        </ActionLink>
+      }
+    >
       <ReferencedNoteCard item={group.actors[0]} />
-    </NotificationWrapper>
+    </NotificationRow>
   );
 }
 
@@ -1152,21 +870,18 @@ function MentionNotification({ item, isNew }: { item: NotificationItem; isNew: b
   const isReply = item.event.kind !== 9802 && isReplyEvent(item.event);
 
   return (
-    <NotificationWrapper isNew={isNew}>
-      <div className="px-4 pt-3">
-        <NotificationHeader
-          actorPubkey={item.event.pubkey}
-          icon={isReply
-            ? <MessageCircle className="size-4 text-primary" />
-            : <AtSign className="size-4 text-primary" />
-          }
-          action={isReply
-            ? <FormattedMessage id="notifications.action.repliedToNote" defaultMessage="replied to your note" />
-            : <FormattedMessage id="notifications.action.mentioned" defaultMessage="mentioned you" />}
-        />
-      </div>
+    <NotificationRow
+      isNew={isNew}
+      icon={isReply
+        ? <MessageCircle className="size-4 text-primary" />
+        : <AtSign className="size-4 text-primary" />}
+      actors={[actorOf(item.event.pubkey)]}
+      action={isReply
+        ? <AnswerAction noun={notificationNouns.post} isReply />
+        : <FormattedMessage id="notifications.action.mentioned" defaultMessage="mentioned you" />}
+    >
       <NoteCard event={item.event} className="border-0" />
-    </NotificationWrapper>
+    </NotificationRow>
   );
 }
 
@@ -1180,22 +895,16 @@ function CommentNotification({ item, isNew }: { item: NotificationItem; isNew: b
   const parentKind = item.event.tags.find(([name]) => name === 'k')?.[1];
   const parentKindNum = parentKind ? parseInt(parentKind, 10) : undefined;
   const noun = getNotificationKindNoun(isNaN(parentKindNum as number) ? undefined : parentKindNum);
-  const nounNode = <FormattedMessage {...noun} />;
-  const action = REPLY_PARENT_KINDS.has(parentKind ?? '')
-    ? <FormattedMessage id="notifications.action.replied" defaultMessage="replied to your {noun}" values={{ noun: nounNode }} />
-    : <FormattedMessage id="notifications.action.commented" defaultMessage="commented on your {noun}" values={{ noun: nounNode }} />;
 
   return (
-    <NotificationWrapper isNew={isNew}>
-      <div className="px-4 pt-3">
-        <NotificationHeader
-          actorPubkey={item.event.pubkey}
-          icon={<MessageCircle className="size-4 text-primary" />}
-          action={action}
-        />
-      </div>
+    <NotificationRow
+      isNew={isNew}
+      icon={<MessageCircle className="size-4 text-primary" />}
+      actors={[actorOf(item.event.pubkey)]}
+      action={<AnswerAction noun={noun} isReply={REPLY_PARENT_KINDS.has(parentKind ?? '')} />}
+    >
       <NoteCard event={item.event} className="border-0" />
-    </NotificationWrapper>
+    </NotificationRow>
   );
 }
 
@@ -1215,54 +924,50 @@ function LetterNotification({ item, isNew }: { item: NotificationItem; isNew: bo
   }), [item.event]);
 
   return (
-    <>
-      <NotificationWrapper isNew={isNew}>
-        <div className="px-4 pt-3">
-          <NotificationHeader
-            actorPubkey={item.event.pubkey}
-            icon={<Mail className="size-4 text-primary" />}
-            action={<FormattedMessage id="notifications.action.sentLetter" defaultMessage="sent you a letter" />}
+    <NotificationRow
+      isNew={isNew}
+      icon={<Mail className="size-4 text-primary" />}
+      actors={[actorOf(item.event.pubkey)]}
+      action={<FormattedMessage id="notifications.action.sentLetter" defaultMessage="sent you a letter" />}
+    >
+      <div className="flex flex-col items-center gap-3 px-4 pb-4 pt-2">
+        <div className="w-[280px]">
+          <EnvelopeCard
+            letter={letter}
+            mode="inbox"
+            index={0}
+            onClick={() => setShowDetail(true)}
+            minimal
           />
         </div>
-        <div className="flex flex-col items-center gap-3 px-4 pb-4 pt-2">
-          <div className="w-[280px]">
-            <EnvelopeCard
-              letter={letter}
-              mode="inbox"
-              index={0}
-              onClick={() => setShowDetail(true)}
-              minimal
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              className="rounded-full px-5 h-9 text-sm font-medium gap-1.5 can-hover:bg-primary can-hover:text-primary-foreground transition-colors"
-              onClick={() => navigate('/letters')}
-            >
-              <Mail className="size-3.5" />
-              <FormattedMessage id="notifications.viewAllLetters" defaultMessage="View all letters" />
-            </Button>
-            <Button
-              variant="default"
-              className="rounded-full px-5 h-9 text-sm font-medium gap-1.5 bg-primary text-primary-foreground can-hover:bg-primary/90 border border-transparent"
-              onClick={() => navigate(`/letters/compose?to=${nip19.npubEncode(item.event.pubkey)}`)}
-            >
-              <InkPenIcon className="size-3.5" strokeWidth={2} />
-              <FormattedMessage id="notifications.replyToLetter" defaultMessage="Reply" />
-            </Button>
-          </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="rounded-full px-5 h-9 text-sm font-medium gap-1.5 can-hover:bg-primary can-hover:text-primary-foreground transition-colors"
+            onClick={() => navigate('/letters')}
+          >
+            <Mail className="size-3.5" />
+            <FormattedMessage id="notifications.viewAllLetters" defaultMessage="View all letters" />
+          </Button>
+          <Button
+            variant="default"
+            className="rounded-full px-5 h-9 text-sm font-medium gap-1.5 bg-primary text-primary-foreground can-hover:bg-primary/90 border border-transparent"
+            onClick={() => navigate(`/letters/compose?to=${nip19.npubEncode(item.event.pubkey)}`)}
+          >
+            <InkPenIcon className="size-3.5" strokeWidth={2} />
+            <FormattedMessage id="notifications.replyToLetter" defaultMessage="Reply" />
+          </Button>
         </div>
-        <LetterDetailSheet
-          letter={showDetail ? letter : null}
-          onClose={() => setShowDetail(false)}
-          onReply={(npub) => {
-            setShowDetail(false);
-            navigate(`/letters/compose?to=${npub}`);
-          }}
-        />
-      </NotificationWrapper>
-    </>
+      </div>
+      <LetterDetailSheet
+        letter={showDetail ? letter : null}
+        onClose={() => setShowDetail(false)}
+        onReply={(npub) => {
+          setShowDetail(false);
+          navigate(`/letters/compose?to=${npub}`);
+        }}
+      />
+    </NotificationRow>
   );
 }
 
@@ -1303,43 +1008,28 @@ function HighlightExcerpt({ event }: { event: NostrEvent }) {
   );
 }
 
-function HighlightNotification({ item, isNew }: { item: NotificationItem; isNew: boolean }) {
+function HighlightNotification({ group }: { group: GroupedNotificationItem }) {
   const { user } = useCurrentUser();
+  const [item] = group.actors;
   if (user && isHighlightMention(item.event, user.pubkey)) {
-    return <MentionNotification item={item} isNew={isNew} />;
+    return <MentionNotification item={item} isNew={group.isNew} />;
   }
-  const noun = getNotificationKindNoun(item.referencedEvent?.kind);
+  // Grouping is keyed by (highlight event id), so in practice every group
+  // here contains one actor — several are handled just in case the grouping
+  // policy changes.
+  const values = { noun: <FormattedMessage {...getNotificationKindNoun(group.referencedEvent?.kind)} /> };
   return (
-    <NotificationWrapper isNew={isNew}>
-      <div className="px-4 pt-3">
-        <NotificationHeader
-          actorPubkey={item.event.pubkey}
-          icon={<Quote className="size-4 text-primary" />}
-          action={<FormattedMessage id="notifications.action.highlighted" defaultMessage="highlighted your {noun}" values={{ noun: <FormattedMessage {...noun} /> }} />}
-        />
-      </div>
+    <NotificationRow
+      isNew={group.isNew}
+      icon={<Quote className="size-4 text-primary" />}
+      actors={group.actors.map(({ event }) => actorOf(event.pubkey))}
+      action={group.actors.length === 1
+        ? <FormattedMessage id="notifications.action.highlighted" defaultMessage="highlighted your {noun}" values={values} />
+        : <FormattedMessage id="notifications.action.highlightedGroup" defaultMessage="highlighted your {noun}" values={values} />}
+    >
       <HighlightExcerpt event={item.event} />
       <ReferencedNoteCard item={item} />
-    </NotificationWrapper>
-  );
-}
-
-function HighlightNotificationGroup({ group }: { group: GroupedNotificationItem }) {
-  // Grouping is keyed by (highlight event id), so in practice every group
-  // here contains one actor — keep the group fallback just in case the
-  // grouping policy changes.
-  const noun = getNotificationKindNoun(group.referencedEvent?.kind);
-  const first = group.actors[0];
-  return (
-    <NotificationWrapper isNew={group.isNew}>
-      <GroupHeader
-        actors={group.actors}
-        icon={<Quote className="size-4 text-primary" />}
-        action={<FormattedMessage id="notifications.action.highlightedGroup" defaultMessage="highlighted your {noun}" values={{ noun: <FormattedMessage {...noun} /> }} />}
-      />
-      {first && <HighlightExcerpt event={first.event} />}
-      {first && <ReferencedNoteCard item={first} />}
-    </NotificationWrapper>
+    </NotificationRow>
   );
 }
 
@@ -1384,37 +1074,25 @@ function QuizResultOutcomeLine({ event }: { event: NostrEvent }) {
   );
 }
 
-function QuizResultNotification({ item, isNew }: { item: NotificationItem; isNew: boolean }) {
+function QuizResultNotification({ group }: { group: GroupedNotificationItem }) {
+  const [item] = group.actors;
+  const solo = group.actors.length === 1;
   return (
-    <NotificationWrapper isNew={isNew}>
-      <div className="px-4 pt-3">
-        <NotificationHeader
-          actorPubkey={item.event.pubkey}
-          icon={<ClipboardCheck className="size-4 text-primary" />}
-          action={
-            <ActionLink event={item.event}>
-              <FormattedMessage id="notifications.action.tookQuiz" defaultMessage="took your quiz" />
-            </ActionLink>
-          }
-        />
-      </div>
-      <QuizResultOutcomeLine event={item.event} />
+    <NotificationRow
+      isNew={group.isNew}
+      icon={<ClipboardCheck className="size-4 text-primary" />}
+      actors={group.actors.map(({ event }) => actorOf(event.pubkey))}
+      action={solo
+        ? (
+          <ActionLink event={item.event}>
+            <FormattedMessage id="notifications.action.tookQuiz" defaultMessage="took your quiz" />
+          </ActionLink>
+        )
+        : <FormattedMessage id="notifications.action.tookQuizGroup" defaultMessage="took your quiz" />}
+    >
+      {solo && <QuizResultOutcomeLine event={item.event} />}
       <ReferencedNoteCard item={item} />
-    </NotificationWrapper>
-  );
-}
-
-function QuizResultNotificationGroup({ group }: { group: GroupedNotificationItem }) {
-  const first = group.actors[0];
-  return (
-    <NotificationWrapper isNew={group.isNew}>
-      <GroupHeader
-        actors={group.actors}
-        icon={<ClipboardCheck className="size-4 text-primary" />}
-        action={<FormattedMessage id="notifications.action.tookQuizGroup" defaultMessage="took your quiz" />}
-      />
-      {first && <ReferencedNoteCard item={first} />}
-    </NotificationWrapper>
+    </NotificationRow>
   );
 }
 
@@ -1450,14 +1128,12 @@ function BadgeAwardNotification({ item, isNew }: { item: NotificationItem; isNew
   );
 
   return (
-    <NotificationWrapper isNew={isNew}>
-      <div className="px-4 pt-3">
-        <NotificationHeader
-          actorPubkey={item.event.pubkey}
-          icon={<Award className="size-4 text-primary" />}
-          action={<FormattedMessage id="notifications.action.awardedBadge" defaultMessage="awarded you a badge" />}
-        />
-      </div>
+    <NotificationRow
+      isNew={isNew}
+      icon={<Award className="size-4 text-primary" />}
+      actors={[actorOf(item.event.pubkey)]}
+      action={<FormattedMessage id="notifications.action.awardedBadge" defaultMessage="awarded you a badge" />}
+    >
       {definitionEvent && (
         <Link to={badgeNaddr ? `/${badgeNaddr}` : '#'} className="block">
           <BadgeContent event={definitionEvent} />
@@ -1466,7 +1142,7 @@ function BadgeAwardNotification({ item, isNew }: { item: NotificationItem; isNew
       <div className="flex justify-center pb-4 pt-1">
         <AcceptBadgeButton awardEvent={item.event} prominent />
       </div>
-    </NotificationWrapper>
+    </NotificationRow>
   );
 }
 
@@ -1486,12 +1162,12 @@ function BadgeAwardNotificationGroup({ group }: { group: GroupedNotificationItem
   const { badgeMap } = useBadgeDefinitions(badgeRefs);
 
   return (
-    <NotificationWrapper isNew={group.isNew}>
-      <GroupHeader
-        actors={group.actors}
-        icon={<Award className="size-4 text-primary" />}
-        action={<FormattedMessage id="notifications.action.awardedBadges" defaultMessage="awarded you badges" />}
-      />
+    <NotificationRow
+      isNew={group.isNew}
+      icon={<Award className="size-4 text-primary" />}
+      actors={group.actors.map(({ event }) => actorOf(event.pubkey))}
+      action={<FormattedMessage id="notifications.action.awardedBadges" defaultMessage="awarded you badges" />}
+    >
       <div className="px-4 pb-3 space-y-2">
         {group.actors.map((actor) => {
           const parsed = parseBadgeATag(actor.event);
@@ -1529,50 +1205,7 @@ function BadgeAwardNotificationGroup({ group }: { group: GroupedNotificationItem
           );
         })}
       </div>
-    </NotificationWrapper>
-  );
-}
-
-// ──────────────────────────────────────
-// Notification Header: icon + actor name + action (used for standalone items)
-// ──────────────────────────────────────
-function NotificationHeader({
-  actorPubkey,
-  icon,
-  action,
-}: {
-  actorPubkey: string;
-  icon: React.ReactNode;
-  action: React.ReactNode;
-}) {
-  const intl = useIntl();
-  const author = useAuthor(actorPubkey);
-  const metadata = author.data?.metadata;
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const profileUrl = useProfileUrl(actorPubkey, metadata);
-
-  if (author.isLoading) {
-    return (
-      <div className="flex items-center gap-2 text-sm mb-2">
-        <span className="shrink-0">{icon}</span>
-        <Skeleton className="h-4 w-24" />
-        <span className="text-muted-foreground shrink-0">{action}</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-center gap-2 text-sm mb-2">
-      <span className="shrink-0">{icon}</span>
-      <ProfileHoverCard pubkey={actorPubkey} asChild>
-        <Link to={profileUrl} className="font-bold hover:underline truncate min-w-0">
-          {author.data?.event ? (
-            <EmojifiedText tags={author.data.event.tags}>{displayName}</EmojifiedText>
-          ) : displayName}
-        </Link>
-      </ProfileHoverCard>
-      <span className="text-muted-foreground shrink-0">{action}</span>
-    </div>
+    </NotificationRow>
   );
 }
 

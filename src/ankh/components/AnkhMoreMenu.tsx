@@ -5,17 +5,13 @@ import { isAddressable, uriOf, type AnkhRecord } from '@ankh-protocol/ankh/recor
 import { AtSign, Bell, BellOff, Copy, FileJson, Flag, Link, Pencil, Share2, StickyNote, Trash2, VolumeX } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { MenuAdvanced, MenuCloseButton, MenuDivider, MenuItem, QuickAction, QuickActions } from '@/components/ActionMenu';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
-import { CopyButton } from '@/components/EventJsonDialog';
+import { DeletePostDialogView } from '@/components/DeletePostDialog';
 import { MountOnOpen } from '@/components/MountOnOpen';
 import { ReplyComposeModal } from '@/components/ReplyComposeModal';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useShareOrigin } from '@/hooks/useShareOrigin';
 import { toast } from '@/hooks/useToast';
 import { impactLight } from '@/lib/haptics';
@@ -23,11 +19,11 @@ import { canShare, shareOrCopy } from '@/lib/share';
 
 import { useAnkhRelays, useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
-import { useAnkhMutes } from '../hooks/useAnkhMutes';
+import { useMutingPerson, useMutingThread } from '../hooks/useMuting';
 import { useNostrCopying } from '../hooks/useNostrAccount';
-import { kindPath } from '../kinds/registry';
 import { asComment, asText } from '../lib/bodies';
 import { ankhLink, ankhPath } from '../lib/paths';
+import { AnkhJsonDialog } from './AnkhJsonDialog';
 import { useAnkhName } from './AnkhPerson';
 import { AnkhQuote } from './AnkhRecordCard';
 import { AnkhReportDialog } from './AnkhReportDialog';
@@ -53,10 +49,16 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
   const relays = useAnkhRelays();
   const { me } = useAnkhUser();
   const name = useAnkhName(record.author);
-  const { mute, unmute, remove, attempt } = useAnkhActions();
+  const { remove, attempt } = useAnkhActions();
   const { uncopy } = useNostrCopying();
+  const [isDeleting, setDeleting] = useState(false);
   const deletePost = async () => {
-    if (!(await attempt(() => remove(record)))) return;
+    setDeleting(true);
+    const isGone = await attempt(() => remove(record));
+    setDeleting(false);
+    if (!isGone) return;
+    markDone();
+    setOpened(undefined);
     toast({ title: intl.formatMessage({ id: 'note.moreMenu.postDeleted', defaultMessage: 'Post deleted' }) });
     await uncopy(record).catch((e: unknown) => {
       console.error('Failed to delete a copy on Nostr:', e);
@@ -67,17 +69,13 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
       });
     });
   };
-  const { mutesOf } = useAnkhMutes();
   const [opened, setOpened] = useState<Opened>();
   const [advanced, setAdvanced] = useState(false);
 
   const uri = uriOf(record);
   const path = ankhPath(uri)!;
-  const root = asComment(record)?.ancestors[0] ?? uri;
-  const [personMutes, threadMutes] = [mutesOf(record.author), mutesOf(root)];
+  const [person, thread] = [useMutingPerson(record.author), useMutingThread(asComment(record)?.ancestors[0] ?? uri)];
   const mine = me === record.author;
-  const json = JSON.stringify(record, null, 2);
-  const aboutKind = kindPath(record.kind);
   const close = () => onOpenChange(false);
 
   // What the menu opened hands back to it when it's dismissed, unless it did its job.
@@ -100,10 +98,10 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
     done.current = true;
   };
 
-  const act = (action: () => Promise<unknown>, title: string) => {
+  const act = (action: (() => Promise<unknown>) | undefined, title: string) => {
     impactLight();
     close();
-    if (!me) return askForAnkh();
+    if (!action) return askForAnkh();
     void attempt(action).then((ok) => ok && toast({ title }));
   };
   const linkCopied = () => toast({ title: intl.formatMessage({ id: 'note.moreMenu.linkCopied', defaultMessage: 'Link copied to clipboard' }) });
@@ -165,34 +163,34 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
             <>
               <MenuDivider label={intl.formatMessage({ id: 'note.moreMenu.section.feed', defaultMessage: 'Your feed' })} uppercase />
               <div className="py-1">
-                {threadMutes.length > 0 ? (
+                {thread.isMuted ? (
                   <MenuItem
                     icon={<Bell className="size-5" />}
                     label={intl.formatMessage({ id: 'note.moreMenu.unmuteConversation', defaultMessage: 'Unmute Conversation' })}
-                    onClick={() => act(() => unmute(threadMutes), intl.formatMessage({ id: 'note.moreMenu.conversationUnmuted', defaultMessage: 'Conversation unmuted' }))}
+                    onClick={() => act(thread.toggle, intl.formatMessage({ id: 'note.moreMenu.conversationUnmuted', defaultMessage: 'Conversation unmuted' }))}
                   />
                 ) : (
                   <MenuItem
                     icon={<BellOff className="size-5" />}
                     label={intl.formatMessage({ id: 'note.moreMenu.muteConversation', defaultMessage: 'Mute Conversation' })}
-                    onClick={() => act(() => mute(root), intl.formatMessage({ id: 'note.moreMenu.conversationMuted', defaultMessage: 'Conversation muted' }))}
+                    onClick={() => act(thread.toggle, intl.formatMessage({ id: 'note.moreMenu.conversationMuted', defaultMessage: 'Conversation muted' }))}
                   />
                 )}
               </div>
               <MenuDivider label={intl.formatMessage({ id: 'note.moreMenu.section.user', defaultMessage: '@{name}' }, { name })} />
               <div className="py-1">
                 <MenuItem icon={<AtSign className="size-5" />} label={intl.formatMessage({ id: 'note.moreMenu.mention', defaultMessage: 'Mention' })} onClick={() => show('mention')} />
-                {personMutes.length > 0 ? (
+                {person.isMuted ? (
                   <MenuItem
                     icon={<VolumeX className="size-5" />}
                     label={intl.formatMessage({ id: 'note.moreMenu.unmuteUser', defaultMessage: 'Unmute' })}
-                    onClick={() => act(() => unmute(personMutes), intl.formatMessage({ id: 'note.moreMenu.userUnmuted', defaultMessage: 'Unmuted @{name}' }, { name }))}
+                    onClick={() => act(person.toggle, intl.formatMessage({ id: 'note.moreMenu.userUnmuted', defaultMessage: 'Unmuted @{name}' }, { name }))}
                   />
                 ) : (
                   <MenuItem
                     icon={<VolumeX className="size-5" />}
                     label={intl.formatMessage({ id: 'note.moreMenu.muteUser', defaultMessage: 'Mute' })}
-                    onClick={() => act(() => mute(record.author), intl.formatMessage({ id: 'note.moreMenu.userMuted', defaultMessage: 'Muted @{name}' }, { name }))}
+                    onClick={() => act(person.toggle, intl.formatMessage({ id: 'note.moreMenu.userMuted', defaultMessage: 'Muted @{name}' }, { name }))}
                   />
                 )}
                 <MenuItem icon={<Flag className="size-5" />} label={intl.formatMessage({ id: 'note.moreMenu.report', defaultMessage: 'Report' })} onClick={() => show('report')} destructive />
@@ -225,39 +223,15 @@ function Menu({ record, open, onOpenChange }: AnkhMoreMenuProps) {
       <ReplyComposeModal open={opened === 'mention'} onOpenChange={back} onSuccess={markDone} mention={record.author} title={intl.formatMessage({ id: 'note.moreMenu.mentionComposeTitle', defaultMessage: 'New post' })} />
       {mine && <ReplyComposeModal open={opened === 'edit'} onOpenChange={back} onSuccess={markDone} edit={record} />}
 
-      <Dialog open={opened === 'json'} onOpenChange={back}>
-        <DialogContent className="max-w-2xl rounded-2xl" onClick={(e) => e.stopPropagation()}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FormattedMessage id="ankh.menu.record" defaultMessage="Ankh record" />
-              <CopyButton text={json} label="JSON" />
-            </DialogTitle>
-          </DialogHeader>
-          <pre className="inset-well max-h-[60dvh] overflow-auto rounded-lg p-3 text-xs whitespace-pre-wrap break-all">{json}</pre>
-          {aboutKind && <RouterLink to={aboutKind} className="justify-self-start text-sm text-primary hover:underline"><FormattedMessage id="ankh.menu.aboutKind" defaultMessage="About this kind of record" /></RouterLink>}
-        </DialogContent>
-      </Dialog>
+      <AnkhJsonDialog record={record} open={opened === 'json'} onOpenChange={back} />
 
-      <AlertDialog open={opened === 'delete'} onOpenChange={back}>
-        <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-          <AlertDialogHeader>
-            <AlertDialogTitle><FormattedMessage id="note.moreMenu.deleteConfirm.title" defaultMessage="Delete post?" /></AlertDialogTitle>
-            <AlertDialogDescription><FormattedMessage id="ankh.delete.description" defaultMessage="Relays stop serving it, but someone may have a copy." /></AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel><FormattedMessage id="common.cancel" defaultMessage="Cancel" /></AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                markDone();
-                void deletePost();
-              }}
-            >
-              <FormattedMessage id="note.moreMenu.deleteConfirm.confirm" defaultMessage="Delete" />
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeletePostDialogView
+        open={opened === 'delete'}
+        onOpenChange={back}
+        description={<FormattedMessage id="ankh.delete.description" defaultMessage="Relays stop serving it, but someone may have a copy." />}
+        isDeleting={isDeleting}
+        onDelete={() => void deletePost()}
+      />
     </>
   );
 }

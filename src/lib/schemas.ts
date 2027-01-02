@@ -285,9 +285,12 @@ export const QuickReactionSchema = z.object({
 export const QuickReactionsSchema = z.array(QuickReactionSchema)
   .transform((arr) => arr.slice(0, MAX_QUICK_REACTIONS));
 
-/** An Ankh relay's URL: an https origin and `/`. Those kept from before Ankh had the `/` get it. */
+/**
+ * An Ankh relay's URL: an https origin and `/`, or an http one on this machine, which only a development build can use. Those kept from before
+ * Ankh had the `/` get it.
+ */
 const AnkhRelaySchema = z.string()
-  .regex(/^https:\/\/[^/?#@\s]+\/?$/)
+  .regex(/^(https:\/\/[^/?#@\s]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)\/?$/)
   .refine((url) => URL.canParse(url))
   .transform((url) => new URL(url).href);
 
@@ -416,6 +419,7 @@ export const EncryptedSettingsSchema = z.looseObject({
   notificationsEnabled: z.boolean().optional(),
   notificationStyle: z.enum(['push', 'persistent']).optional(),
   notificationsCursor: z.number().optional(),
+  ankhNotificationsCursor: z.string().optional(),
   notificationPreferences: z.object({
     reactions: z.boolean().optional(),
     reposts: z.boolean().optional(),

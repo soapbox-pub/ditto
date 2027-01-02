@@ -5,8 +5,10 @@
 import {
   COMMENT_KIND, FOLLOW_KIND, POST_KIND, PROFILE_KIND, REACTION_KIND, REPOST_KIND,
 } from '@ankh-protocol/ankh/kinds';
-import type { Facet } from '@ankh-protocol/ankh/facets';
+import { facetsOf, type Facet } from '@ankh-protocol/ankh/facets';
 import type { AnkhRecord } from '@ankh-protocol/ankh/record';
+
+import { isSensitiveHashtag } from '@/lib/contentWarning';
 
 import type { FileRef } from '../engine/types';
 import { ARTICLE_KIND, knownKinds, POLL_KIND, PROFILE_TABS_KIND, PROFILE_THEME_KIND, USER_STATUS_KIND } from '../kinds/definitions';
@@ -155,10 +157,11 @@ export const asFollow = reader<SubjectBody>(FOLLOW_KIND);
 const HIDES_ALL = ['spoiler', 'sensitive'];
 const HIDES_MEDIA = ['graphic-media', 'nudity', 'sexual', 'porn'];
 
-/** The first label for which a record is to be hidden until asked for. */
+/** The first label for which a record is to be hidden until asked for, or `sensitive` if it only has a hashtag for that, as `getContentWarning` has it for Nostr. */
 export function warningOf(record: AnkhRecord): string | undefined {
-  const labels = record.body.labels;
-  return Array.isArray(labels) ? labels.find((l): l is string => typeof l === 'string' && [...HIDES_ALL, ...HIDES_MEDIA].includes(l)) : undefined;
+  const { labels, topics } = record.body;
+  const label = Array.isArray(labels) ? labels.find((l): l is string => typeof l === 'string' && [...HIDES_ALL, ...HIDES_MEDIA].includes(l)) : undefined;
+  return label ?? (Array.isArray(topics) && topics.some((t) => typeof t === 'string' && isSensitiveHashtag(t)) ? 'sensitive' : undefined);
 }
 
 /** The fields that kinds share (upstream's kinds/fields.md), of a record that Ditto has no card for. */
@@ -204,6 +207,10 @@ export function sharedOf({ kind, body }: Pick<AnkhRecord, 'kind' | 'body'>): Sha
 export const kindName = (kind: string): string | undefined => knownKinds(kind)?.name;
 
 export const timeOf = (record: AnkhRecord): number => Date.parse(record.published);
+
+/** Whether a record's text names someone. Its `mentions` have whoever it answers as well, who's told of it either way. */
+export const namesPerson = (record: AnkhRecord, identity: string): boolean =>
+  facetsOf(record.body).some(({ feature }) => feature?.variant === 'mention' && feature.uri === identity);
 
 export const refsOf = (record: AnkhRecord): RefBody[] => (Array.isArray(record.body.refs) ? (record.body.refs as unknown as RefBody[]) : []);
 

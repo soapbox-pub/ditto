@@ -3,7 +3,7 @@ import { ZapReceiptGate, UnverifiedZapNotice, UnverifiedZapMark } from "@/compon
 import { useNostr } from "@nostrify/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSeoMeta } from "@/hooks/useSeoMeta";
-import { AlertCircle, Bird, Check, ChevronRight, Copy, Loader2, MessageCircle, MoreHorizontal, Radio, Package, RefreshCw, Rocket, Share2, Star, Stars, Trash2, Zap } from "lucide-react";
+import { AlertCircle, Bird, Check, ChevronRight, Copy, Loader2, Radio, Package, RefreshCw, Rocket, Share2, Star, Stars, Trash2, Zap } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FormattedMessage, useIntl, type IntlShape } from "react-intl";
@@ -76,7 +76,9 @@ import { CelebrationOverlay, CELEBRATION_DURATION_MS } from "@/components/Celebr
 import { UnknownKindContent } from "@/components/UnknownKindContent";
 import { NsiteCard } from "@/components/NsiteCard";
 import { NoteMoreMenu } from "@/components/NoteMoreMenu";
+import { MoreButton, ReplyButton, RepostButton } from "@/components/ActionButtons";
 import { PostActionBar } from "@/components/PostActionBar";
+import { PostStats } from "@/components/PostStats";
 import { PeopleAvatarStack } from "@/components/PeopleAvatarStack";
 import { PatchCard } from "@/components/PatchCard";
 import { PodcastDetailContent } from "@/components/PodcastDetailContent";
@@ -88,14 +90,14 @@ import { ReplyComposeModal } from "@/components/ReplyComposeModal";
 import { RepostMenu } from "@/components/RepostMenu";
 import { ThemeContent } from "@/components/ThemeContent";
 import { useAnkhThreadOfBoth, useWithAnkhReplies } from '@/ankh/hooks/useAnkhThread';
-import { useCopiedUri, useCopiesAmong } from '@/ankh/hooks/useNostrCopies';
+import { useAnkhVersionUri, useCopiesAmong } from '@/ankh/hooks/useNostrCopies';
 import { AnkhAncestors } from '@/ankh/components/AnkhAncestors';
 import { ankhParentOf, tryUriOfEvent } from '@/ankh/lib/subject';
 import { MissingAncestor, PostDetailShell } from "@/components/PostDetailShell";
 import { ThreadedReplyList, FlatThreadedReplyList, CollapsedFloodReplies } from "@/components/ThreadedReplyList";
 import { useThreadFocus } from "@/hooks/useThreadFocus";
 import { formatFullDate } from "@/lib/formatFullDate";
-import { nostrAnswersToAnkh, withAnkhReplies, type NostrReplyNode, type ReplyNode } from "@/lib/replyTree";
+import { nostrAnswersToAnkh, withAnkhReplies, withPair, type NostrReplyNode, type ReplyNode } from "@/lib/replyTree";
 import { AvatarInitial } from "@/components/AvatarInitial";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { PartyHat } from "@/components/BirthdayRain";
@@ -131,8 +133,6 @@ import { type AddrCoords, useAddrEvent, useEvent } from "@/hooks/useEvent";
 import { useAncestorChain } from "@/hooks/useAncestorChain";
 import { useEventDeletion } from "@/hooks/useEventDeletion";
 import { usePollVoteLabel } from "@/hooks/usePollVoteLabel";
-import { formatNumber } from "@/lib/formatNumber";
-import { AnimatedCount } from "@/components/AnimatedCount";
 import { getKindLabel, KIND_LABELS } from "@/lib/kindLabels";
 
 /** Kinds that get the full people-list detail view (follow list / set / pack / love list). */
@@ -249,7 +249,6 @@ import { parseProfileImeta } from "@/lib/profileImeta";
 import { parseMetadataContent } from "@/lib/metadataSchema";
 import { cn } from "@/lib/utils";
 import { prefersReducedMotion } from "@/lib/motion";
-import { impactLight } from "@/lib/haptics";
 
 interface PostDetailPageProps {
   eventId: string;
@@ -1547,11 +1546,11 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
 
   // What was said on Ankh joins the same tree.
   const ankhUri = useMemo(() => tryUriOfEvent(event), [event]);
-  // If it's a copy of a post on Ankh, that one's answers are its answers too.
-  const originalUri = useCopiedUri(event);
-  const original = useMemo(() => (originalUri ? new URL(originalUri) : undefined), [originalUri]);
-  const { comments: ankhComments, isLoading: ankhLoading } = useAnkhThreadOfBoth(ankhUri, originalUri);
-  const { data: originalComments } = useComments(original, COMMENTS_LIMIT);
+  // If the same post is on Ankh, that one's answers are its answers too.
+  const versionUri = useAnkhVersionUri(event);
+  const version = useMemo(() => (versionUri ? new URL(versionUri) : undefined), [versionUri]);
+  const { comments: ankhComments, isLoading: ankhLoading } = useAnkhThreadOfBoth(ankhUri, versionUri);
+  const { data: versionComments } = useComments(version, COMMENTS_LIMIT);
   const extrasLoading = zapRepliesLoading || ankhLoading;
 
   // Hold replies up to 1s for zap comments and Ankh's, so they don't land mid-list.
@@ -1726,13 +1725,13 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
 
   // Weave zaps that carry a comment in among the text replies, ordered
   // oldest-first alongside everything else.
-  const toOriginal = useMemo(() => (originalComments?.allComments ?? []).filter((r) => !isMuted(r)), [originalComments, isMuted]);
+  const toVersion = useMemo(() => (versionComments?.allComments ?? []).filter((r) => !isMuted(r)), [versionComments, isMuted]);
   const textReplyRoots = useMemo(
-    () => (toOriginal.length > 0 ? [...buildTextReplyRoots(), ...nostrAnswersToAnkh(toOriginal)] : buildTextReplyRoots()),
-    [buildTextReplyRoots, toOriginal],
+    () => (toVersion.length > 0 ? [...buildTextReplyRoots(), ...nostrAnswersToAnkh(toVersion)] : buildTextReplyRoots()),
+    [buildTextReplyRoots, toVersion],
   );
-  const copiesAmong = useCopiesAmong(useMemo(() => [...(replies ?? []), ...toOriginal], [replies, toOriginal]));
-  const copies = useMemo(() => (originalUri ? new Map(copiesAmong).set(event.id, originalUri) : copiesAmong), [copiesAmong, originalUri, event.id]);
+  const copiesAmong = useCopiesAmong(useMemo(() => [...(replies ?? []), ...toVersion], [replies, toVersion]), ankhComments);
+  const copies = useMemo(() => withPair(copiesAmong, versionUri, ankhUri), [copiesAmong, versionUri, ankhUri]);
   const replyTree = useMemo((): NostrReplyNode[] => {
     if (zapReplyNodes.length === 0) return textReplyRoots;
     return [...textReplyRoots, ...zapReplyNodes].sort(
@@ -1972,122 +1971,24 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
   const interactionQuoteCount = interactions?.quotes.length ?? 0;
   const quoteCount = interactionQuoteCount || (stats?.quotes ?? 0);
   const repostTotal = (stats?.reposts ?? 0) + (stats?.quotes ?? 0);
-  const hasStats = !!(
-    stats?.reposts ||
-    quoteCount ||
-    stats?.reactions ||
-    stats?.zapCount
-  );
 
-  // Shared stats + date row used by the main post layout and the activity-style
-  // detail cards (reactions, reposts, zaps, poll votes). Captures closures over
-  // `stats`, `quoteCount`, `topEmojis`, `openInteractions`, `clientTag`,
-  // and `event` so it can be dropped into any branch.
-  const statsAndDateRow = hasStats ? (
-    <div className="flex items-center gap-x-3 py-2 sidebar:py-2.5 mt-2 sidebar:mt-3 text-xs sidebar:text-sm text-muted-foreground">
-      {stats?.reposts ? (
-        <button
-          onClick={() => openInteractions("reposts")}
-          className="shrink-0 whitespace-nowrap hover:underline transition-colors"
-        >
-          <FormattedMessage
-            id="postDetail.stats.reposts"
-            defaultMessage="{count, plural, one {<b>{formatted}</b> Repost} other {<b>{formatted}</b> Reposts}}"
-            values={{
-              count: stats.reposts,
-              formatted: formatNumber(stats.reposts),
-              b: (chunks) => <span className="font-bold text-foreground">{chunks}</span>,
-            }}
-          />
-        </button>
-      ) : null}
-      {quoteCount ? (
-        <button
-          onClick={() => openInteractions("quotes")}
-          className="shrink-0 whitespace-nowrap hover:underline transition-colors"
-        >
-          <FormattedMessage
-            id="postDetail.stats.quotes"
-            defaultMessage="{count, plural, one {<b>{formatted}</b> Quote} other {<b>{formatted}</b> Quotes}}"
-            values={{
-              count: quoteCount,
-              formatted: formatNumber(quoteCount),
-              b: (chunks) => <span className="font-bold text-foreground">{chunks}</span>,
-            }}
-          />
-        </button>
-      ) : null}
-      {stats?.reactions ? (
-        <button
-          onClick={() => openInteractions("reactions")}
-          className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 hover:[&>span:first-child]:underline transition-colors"
-        >
-          <span className="font-bold text-foreground">
-            {formatNumber(stats.reactions)}
-          </span>
-          {topEmojis.length > 0 ? (
-            <span className="inline-flex items-center">
-              {topEmojis.map((emoji, i) => (
-                <RenderResolvedEmoji
-                  key={i}
-                  emoji={emoji}
-                  className="h-4 w-4 object-contain leading-none"
-                />
-              ))}
-            </span>
-          ) : (
-            intl.formatMessage({ id: 'postDetail.stats.likes', defaultMessage: '{count, plural, one {Like} other {Likes}}' }, { count: stats.reactions })
-          )}
-        </button>
-      ) : null}
-      {stats?.zapCount ? (
-        <button
-          onClick={() => openInteractions("zaps")}
-          className="shrink-0 whitespace-nowrap hover:underline transition-colors"
-        >
-          <FormattedMessage
-            id="postDetail.stats.zaps"
-            defaultMessage="{count, plural, one {<b>{formatted}</b> Zap} other {<b>{formatted}</b> Zaps}}"
-            values={{
-              count: stats.zapCount,
-              formatted: formatNumber(stats.zapCount),
-              b: (chunks) => <span className="font-bold text-foreground">{chunks}</span>,
-            }}
-          />
-        </button>
-      ) : null}
-      <span className="ml-auto min-w-0 flex items-center gap-1.5">
-        {clientTag?.[1] && (
-          <>
-            <Link
-              to={`/client/${encodeURIComponent(clientTag[1])}`}
-              className="hover:underline truncate min-w-0"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {clientTag[1]}
-            </Link>
-            <span className="shrink-0">·</span>
-          </>
-        )}
-        <span className="shrink-0">{formatFullDate(event.created_at, intl)}</span>
-      </span>
-    </div>
-  ) : (
-    <div className="py-2 sidebar:py-2.5 mt-2 sidebar:mt-3 text-xs sidebar:text-sm text-muted-foreground flex items-center gap-1.5">
-      {clientTag?.[1] && (
-        <>
-          <Link
-            to={`/client/${encodeURIComponent(clientTag[1])}`}
-            className="hover:underline truncate min-w-0"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {clientTag[1]}
-          </Link>
-          <span className="shrink-0">·</span>
-        </>
+  // The counts and date under the main post, and under the activity-style
+  // detail cards (reactions, reposts, zaps, poll votes).
+  const statsAndDateRow = (
+    <PostStats
+      reposts={stats?.reposts}
+      quotes={quoteCount}
+      reactions={stats?.reactions}
+      zaps={stats?.zapCount}
+      emojis={topEmojis.length > 0 && (
+        <span className="inline-flex items-center">
+          {topEmojis.map((emoji, i) => <RenderResolvedEmoji key={i} emoji={emoji} className="h-4 w-4 object-contain leading-none" />)}
+        </span>
       )}
-      <span className="shrink-0">{formatFullDate(event.created_at, intl)}</span>
-    </div>
+      client={clientTag?.[1]}
+      at={event.created_at}
+      onOpen={openInteractions}
+    />
   );
 
   return (
@@ -2509,25 +2410,10 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
 
             {/* Action buttons */}
             <div className="flex items-center justify-between py-1 border-t border-b border-border -mx-4 px-4">
-              <button
-                className="flex items-center gap-1.5 p-2 rounded-full text-muted-foreground can-hover:text-primary can-hover:bg-primary/10 action-press"
-                title={intl.formatMessage({ id: 'postDetail.action.reply', defaultMessage: 'Reply' })}
-                onClick={() => { impactLight(); setReplyOpen(true); }}
-              >
-                <MessageCircle className="size-5" />
-                <AnimatedCount value={stats?.replies ?? 0} className="text-sm" />
-              </button>
+              <ReplyButton count={stats?.replies ?? 0} onPress={() => setReplyOpen(true)} />
 
               <RepostMenu event={event}>
-                {(isReposted: boolean) => (
-                  <button
-                    className={`flex items-center gap-1.5 p-2 rounded-full action-press ${isReposted ? "text-accent can-hover:text-accent/80 can-hover:bg-accent/10" : "text-muted-foreground can-hover:text-accent can-hover:bg-accent/10"}`}
-                    title={isReposted ? intl.formatMessage({ id: 'postDetail.action.undoRepost', defaultMessage: 'Undo repost' }) : intl.formatMessage({ id: 'postDetail.action.repost', defaultMessage: 'Repost' })}
-                  >
-                    <RepostIcon className="size-5" />
-                    <AnimatedCount value={repostTotal ?? 0} className="text-sm" />
-                  </button>
-                )}
+                {(isReposted: boolean) => <RepostButton isReposted={isReposted} count={repostTotal} />}
               </RepostMenu>
 
               <ReactionButton
@@ -2543,13 +2429,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
                 <Share2 className="size-5" />
               </button>
 
-              <button
-                className="p-2 rounded-full text-muted-foreground can-hover:text-primary can-hover:bg-primary/10 action-press"
-                title={intl.formatMessage({ id: 'postDetail.action.more', defaultMessage: 'More' })}
-                onClick={() => setMoreMenuOpen(true)}
-              >
-                <MoreHorizontal className="size-5" />
-              </button>
+              <MoreButton onPress={() => setMoreMenuOpen(true)} />
             </div>
 
             <NoteMoreMenu event={event} open={moreMenuOpen} onOpenChange={setMoreMenuOpen} />
@@ -2576,25 +2456,10 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
 
           {/* Action buttons — same as standard post detail */}
           <div className="flex items-center justify-between py-1 border-t border-b border-border -mx-4 px-4">
-            <button
-              className="flex items-center gap-1.5 p-2 rounded-full text-muted-foreground can-hover:text-primary can-hover:bg-primary/10 action-press"
-              title={intl.formatMessage({ id: 'postDetail.action.reply', defaultMessage: 'Reply' })}
-              onClick={() => { impactLight(); setReplyOpen(true); }}
-            >
-              <MessageCircle className="size-5" />
-              <AnimatedCount value={stats?.replies ?? 0} className="text-sm" />
-            </button>
+            <ReplyButton count={stats?.replies ?? 0} onPress={() => setReplyOpen(true)} />
 
             <RepostMenu event={event}>
-              {(isReposted: boolean) => (
-                <button
-                  className={`flex items-center gap-1.5 p-2 rounded-full action-press ${isReposted ? "text-accent can-hover:text-accent/80 can-hover:bg-accent/10" : "text-muted-foreground can-hover:text-accent can-hover:bg-accent/10"}`}
-                  title={isReposted ? intl.formatMessage({ id: 'postDetail.action.undoRepost', defaultMessage: 'Undo repost' }) : intl.formatMessage({ id: 'postDetail.action.reposts', defaultMessage: 'Reposts' })}
-                >
-                  <RepostIcon className="size-5" />
-                  <AnimatedCount value={repostTotal ?? 0} className="text-sm" />
-                </button>
-              )}
+              {(isReposted: boolean) => <RepostButton isReposted={isReposted} count={repostTotal} />}
             </RepostMenu>
 
             <ReactionButton
@@ -2610,13 +2475,7 @@ function PostDetailContent({ event }: { event: NostrEvent }) {
               <Share2 className="size-5" />
             </button>
 
-            <button
-              className="p-2 rounded-full text-muted-foreground can-hover:text-primary can-hover:bg-primary/10 action-press"
-              title={intl.formatMessage({ id: 'postDetail.action.more', defaultMessage: 'More' })}
-              onClick={() => setMoreMenuOpen(true)}
-            >
-              <MoreHorizontal className="size-5" />
-            </button>
+            <MoreButton onPress={() => setMoreMenuOpen(true)} />
           </div>
 
           <NoteMoreMenu

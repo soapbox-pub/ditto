@@ -26,6 +26,8 @@ import {
   Copy,
 } from 'lucide-react';
 import { useAnkhUser } from '@/ankh/hooks/useAnkh';
+import { useAnkhCopying } from '@/ankh/hooks/useAnkhCopying';
+import { describeAnkhError } from '@/ankh/lib/errors';
 import { AdaptiveDialog, AdaptiveDialogContent, AdaptiveDialogTitle } from '@/components/AdaptiveDialog';
 import { usePresence } from '@/hooks/usePresence';
 import {
@@ -48,6 +50,7 @@ import { ReplyComposeModal } from '@/components/ReplyComposeModal';
 import { ReportDialog } from '@/components/ReportDialog';
 import { AddToListDialog } from '@/components/AddToListDialog';
 import { BugReportDialog } from '@/components/BugReportDialog';
+import { DeletePostDialogView } from '@/components/DeletePostDialog';
 import { EventJsonDialog } from '@/components/EventJsonDialog';
 import { OcarinaSongDialog } from '@/components/OcarinaSongDialog';
 import { OcarinaIcon } from '@/components/icons/OcarinaIcon';
@@ -69,6 +72,7 @@ import { getFeedKindInfo } from '@/lib/extraKinds';
 import { encodeEventAddress } from '@/lib/encodeEvent';
 import { isReplaceableLikeKind } from '@/lib/eventKinds';
 import { getNsiteSubdomain, isNsiteKind } from '@/lib/nsiteSubdomain';
+import { ToastAction } from '@/components/ui/toast';
 import { toast } from '@/hooks/useToast';
 import { impactLight } from '@/lib/haptics';
 import { primeOcarina } from '@/lib/ocarinaAudio';
@@ -117,6 +121,7 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
   const { user } = useCurrentUser();
   const { config } = useAppContext();
   const { mutate: deleteEvent, isPending: isDeleting } = useDeleteEvent();
+  const { uncopy } = useAnkhCopying();
   const { feedSettings, updateFeedSettings } = useFeedSettings();
   const { updateSettings } = useEncryptedSettings();
 
@@ -261,6 +266,25 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
   }, [isOwnPost, event, blossomServers, profileMetadata?.picture, profileMetadata?.banner]);
   const [deleteMedia, setDeleteMedia] = useState(false);
 
+  /** The copy on Ankh of a post that's deleted, if there is one. */
+  const deleteCopy = () => {
+    const title = intl.formatMessage({ id: 'note.moreMenu.copyStays', defaultMessage: 'Ankh may still have a copy' });
+    uncopy(event).then((isGone) => {
+      if (!isGone) toast({ title, description: intl.formatMessage({ id: 'note.moreMenu.copyNeedsLogin', defaultMessage: 'Log in to your Ankh account to delete it there.' }) });
+    }, (error: unknown) => {
+      console.warn('Failed to delete a copy on Ankh:', error);
+      toast({
+        title,
+        description: describeAnkhError(intl, error),
+        action: (
+          <ToastAction altText={intl.formatMessage({ id: 'ankh.copy.retry', defaultMessage: 'Try again' })} onClick={deleteCopy}>
+            <FormattedMessage id="ankh.copy.retry" defaultMessage="Try again" />
+          </ToastAction>
+        ),
+      });
+    });
+  };
+
   const handleDelete = () => {
     const dTag = event.tags.find(([name]) => name === 'd')?.[1];
     const mediaToDelete = deleteMedia && user ? postBlobs : undefined;
@@ -270,6 +294,7 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
         onSuccess: () => {
           setDeleteConfirmOpen(false);
           toast({ title: intl.formatMessage({ id: 'note.moreMenu.postDeleted', defaultMessage: 'Post deleted' }) });
+          deleteCopy();
           // Only once the post itself is gone, so a failed delete never leaves a post with broken media.
           if (mediaToDelete && user && mediaToDelete.hashes.length > 0) {
             deleteBlobs(mediaToDelete.hashes, [...blossomServers, ...mediaToDelete.origins], user.signer)
@@ -426,61 +451,46 @@ function NoteMoreMenuImpl({ event, open, onOpenChange }: NoteMoreMenuProps) {
         </AlertDialog>
       )}
 
-      <AlertDialog open={deleteConfirmOpen} onOpenChange={backToMenu(setDeleteConfirmOpen)}>
-        <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-          <AlertDialogHeader>
-            <AlertDialogTitle><FormattedMessage id="note.moreMenu.deleteConfirm.title" defaultMessage="Delete post?" /></AlertDialogTitle>
-            <AlertDialogDescription>
-              <FormattedMessage
-                id="note.moreMenu.deleteConfirm.description"
-                defaultMessage="This will request deletion from relays. Some relays may still keep a copy of the original event. This action cannot be undone."
-              />
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {postBlobs.hashes.length > 0 && (
-            <div className="flex items-start gap-3 rounded-lg bg-secondary p-3">
-              <Checkbox
-                id={`delete-media-${event.id}`}
-                checked={deleteMedia}
-                onCheckedChange={(checked) => setDeleteMedia(checked === true)}
-                disabled={isDeleting}
-                className="mt-0.5"
-              />
-              <div className="space-y-1">
-                <Label htmlFor={`delete-media-${event.id}`} className="leading-snug">
-                  <FormattedMessage
-                    id="note.moreMenu.deleteConfirm.deleteMedia"
-                    defaultMessage="Also delete {count, plural, one {its attached file} other {its # attached files}} from your media servers"
-                    values={{ count: postBlobs.hashes.length }}
-                  />
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                  <FormattedMessage
-                    id="note.moreMenu.deleteConfirm.deleteMediaHint"
-                    defaultMessage="{count, plural, one {Other posts using the same file will lose it too.} other {Other posts using these files will lose them too.}}"
-                    values={{ count: postBlobs.hashes.length }}
-                  />
-                </p>
-              </div>
-            </div>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}><FormattedMessage id="common.cancel" defaultMessage="Cancel" /></AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                handleDelete();
-              }}
+      <DeletePostDialogView
+        open={deleteConfirmOpen}
+        onOpenChange={backToMenu(setDeleteConfirmOpen)}
+        description={(
+          <FormattedMessage
+            id="note.moreMenu.deleteConfirm.description"
+            defaultMessage="This will request deletion from relays. Some relays may still keep a copy of the original event. This action cannot be undone."
+          />
+        )}
+        isDeleting={isDeleting}
+        onDelete={handleDelete}
+      >
+        {postBlobs.hashes.length > 0 && (
+          <div className="flex items-start gap-3 rounded-lg bg-secondary p-3">
+            <Checkbox
+              id={`delete-media-${event.id}`}
+              checked={deleteMedia}
+              onCheckedChange={(checked) => setDeleteMedia(checked === true)}
               disabled={isDeleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {isDeleting
-                ? <FormattedMessage id="articles.mine.deleting" defaultMessage="Deleting..." />
-                : <FormattedMessage id="note.moreMenu.deleteConfirm.confirm" defaultMessage="Delete" />}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              className="mt-0.5"
+            />
+            <div className="space-y-1">
+              <Label htmlFor={`delete-media-${event.id}`} className="leading-snug">
+                <FormattedMessage
+                  id="note.moreMenu.deleteConfirm.deleteMedia"
+                  defaultMessage="Also delete {count, plural, one {its attached file} other {its # attached files}} from your media servers"
+                  values={{ count: postBlobs.hashes.length }}
+                />
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                <FormattedMessage
+                  id="note.moreMenu.deleteConfirm.deleteMediaHint"
+                  defaultMessage="{count, plural, one {Other posts using the same file will lose it too.} other {Other posts using these files will lose them too.}}"
+                  values={{ count: postBlobs.hashes.length }}
+                />
+              </p>
+            </div>
+          </div>
+        )}
+      </DeletePostDialogView>
     </>
   );
 }

@@ -26,10 +26,11 @@ const SENSITIVE_HASHTAGS = new Set([
  */
 const SENSITIVE_HASHTAG_PREFIXES = ['nsfw', 'nsfl'];
 
-/** Whether a normalized (trimmed, lowercased) hashtag marks a post as sensitive. */
-function isSensitiveHashtag(hashtag: string): boolean {
-  return SENSITIVE_HASHTAGS.has(hashtag) ||
-    SENSITIVE_HASHTAG_PREFIXES.some((prefix) => hashtag.startsWith(prefix));
+/** Whether a hashtag, without its `#`, marks a post as sensitive. */
+export function isSensitiveHashtag(hashtag: string): boolean {
+  const tag = hashtag.trim().toLowerCase();
+  return SENSITIVE_HASHTAGS.has(tag) ||
+    SENSITIVE_HASHTAG_PREFIXES.some((prefix) => tag.startsWith(prefix));
 }
 
 /**
@@ -62,7 +63,7 @@ export function getContentWarning(event: NostrEvent): string | undefined {
   // No explicit tag: treat sensitive hashtags (e.g. #nsfw, #nsfwart) as a content warning
   const tTag = event.tags.find(
     ([name, value]) =>
-      name === 't' && value !== undefined && isSensitiveHashtag(value.trim().toLowerCase()),
+      name === 't' && value !== undefined && isSensitiveHashtag(value),
   );
   if (tTag?.[1]) return tTag[1].trim().toLowerCase();
 

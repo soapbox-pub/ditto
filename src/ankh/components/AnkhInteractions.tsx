@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { InteractionRowView } from '@/components/InteractionRowView';
 import { InteractionsDialog, type InteractionsDialogProps } from '@/components/InteractionsModal';
 
-import { useNostrCopy } from '../hooks/useNostrCopies';
+import { useNostrVersion } from '../hooks/useNostrCopies';
 import { timeOf } from '../lib/bodies';
 import { ankhPath } from '../lib/paths';
 import { AnkhAvatar, useAnkhName } from './AnkhPerson';
@@ -27,8 +27,8 @@ export function AnkhInteractionRow({ record, note, badge }: { record: AnkhRecord
   );
 }
 
-/** Who did what with a record, and with its copy on Nostr if it has one. */
+/** Who did what with a record, and with the same post on Nostr if it's there too. */
 export function AnkhInteractionsModal({ record, ...dialog }: { record: AnkhRecord } & Pick<InteractionsDialogProps, 'open' | 'onOpenChange' | 'initialTab'>) {
-  const copy = useNostrCopy(record);
-  return <InteractionsDialog {...dialog} event={copy} recordUri={uriOf(record)} />;
+  const version = useNostrVersion(record);
+  return <InteractionsDialog {...dialog} event={version} recordUri={uriOf(record)} />;
 }

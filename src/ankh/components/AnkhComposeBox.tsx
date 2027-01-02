@@ -13,8 +13,6 @@ import { ComposeView, MAX_CHARS, type ComposeLayoutProps, type ComposeNetwork, t
 import { EmbeddedPost } from '@/components/EmbeddedPost';
 import { ToastAction } from '@/components/ui/toast';
 import { useAppContext } from '@/hooks/useAppContext';
-import { useCustomEmojis } from '@/hooks/useCustomEmojis';
-import { fetchLinkPreview } from '@/hooks/useLinkPreview';
 import { toast } from '@/hooks/useToast';
 import { notificationSuccess } from '@/lib/haptics';
 import { describePublishError } from '@/lib/publishError';
@@ -23,9 +21,10 @@ import { stripTrackingParamsInText } from '@/lib/trackingParams';
 import { useAnkhUser } from '../hooks/useAnkh';
 import { useAnkhActions } from '../hooks/useAnkhActions';
 import { useAnkhProfile } from '../hooks/useAnkhRecords';
+import { useAnkhWriting } from '../hooks/useAnkhWriting';
 import { useNostrCopying, type Posted } from '../hooks/useNostrAccount';
-import { asText, type EmojiBody, type MediaBody, type RefBody } from '../lib/bodies';
-import { firstLink, postBody, type Written } from '../lib/compose';
+import { asText, type MediaBody } from '../lib/bodies';
+import { postBody, takeMedia, type Written } from '../lib/compose';
 import { describeAnkhError } from '../lib/errors';
 import { ankhPath, personPath, shortIdentity } from '../lib/paths';
 import { isRecord, type SubjectSource } from '../lib/subject';
@@ -36,11 +35,6 @@ import { AnkhQuote } from './AnkhRecordCard';
 import { AnkhText } from './AnkhText';
 
 const DAY_MS = 24 * 60 * 60_000;
-/** How long a post waits for the preview of a page it links. */
-const PREVIEW_MS = 4000;
-const MAX_TITLE = 256;
-const MAX_SUMMARY = 1000;
-const MAX_MEDIA = 20;
 
 /** What the text alone doesn't say: whom its `@names` are, and what its URLs of files are. Kept with the draft. */
 interface Extras {
@@ -58,14 +52,6 @@ function readExtras(draftKey: string): Extras {
   } catch {
     return NOTHING;
   }
-}
-
-/** Takes the URLs that stand for files out of the text, and gives the files in the order they were in it. */
-function takeMedia(content: string, known: readonly [string, MediaBody][]): { text: string; media: MediaBody[] } {
-  const found = known.map(([url, body]) => ({ url, body, at: content.indexOf(url) })).filter(({ at }) => at >= 0).sort((a, b) => a.at - b.at).slice(0, MAX_MEDIA);
-  let text = content;
-  for (const { url } of found) text = text.replace(url, '');
-  return { text: found.length > 0 ? text.replace(/[^\S\n]+$/gmu, '').replace(/\n{3,}/gu, '\n\n').trim() : text.trim(), media: found.map(({ body }) => body) };
 }
 
 /** The names and files of a post that's being changed, as if they had just been put in. */
@@ -105,8 +91,8 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
   const client = useQueryClient();
   const { config } = useAppContext();
   const { me } = useAnkhUser();
-  const { emojis: customEmojis } = useCustomEmojis();
-  const { about, attach, attachCopy, customEmoji, post, comment, poll, edit: change } = useAnkhActions();
+  const { about, attach, attachCopy, post, comment, poll, edit: change } = useAnkhActions();
+  const { previewOf, emojisIn, voiceOf } = useAnkhWriting();
   const { copies, copy } = useNostrCopying();
   const [isPending, setIsPending] = useState(false);
   // A post keeps its text, so someone without a name is called by their identity in it.
@@ -173,37 +159,10 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
     return (
       <>
         <AnkhText body={postBody({ text, picked: new Map(extras.picked) })} className="text-foreground" />
-        {media.length > 0 && <AnkhMedia media={media} />}
+        {media.length > 0 && <AnkhMedia media={media} by={me} />}
       </>
     );
-  }, [extras]);
-
-  /** The page that the text links, as its site describes it, if that's quick to find out. */
-  const previewOf = async (text: string): Promise<RefBody | undefined> => {
-    const uri = firstLink(text);
-    if (!uri) return undefined;
-    const page = await fetchLinkPreview(uri, config.linkPreviewUrl, AbortSignal.timeout(PREVIEW_MS)).catch(() => null);
-    const title = page?.title?.trim();
-    if (!title) return undefined;
-    const picture = page?.thumbnail_url
-      ? await Promise.race([attachCopy(page.thumbnail_url), new Promise<undefined>((done) => setTimeout(done, PREVIEW_MS))]).catch(() => undefined)
-      : undefined;
-    const { variant: _variant, ...image } = picture?.variant === 'image' ? picture : { variant: undefined };
-    const summary = page?.author_name?.trim();
-    return {
-      uri,
-      title: [...title].slice(0, MAX_TITLE).join(''),
-      ...(summary ? { summary: [...summary].slice(0, MAX_SUMMARY).join('') } : {}),
-      ...('cid' in image ? { image } : {}),
-    };
-  };
-
-  /** Custom emoji that the text names, uploaded. One that can't be stays as its name. */
-  const emojisIn = async (text: string): Promise<EmojiBody[]> => {
-    const used = customEmojis.filter((e) => text.includes(`:${e.shortcode}:`));
-    const found = await Promise.allSettled(used.map((e) => customEmoji(e.shortcode, e.url)));
-    return found.flatMap((f) => (f.status === 'fulfilled' ? [f.value] : []));
-  };
+  }, [extras, me]);
 
   /** Publishes, and says how it went. */
   const run = async (act: () => Promise<{ record: AnkhRecord; title: string; description: string }>): Promise<boolean> => {
@@ -298,17 +257,7 @@ export function AnkhComposeBox({ onSuccess, replyTo, quoted, edit, mention, ...l
   });
 
   const publishVoice = (voice: VoiceRecording) => run(async () => {
-    const { blob, mimeType, duration } = voice;
-    const type = mimeType.split(';')[0];
-    const sound = await attach(new File([blob], 'voice', { type }));
-    // A recording's own header often doesn't say how long it is, but the recorder knows.
-    const body = { ...sound, durationMs: Math.max(1, Math.round(duration * 1000)) };
-    if (sound.variant === 'file') {
-      const { name: _name, ...file } = sound;
-      Object.assign(body, { ...file, variant: 'audio', name: undefined });
-      delete (body as { name?: string }).name;
-    }
-    const record = await send({ text: '', media: [body as unknown as Body] }, voice);
+    const record = await send({ text: '', media: [await voiceOf(voice)] }, voice);
     return {
       record,
       title: intl.formatMessage({ id: 'compose.voiceSent', defaultMessage: 'Voice message sent!' }),

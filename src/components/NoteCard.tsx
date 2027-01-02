@@ -1,7 +1,7 @@
 import type { NostrEvent } from "@nostrify/nostrify";
 import { UnverifiedZapLabel, ZapReceiptGate } from "@/components/ZapReceiptGate";
 import { UnverifiedZapContext, useIsUnverifiedZap } from "@/contexts/UnverifiedZapContext";
-import { EmbedExpandContext } from '@/contexts/EmbedExpandContext';
+import { FOLDED_CHARS, PostFold } from '@/components/Fold';
 import {
   Award,
   Bird,
@@ -27,12 +27,10 @@ import {
   Magnet,
   ListMusic,
   Mail,
-  MessageCircle,
   MoonStar,
   Music,
   Quote,
   Rocket,
-  MoreHorizontal,
   Package,
   Play,
   Radio,
@@ -57,7 +55,7 @@ import {
   Tag,
 } from "lucide-react";
 import * as nip19 from "@/lib/nip19";
-import { type ReactNode, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInView } from "@/hooks/useInView";
 import { defineMessage, FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 import { Link } from "react-router-dom";
@@ -206,7 +204,7 @@ import { getParentEventHints, isReplyEvent } from "@/lib/nostrEvents";
 import { isNostrId } from "@/lib/nostrId";
 import { isMediaDominantPost } from "@/lib/noteContent";
 import { timeAgo } from "@/lib/timeAgo";
-import { AnimatedCount } from "@/components/AnimatedCount";
+import { MoreButton, ReplyButton, RepostButton, ZapButton } from "@/components/ActionButtons";
 import { isAdoptedActiveTheme } from "@/lib/themeEvent";
 import { parseBadgeSet } from "@/lib/parseBadgeSet";
 import { getEffectiveStreamStatus, getStreamStatusConfig } from "@/lib/streamStatus";
@@ -216,11 +214,9 @@ import { encodeEventAddress } from "@/lib/encodeEvent";
 import { isNsiteKind } from "@/lib/nsiteSubdomain";
 import { isVineMuted, setVineMuted } from "@/lib/vineGlobalMute";
 import { parseProfileImeta } from "@/lib/profileImeta";
-import { isSlideRender } from "@/lib/pushTransition";
 import { sanitizeUrl } from "@/lib/sanitizeUrl";
 import { parseMetadataContent } from "@/lib/metadataSchema";
 import { prefersReducedMotion } from "@/lib/motion";
-import { impactLight } from "@/lib/haptics";
 
 
 /** Profile card for use in feeds (kind 0). */
@@ -1068,31 +1064,10 @@ const NoteCardImpl = memo(function NoteCardImpl({
     const more = opts?.onMore ?? (() => setMoreMenuOpen(true));
     return (
       <div className={cn("flex items-center mt-3 -ml-2", showBlobbiInteract ? "gap-4 sm:gap-5" : "gap-5")}>
-        <button
-          type="button"
-          className={cn("flex items-center gap-1.5 rounded-full text-muted-foreground can-hover:text-primary can-hover:bg-primary/10 action-press", showBlobbiInteract ? "p-1.5 sm:p-2" : "p-2")}
-          title={intl.formatMessage({ id: "noteCard.reply", defaultMessage: "Reply" })}
-          onClick={(e) => {
-            e.stopPropagation();
-            impactLight();
-            reply();
-          }}
-        >
-          <MessageCircle className={showBlobbiInteract ? "size-[18px] sm:size-5" : "size-5"} />
-          <AnimatedCount value={s?.replies ?? 0} className="text-sm" />
-        </button>
+        <ReplyButton count={s?.replies ?? 0} compact={showBlobbiInteract} onPress={reply} />
 
         <RepostMenu event={t}>
-          {(isReposted: boolean) => (
-            <button
-              type="button"
-              className={cn(`flex items-center gap-1.5 rounded-full action-press ${isReposted ? "text-accent can-hover:text-accent/80 can-hover:bg-accent/10" : "text-muted-foreground can-hover:text-accent can-hover:bg-accent/10"}`, showBlobbiInteract ? "p-1.5 sm:p-2" : "p-2")}
-              title={isReposted ? intl.formatMessage({ id: "noteCard.undoRepost", defaultMessage: "Undo repost" }) : intl.formatMessage({ id: "noteCard.repost", defaultMessage: "Repost" })}
-            >
-              <RepostIcon className={showBlobbiInteract ? "size-[18px] sm:size-5" : "size-5"} />
-              <AnimatedCount value={(s?.reposts ?? 0) + (s?.quotes ?? 0)} className="text-sm" />
-            </button>
-          )}
+          {(isReposted: boolean) => <RepostButton isReposted={isReposted} count={(s?.reposts ?? 0) + (s?.quotes ?? 0)} compact={showBlobbiInteract} />}
         </RepostMenu>
 
         <ReactionButton
@@ -1108,35 +1083,11 @@ const NoteCardImpl = memo(function NoteCardImpl({
 
         {cz && (
           <ZapDialog target={t}>
-            <button
-              type="button"
-              className={cn(
-                "flex items-center gap-1.5 rounded-full action-press",
-                "text-muted-foreground can-hover:text-amber-500 can-hover:bg-amber-500/10",
-                showBlobbiInteract ? "p-1.5 sm:p-2" : "p-2",
-              )}
-              title={intl.formatMessage({ id: "noteCard.zap", defaultMessage: "Zap" })}
-            >
-              <Zap
-                className={showBlobbiInteract ? "size-[18px] sm:size-5" : "size-5"}
-                fill="none"
-              />
-              <AnimatedCount value={s?.zapAmount ?? 0} format={(n) => formatMoney(n, { layout: 'compact' })} className="text-sm" />
-            </button>
+            <ZapButton amount={s?.zapAmount ?? 0} compact={showBlobbiInteract} />
           </ZapDialog>
         )}
 
-        <button
-          type="button"
-          className={cn("rounded-full text-muted-foreground can-hover:text-primary can-hover:bg-primary/10 action-press", showBlobbiInteract ? "p-1.5 sm:p-2" : "p-2")}
-          title={intl.formatMessage({ id: "noteCard.more", defaultMessage: "More" })}
-          onClick={(e) => {
-            e.stopPropagation();
-            more();
-          }}
-        >
-          <MoreHorizontal className={showBlobbiInteract ? "size-[18px] sm:size-5" : "size-5"} />
-        </button>
+        <MoreButton compact={showBlobbiInteract} onPress={more} />
       </div>
     );
   };
@@ -1814,17 +1765,6 @@ export function NoteCard(props: NoteCardProps) {
   );
 }
 
-const MAX_HEIGHT = 400; // px — posts taller than this get truncated
-
-/**
- * Characters of a collapsed post to render. Always taller than
- * {@link MAX_HEIGHT} at feed type sizes, so a post longer than this is
- * truncated either way; rendering the rest behind the fold only costs DOM.
- * Spam posts run to 40KB with 1,500+ links each — ~3,200 DOM nodes per card
- * for 550px of visible content, 70k nodes on one hashtag feed.
- */
-const COLLAPSED_CHARS = 2000;
-
 /** `content` cut at the last whitespace before `limit`, so no token is split. */
 function clipContent(content: string, limit: number): string {
   const head = content.slice(0, limit);
@@ -1839,88 +1779,19 @@ function TruncatedNoteContent({
 }: {
   event: NostrEvent;
 }) {
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [overflows, setOverflows] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-
-  const mediaDominant = isMediaDominantPost(event);
-
-  // Collapsed and long: render only the head of the post. It still overflows
+  // Folded and long: render only the head of the post. It still overflows
   // the fold, so the fade and "Read more" show as they would anyway.
-  const clipped = !expanded && !mediaDominant && event.content.length > COLLAPSED_CHARS;
-  const shownEvent = useMemo(
-    () => (clipped ? { ...event, content: clipContent(event.content, COLLAPSED_CHARS) } : event),
-    [clipped, event],
+  const isLong = event.content.length > FOLDED_CHARS;
+  const head = useMemo(
+    () => (isLong ? { ...event, content: clipContent(event.content, FOLDED_CHARS) } : event),
+    [isLong, event],
   );
-  const truncated = overflows || clipped;
-
-  // Set once a quote inside a post that fit expands: the post keeps fitting
-  // instead of clipping the quote the user just opened.
-  const embedExpandedRef = useRef(false);
-  const onEmbedExpand = useCallback(() => {
-    if (!truncatedRef.current) embedExpandedRef.current = true;
-  }, []);
-  const truncatedRef = useRef(false);
-  truncatedRef.current = overflows || clipped;
-
-  const measure = useCallback(() => {
-    const el = contentRef.current;
-    if (el && !embedExpandedRef.current) setOverflows(!mediaDominant && el.scrollHeight > MAX_HEIGHT);
-  }, [mediaDominant]);
-
-  // Measure whenever the content's box changes — first layout, expanding a
-  // clipped post, width changes, images loading in. ResizeObserver reports
-  // after layout, so reading scrollHeight there is free; measuring in the
-  // mount effect forced a layout of the whole feed for every card.
-  const innerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = innerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => measure());
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [measure]);
-
-  // Except on a slide or a return, where the first frame is one the user is
-  // watching and the page is laid out before paint anyway (to put the scroll
-  // back): there a long post is folded before it is painted, not a frame after.
-  useLayoutEffect(() => {
-    if (isSlideRender()) measure();
-  }, [measure]);
 
   return (
     <div className="mt-2 break-words overflow-hidden">
-      <div
-        ref={contentRef}
-        style={
-          !expanded && truncated
-            ? { maxHeight: MAX_HEIGHT, overflow: "hidden" }
-            : undefined
-        }
-        className="relative"
-      >
-        <div ref={innerRef}>
-          <EmbedExpandContext.Provider value={onEmbedExpand}>
-            <NoteContent event={shownEvent} className="text-[15px] leading-relaxed" />
-          </EmbedExpandContext.Provider>
-        </div>
-        {!expanded && truncated && (
-          <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-background to-transparent pointer-events-none" />
-        )}
-      </div>
-      {truncated && (
-        <button
-          className="mt-1 text-sm text-primary can-hover:underline"
-          onClick={(e) => {
-            e.stopPropagation();
-            setExpanded((v) => !v);
-          }}
-        >
-          {expanded
-            ? <FormattedMessage id="noteCard.showLess" defaultMessage="Show less" />
-            : <FormattedMessage id="noteCard.readMore" defaultMessage="Read more" />}
-        </button>
-      )}
+      <PostFold isLong={isLong} isWhole={isMediaDominantPost(event)}>
+        {(isOpen) => <NoteContent event={isOpen ? event : head} className="text-[15px] leading-relaxed" />}
+      </PostFold>
     </div>
   );
 }

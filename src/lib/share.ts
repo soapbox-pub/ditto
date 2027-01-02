@@ -64,8 +64,11 @@ function imageFilename(url: string, mime: string | undefined): string {
   return `${name}.${EXT_BY_MIME[mime ?? ''] ?? 'jpg'}`;
 }
 
+/** Gets an image, when its URL serves something else or its bytes have to be checked first. */
+type LoadImage = () => Promise<Blob>;
+
 /** Save an image to the app's cache and return its `file:` URI. */
-async function cacheImage(url: string, mime?: string, encryption?: FileEncryption): Promise<string> {
+async function cacheImage(url: string, mime?: string, load?: LoadImage): Promise<string> {
   const { Filesystem, Directory } = await import('@capacitor/filesystem');
   const directory = Directory.Cache;
 
@@ -76,10 +79,10 @@ async function cacheImage(url: string, mime?: string, encryption?: FileEncryptio
   await Filesystem.mkdir({ path: SHARE_DIR, directory, recursive: true });
 
   let path: string;
-  if (encryption) {
-    const file = await fetchDecryptedFile(url, encryption);
-    path = `${SHARE_DIR}/${imageFilename(url, file.mime)}`;
-    await Filesystem.writeFile({ path, directory, data: bytesToBase64(file.bytes) });
+  if (load) {
+    const image = await load();
+    path = `${SHARE_DIR}/${imageFilename(url, image.type)}`;
+    await Filesystem.writeFile({ path, directory, data: bytesToBase64(new Uint8Array(await image.arrayBuffer())) });
   } else {
     // A native request, so hosts without CORS headers work too.
     path = `${SHARE_DIR}/${imageFilename(url, mime)}`;
@@ -88,11 +91,17 @@ async function cacheImage(url: string, mime?: string, encryption?: FileEncryptio
   return (await Filesystem.getUri({ path, directory })).uri;
 }
 
+/** Decrypt an image that an event marks as encrypted. */
+async function decryptImage(url: string, encryption: FileEncryption): Promise<Blob> {
+  const { bytes, mime } = await fetchDecryptedFile(url, encryption);
+  return new Blob([bytes], { type: mime });
+}
+
 /** Load an image into a `File` for the Web Share API. */
-async function fetchImageFile(url: string, mime?: string, encryption?: FileEncryption): Promise<File> {
-  if (encryption) {
-    const file = await fetchDecryptedFile(url, encryption);
-    return new File([file.bytes], imageFilename(url, file.mime), { type: file.mime });
+async function fetchImageFile(url: string, mime?: string, load?: LoadImage): Promise<File> {
+  if (load) {
+    const image = await load();
+    return new File([image], imageFilename(url, image.type), { type: image.type });
   }
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch ${url}: ${res.status}`);
@@ -107,17 +116,21 @@ async function fetchImageFile(url: string, mime?: string, encryption?: FileEncry
  * Falls back to {@link shareOrCopy} with the image's URL when the file can't be
  * read or the browser can't share files. An encrypted image has no useful link
  * (the URL serves ciphertext), so that throws instead.
+ *
+ * `load` gets one that's encrypted or checked in another way, and `isSecret`
+ * then says whether its URL is useless too.
  */
 export async function shareImage(
   url: string,
-  opts: { mime?: string; encryption?: FileEncryption } = {},
+  opts: { mime?: string; encryption?: FileEncryption; load?: LoadImage; isSecret?: boolean } = {},
 ): Promise<'shared' | 'copied' | 'cancelled'> {
   const { mime, encryption } = opts;
+  const load = opts.load ?? (encryption && (() => decryptImage(url, encryption)));
   try {
     if (Capacitor.isNativePlatform()) {
-      await Share.share({ files: [await cacheImage(url, mime, encryption)] });
+      await Share.share({ files: [await cacheImage(url, mime, load)] });
     } else {
-      const files = [await fetchImageFile(url, mime, encryption)];
+      const files = [await fetchImageFile(url, mime, load)];
       if (!navigator.canShare?.({ files })) throw new Error('This browser cannot share this file');
       await navigator.share({ files });
     }
@@ -126,7 +139,7 @@ export async function shareImage(
     if (error instanceof Error && (error.name === 'AbortError' || /cancell?ed/i.test(error.message))) {
       return 'cancelled';
     }
-    if (encryption) throw error;
+    if (encryption || opts.isSecret) throw error;
     return shareOrCopy(url);
   }
 }

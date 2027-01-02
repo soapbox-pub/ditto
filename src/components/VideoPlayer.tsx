@@ -1,4 +1,4 @@
-import { useContext, useRef, useState, useEffect, useCallback } from 'react';
+import { useContext, useRef, useState, useEffect, useCallback, type ReactNode } from 'react';
 import type Hls from 'hls.js';
 import { useIntl } from 'react-intl';
 import { Play, Pause, Volume1, Volume2, VolumeX, Expand, Shrink } from 'lucide-react';
@@ -10,7 +10,9 @@ import { useBlossomFallback } from '@/hooks/useBlossomFallback';
 import { useDecryptedFile } from '@/hooks/useDecryptedFile';
 import { EncryptedFileNotice } from '@/components/EncryptedFileNotice';
 import { companionEncryption, type FileEncryption } from '@/lib/encryptedFile';
+import { PlayerStartButton } from '@/components/PlayerStartButton';
 import { usePlayerControls } from '@/hooks/usePlayerControls';
+import { usePlayerStart, type DeferredMedia } from '@/hooks/usePlayerStart';
 import { useVideoThumbnail } from '@/hooks/useVideoThumbnail';
 import { useAppContext } from '@/hooks/useAppContext';
 import { formatTime } from '@/lib/formatTime';
@@ -107,12 +109,9 @@ export function VideoPlayer(props: VideoPlayerProps) {
   );
 }
 
-function VideoPlayerInner({ src: originalSrc, poster: originalPoster, className, dim, blurhash, title, artist, autoPlay, encryption, maxHeight }: VideoPlayerProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const progressRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+/** Finds out where a video, and its poster, can be played from. */
+function VideoPlayerInner({ src: originalSrc, poster: originalPoster, encryption, ...view }: VideoPlayerProps) {
   const fallback = useBlossomFallback(originalSrc);
-  const intl = useIntl();
 
   // An encrypted source is fetched and decrypted to an object URL, which makes
   // cross-server fallback the decryption hook's job rather than the <video>'s.
@@ -121,9 +120,51 @@ function VideoPlayerInner({ src: originalSrc, poster: originalPoster, className,
     originalPoster ?? '',
     originalPoster && encryption ? companionEncryption(encryption) : undefined,
   );
-  const src = decrypted.encrypted ? (decrypted.src ?? '') : fallback.src;
-  const poster = originalPoster ? decryptedPoster.src : undefined;
-  const onBlossomError = decrypted.encrypted ? () => {} : fallback.onError;
+  // Nothing to play yet: still decrypting, or the file can't be decrypted at
+  // all. Falling back to `originalSrc` would only feed the player ciphertext.
+  const unplayable = decrypted.encrypted && !decrypted.src;
+
+  return (
+    <VideoPlayerView
+      {...view}
+      src={decrypted.encrypted ? (decrypted.src ?? '') : fallback.src}
+      poster={originalPoster ? decryptedPoster.src : undefined}
+      onError={decrypted.encrypted ? undefined : fallback.onError}
+      notice={unplayable && (
+        <EncryptedFileNotice
+          fill
+          // The player's own backdrop is black, so the notice brings its own
+          // surface rather than tinting through it at half opacity.
+          className="bg-background"
+          loading={decrypted.loading}
+          unsupported={decrypted.unsupported}
+          tooLarge={decrypted.tooLarge}
+          byteSize={decrypted.byteSize}
+          onDecryptAnyway={decrypted.decryptAnyway}
+        />
+      )}
+    />
+  );
+}
+
+interface VideoPlayerViewProps extends Omit<VideoPlayerProps, 'encryption'> {
+  /** Called when `src` doesn't play. */
+  onError?: () => void;
+  /** Lies over the player while it has nothing to play, and says why. */
+  notice?: ReactNode;
+  /** For a video that isn't fetched until someone wants to see it. Until then, `src` is empty. */
+  deferred?: DeferredMedia;
+  /** What's in the video, if its author said so. */
+  alt?: string;
+  loop?: boolean;
+}
+
+/** The player itself, for a video of either protocol. */
+export function VideoPlayerView({ src, poster, className, dim, blurhash, title, artist, autoPlay, maxHeight, onError, notice, deferred, alt, loop }: VideoPlayerViewProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const intl = useIntl();
 
   const { isHls } = useHls(videoRef, src);
   const { config } = useAppContext();
@@ -164,6 +205,7 @@ function VideoPlayerInner({ src: originalSrc, poster: originalPoster, className,
     containerRef,
     isPlaying,
   });
+  const start = usePlayerStart({ mediaRef: videoRef, containerRef, src, deferred });
 
   // Document listeners attach only from this player's own button press until it
   // exits, rather than two per mounted player.
@@ -305,21 +347,16 @@ function VideoPlayerInner({ src: originalSrc, poster: originalPoster, className,
     // Native fullscreen controls act on the element themselves; don't double-toggle.
     if (videoRef.current && videoIsNativeFullscreen(videoRef.current)) return;
     if (!hasStarted) {
-      const video = videoRef.current;
-      if (video) video.play();
+      start();
       return;
     }
     togglePlay(e);
     revealControls();
   };
 
-  // Nothing to play yet: still decrypting, or the file can't be decrypted at
-  // all. Falling back to `originalSrc` would only feed the player ciphertext.
   // The notice renders as an overlay rather than in place of the player: the
   // <video> and its container have to stay mounted, because usePlayerControls
   // binds its scroll-pause observer and volume sync to them once, on mount.
-  const unplayable = decrypted.encrypted && !decrypted.src;
-
   return (
     <div
       ref={containerRef}
@@ -352,6 +389,8 @@ function VideoPlayerInner({ src: originalSrc, poster: originalPoster, className,
         // An empty string would resolve against the document URL and make the
         // element try to load the page itself.
         src={isHls || !src ? undefined : src}
+        aria-label={alt}
+        loop={loop}
         data-no-native-poster=""
         poster={BLANK_POSTER}
         className={cn(
@@ -395,22 +434,8 @@ function VideoPlayerInner({ src: originalSrc, poster: originalPoster, className,
         }}
         onDurationChange={() => setDuration(videoRef.current?.duration ?? 0)}
         onLoadedData={() => setVideoReady(true)}
-        onError={onBlossomError}
+        onError={onError}
       />
-
-      {unplayable && (
-        <EncryptedFileNotice
-          fill
-          // The player's own backdrop is black, so the notice brings its own
-          // surface rather than tinting through it at half opacity.
-          className="bg-background"
-          loading={decrypted.loading}
-          unsupported={decrypted.unsupported}
-          tooLarge={decrypted.tooLarge}
-          byteSize={decrypted.byteSize}
-          onDecryptAnyway={decrypted.decryptAnyway}
-        />
-      )}
 
       {/* Poster/thumbnail overlay — rendered as a plain <img> so it never
           triggers WebView's native video placeholder. Stays visible until the
@@ -440,16 +465,9 @@ function VideoPlayerInner({ src: originalSrc, poster: originalPoster, className,
       {/* Big centered play button before first play. Held back until there is
           something real to sit on top of (a loaded poster or a decoded video
           frame) so we never flash the button over WebView's gray placeholder. */}
-      {!hasStarted && (videoReady || posterLoaded) && (
-        <div
-          className="absolute inset-0 flex items-center justify-center bg-black/30 cursor-pointer"
-          onClick={handleVideoClick}
-        >
-          <div className="size-16 rounded-full bg-black/60 flex items-center justify-center backdrop-blur-sm">
-            <Play className="size-8 text-white ml-1" fill="white" />
-          </div>
-        </div>
-      )}
+      {!hasStarted && (videoReady || posterLoaded || deferred) && <PlayerStartButton onClick={handleVideoClick} deferred={deferred} />}
+
+      {notice}
 
       {/* Bottom control bar */}
       {hasStarted && (

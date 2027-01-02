@@ -52,13 +52,13 @@ export function useDeleteEvent() {
       return eventId;
     },
     onSuccess: () => {
-      // useNostrPublish already removed the event from cached feeds. The
-      // Follows feed reads relays directly, so refetching it now could bring
-      // the event back before the relays process the deletion; the queries
-      // below go through the pool, which drops it (see reconcileOwnEvents).
+      // useNostrPublish already removed the event from cached feeds and
+      // threads. The Follows feed reads relays directly, and threads the local
+      // store, so refetching them now could bring the event back before those
+      // process the deletion; the queries below go through the pool, which
+      // drops it (see reconcileOwnEvents).
       queryClient.invalidateQueries({ queryKey: ['profile-feed'] });
       queryClient.invalidateQueries({ queryKey: ['profile-likes-infinite'] });
-      queryClient.invalidateQueries({ queryKey: ['replies'] });
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });

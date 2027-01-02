@@ -22,6 +22,18 @@ export function targetOf(uri: string): AnkhTarget | undefined {
   return record ? { type: 'record', uri, author: record.author, id: record.id } : undefined;
 }
 
+/** Whose record a URI is of, if it's of one. */
+export function authorIn(uri: string | undefined): string | undefined {
+  const target = uri ? targetOf(uri) : undefined;
+  return target && target.type !== 'person' ? target.author : undefined;
+}
+
+/** What kind of record a URI is of, if it says: only an address does. */
+export function kindIn(uri: string | undefined): string | undefined {
+  const target = uri ? targetOf(uri) : undefined;
+  return target?.type === 'address' ? target.kind : undefined;
+}
+
 /** The page of a person or a record. Undefined for anything else, such as a web page a post links. */
 export function ankhPath(uri: string): string | undefined {
   if (!targetOf(uri)) return undefined;

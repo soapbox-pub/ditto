@@ -1,23 +1,28 @@
 // What Ankh needs once, wherever in the app the user is.
 
-import { useOnboarding } from '@/hooks/useOnboarding';
+import { LoginFlow } from '@/components/auth/LoginFlow';
 
+import { useFrontProtocol } from '../hooks/useAnkh';
 import { useAnkhKeyRenewal } from '../hooks/useAnkhDevices';
 import { useAnkhNotificationStream } from '../hooks/useAnkhNotifications';
+import { useAnkhProfileUpkeep } from '../hooks/useJoiningAnkh';
 import { useNostrLinkUpkeep } from '../hooks/useNostrAccount';
-import { AnkhLoginDialog } from './AnkhLoginDialog';
+import { AnkhJoinDialog } from './AnkhJoinDialog';
 import { AnkhLogoutGuard } from './AnkhSecret';
 import { stopAskingForAnkh, useAskingForAnkh } from './askForAnkh';
 
 export function AnkhHost() {
   const asking = useAskingForAnkh();
-  const { startSignupOn } = useOnboarding();
+  const front = useFrontProtocol();
   useAnkhNotificationStream();
   useAnkhKeyRenewal();
   useNostrLinkUpkeep();
+  useAnkhProfileUpkeep();
   return (
     <>
-      <AnkhLoginDialog isOpen={asking} onClose={stopAskingForAnkh} onLogin={stopAskingForAnkh} onSignupClick={() => startSignupOn('ankh')} />
+      {front === 'nostr'
+        ? <AnkhJoinDialog isOpen={!!asking} isNeeded={asking === 'needed'} onClose={stopAskingForAnkh} />
+        : <LoginFlow isOpen={!!asking} onClose={stopAskingForAnkh} onLogin={stopAskingForAnkh} />}
       <AnkhLogoutGuard />
     </>
   );

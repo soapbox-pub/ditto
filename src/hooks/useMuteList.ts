@@ -7,6 +7,7 @@ import * as nip19 from '@/lib/nip19';
 import { useFrontProtocol } from '@/ankh/hooks/useAnkh';
 import { useAnkhActions } from '@/ankh/hooks/useAnkhActions';
 import { useAnkhMutes } from '@/ankh/hooks/useAnkhMutes';
+import { useAnkhThreadMute } from '@/ankh/hooks/useAnkhThreadMute';
 import { nostrEventUri, nostrPersonUri } from '@/ankh/lib/subject';
 import { useCurrentUser } from './useCurrentUser';
 import { useNostrPublish } from './useNostrPublish';
@@ -139,18 +140,14 @@ function ankhUriOf({ type, value }: MuteListItem): string | undefined {
   return id && nostrEventUri(id);
 }
 
+/** Mute items with each only once. */
+function uniqueItems(items: MuteListItem[]): MuteListItem[] {
+  return [...new Map(items.map((item) => [`${item.type}:${item.value}`, item])).values()];
+}
+
 /** Deduplicated mute items from both halves of a list. */
 function itemsFromContents(contents: Nip51ListContents): MuteListItem[] {
-  const seen = new Set<string>();
-  const combined: MuteListItem[] = [];
-  for (const item of [...parseMuteTags(contents.publicTags), ...parseMuteTags(contents.privateTags)]) {
-    const key = `${item.type}:${item.value}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      combined.push(item);
-    }
-  }
-  return combined;
+  return uniqueItems([...parseMuteTags(contents.publicTags), ...parseMuteTags(contents.privateTags)]);
 }
 
 /**
@@ -175,6 +172,7 @@ export function useMuteList() {
   const front = useFrontProtocol();
   const { nostr: ankhItems, mutesOf } = useAnkhMutes();
   const ankh = useAnkhActions();
+  const setThreadOnAnkh = useAnkhThreadMute();
   const cacheKey = getMuteCacheKey(config.appId);
 
   // Placeholder from localStorage so mutes apply immediately on page load.
@@ -241,7 +239,7 @@ export function useMuteList() {
   /** Both protocols' mutes, for the filters. */
   const allItems = useMemo(() => {
     const own = muteItems.data ?? EMPTY_MUTE_ITEMS;
-    return ankhItems.length > 0 ? [...own, ...ankhItems] : own;
+    return ankhItems.length > 0 ? uniqueItems([...own, ...ankhItems]) : own;
   }, [muteItems.data, ankhItems]);
 
   /**
@@ -292,6 +290,12 @@ export function useMuteList() {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['muteList', user?.pubkey] });
 
+  const followUp = (item: MuteListItem, muted: boolean) => {
+    const thread = item.type === 'thread' ? normalizeEventId(item.value) : undefined;
+    if (thread) setThreadOnAnkh(thread, muted).catch((error: unknown) => console.warn('Failed to mute or unmute the same conversation on Ankh:', error));
+    return invalidate();
+  };
+
   // Add item to mute list
   const addMute = useMutation({
     mutationFn: async (item: MuteListItem) => {
@@ -323,7 +327,7 @@ export function useMuteList() {
         isEntry: isMuteTag,
       }));
     },
-    onSuccess: invalidate,
+    onSuccess: (_, item) => followUp(item, true),
   });
 
   // Remove item from mute list
@@ -347,7 +351,7 @@ export function useMuteList() {
         isEntry: isMuteTag,
       }));
     },
-    onSuccess: invalidate,
+    onSuccess: (_, item) => followUp(item, false),
   });
 
   // Bulk-add many pubkeys to the mute list in a single publish.

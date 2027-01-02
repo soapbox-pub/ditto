@@ -26,9 +26,11 @@ interface SettingsSection {
 
 const ankhSection: SettingsSection = {
   id: 'ankh',
-  label: defineMessage({ id: 'settings.sections.ankh.label', defaultMessage: 'Ankh account' }),
-  description: defineMessage({ id: 'settings.sections.ankh.description', defaultMessage: 'Your Ankh profile, secret, and relays' }),
-  illustration: '/profile-intro.png',
+  label: defineMessage({ id: 'settings.sections.ankh.label', defaultMessage: 'Ankh' }),
+  description: MAIN_PROTOCOL === 'ankh'
+    ? defineMessage({ id: 'settings.sections.ankh.description', defaultMessage: 'Your Ankh profile, secret, and relays' })
+    : defineMessage({ id: 'settings.sections.ankh.experiment', defaultMessage: 'An experimental network that you can be on as well' }),
+  illustration: '/ankh-intro.png',
   path: '/settings/ankh',
 };
 
@@ -71,6 +73,7 @@ const settingsSections: SettingsSection[] = [
     path: '/settings/network',
     requiresAuth: true,
   },
+  ...(MAIN_PROTOCOL === 'ankh' ? [] : [ankhSection]),
   {
     id: 'data',
     label: defineMessage({ id: 'settings.sections.data.label', defaultMessage: 'Import & Export' }),
@@ -87,7 +90,6 @@ const settingsSections: SettingsSection[] = [
     path: '/settings/notifications',
     requiresAuth: true,
   },
-  ...(MAIN_PROTOCOL === 'ankh' ? [] : [ankhSection]),
   {
     id: 'advanced',
     label: defineMessage({ id: 'settings.sections.advanced.label', defaultMessage: 'Advanced' }),
@@ -129,9 +131,12 @@ export function SettingsPage() {
     description: intl.formatMessage({ id: 'settings.metaDescription', defaultMessage: "Manage your {appName} settings" }, { appName: config.appName }),
   });
 
-  // Magic section only appears in the menu once unlocked
+  // Magic section only appears in the menu once unlocked, and Ankh's to whoever
+  // could be on it as well as on Nostr, unless it's what comes first.
   const visibleSections = settingsSections.filter(
-    (section) => (!section.requiresAuth || user) && (section.id !== 'magic' || config.magicMouse),
+    (section) => (!section.requiresAuth || user)
+      && (section.id !== 'magic' || config.magicMouse)
+      && (section.id !== 'ankh' || front || MAIN_PROTOCOL === 'ankh'),
   );
 
   function unlockMagic() {

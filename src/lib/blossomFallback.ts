@@ -54,6 +54,7 @@ export function blossomAlternatives(originalUrl: string, servers: readonly strin
  * Sources on a loopback, private or link-local address are dropped, primary
  * included: loading one makes every viewer's device probe its own network. A
  * dropped content-addressed primary still yields its mirrors on public servers.
+ * A `blob:` primary has no address, as the app made it: it's on no network.
  */
 export function mediaCandidates(
   url: string,
@@ -61,7 +62,7 @@ export function mediaCandidates(
   servers: readonly string[],
 ): string[] {
   const seen = new Set<string>([url]);
-  const out = isLocalNetworkUrl(url) ? [] : [url];
+  const out = !url.startsWith('blob:') && isLocalNetworkUrl(url) ? [] : [url];
   for (const raw of declaredFallbacks ?? []) {
     const safe = sanitizeUrl(raw);
     if (!safe || seen.has(safe) || isLocalNetworkUrl(safe)) continue;

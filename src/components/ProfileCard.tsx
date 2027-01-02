@@ -5,25 +5,24 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { type AvatarShape, isValidAvatarShape, isEmoji, getAvatarMaskUrlAsync, shapedAvatarBorderStyle } from '@/lib/avatarShape';
-import { CheckCircle2, Pencil, Plus, Trash2, ChevronDown, ImagePlus, SmilePlus, X as XIcon } from 'lucide-react';
+import { CheckCircle2, Pencil, Plus, ImagePlus, SmilePlus, X as XIcon } from 'lucide-react';
 import { AvatarShapePicker } from '@/components/AvatarShapePicker';
 import { BioContent } from '@/components/BioContent';
 import { FallbackImage } from '@/components/FallbackImage';
+import { BannerGradient } from '@/components/ProfileHeader';
 import { cn } from '@/lib/utils';
 import { getNip05Domain, formatNip05Display } from '@/lib/nip05';
 import { useNip05Verify } from '@/hooks/useNip05Verify';
 import { ExternalFavicon } from '@/components/ExternalFavicon';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { useVerifiedProfileBadges } from '@/hooks/useVerifiedProfileBadges';
 import { useBadgeDefinitions } from '@/hooks/useBadgeDefinitions';
 import { BadgeShowcaseGrid } from '@/components/BadgeShowcaseGrid';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
-import { sanitizeUrl } from '@/lib/sanitizeUrl';
+import { sanitizeCssUrl } from '@/lib/sanitizeUrl';
 import type { ProfileImeta } from '@/lib/profileImeta';
+import type { ProfileImageField } from '@/hooks/useProfileImagePicker';
 
 /** Shared classes for all editable fields — static muted bg when idle, border on hover/focus */
 const editableBase = [
@@ -40,11 +39,13 @@ const editableBase = [
 function EditableInput({
   value,
   placeholder,
+  maxLength,
   onChange,
   className,
 }: {
   value: string;
   placeholder: string;
+  maxLength?: number;
   onChange: (v: string) => void;
   className?: string;
 }) {
@@ -53,6 +54,8 @@ function EditableInput({
       type="text"
       value={value}
       placeholder={placeholder}
+      aria-label={placeholder}
+      maxLength={maxLength}
       onChange={(e) => onChange(e.target.value)}
       className={cn(editableBase, 'w-full min-w-0 py-0.5', className)}
     />
@@ -62,11 +65,13 @@ function EditableInput({
 function EditableTextarea({
   value,
   placeholder,
+  maxLength,
   onChange,
   className,
 }: {
   value: string;
   placeholder: string;
+  maxLength?: number;
   onChange: (v: string) => void;
   className?: string;
 }) {
@@ -74,6 +79,8 @@ function EditableTextarea({
     <textarea
       value={value}
       placeholder={placeholder}
+      aria-label={placeholder}
+      maxLength={maxLength}
       onChange={(e) => {
         onChange(e.target.value);
         e.target.style.height = 'auto';
@@ -89,48 +96,37 @@ function EditableTextarea({
   );
 }
 
-export interface ProfileField {
-  label: string;
-  value: string;
-}
-
 export interface ProfileCardProps {
   pubkey?: string;
   metadata: Partial<NostrMetadata>;
   /** The kind 0's imeta for `picture` and `banner`. Entries for edited URLs are ignored. */
   imeta?: ProfileImeta;
+  /** Makes the card one to edit. Gets what the user changed, where an empty `picture` or `shape` is one they removed. */
   onChange?: (patch: Partial<NostrMetadata>) => void;
-  onPickImage?: (field: 'picture' | 'banner') => void;
-  /** Called when user picks an avatar shape (emoji string, or empty to clear). */
-  onAvatarShape?: (shape: string) => void;
-  /** Called when user removes their avatar picture. */
-  onRemoveAvatar?: () => void;
+  /** Called to have a picture chosen (see `useProfileImagePicker`). */
+  onPickImage?: (field: ProfileImageField) => void;
+  /** The most characters that the name and the bio may have. */
+  limits?: { name: number; about: number };
   /** Show NIP-05 row (default true) */
   showNip05?: boolean;
-  /** When provided, render an editable profile fields section below bio */
-  extraFields?: ProfileField[];
-  onExtraFieldsChange?: (fields: ProfileField[]) => void;
   /** Hold the banner behind the surrounding post's MediaGate (profile-update posts). */
   gated?: boolean;
 }
 
+/** A profile as others see it, which its owner can edit right there, on either network. */
 export function ProfileCard({
   pubkey,
   metadata,
   imeta,
   onChange,
   onPickImage,
-  onAvatarShape,
-  onRemoveAvatar,
+  limits,
   showNip05 = true,
-  extraFields,
-  onExtraFieldsChange,
   gated,
 }: ProfileCardProps) {
   const intl = useIntl();
   const editable = !!onChange;
   const [nip05Focused, setNip05Focused] = useState(false);
-  const [fieldsOpen, setFieldsOpen] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
 
   const { user } = useCurrentUser();
@@ -141,8 +137,7 @@ export function ProfileCard({
   const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
   const patch = (key: keyof NostrMetadata) => (v: string) => onChange?.({ [key]: v });
 
-  // Sanitize banner URL from untrusted metadata before CSS url() interpolation
-  const bannerUrl = sanitizeUrl(metadata.banner);
+  const bannerUrl = sanitizeCssUrl(metadata.banner);
 
   // Read shape from metadata (it's a custom property passed through the loose schema)
   const rawShape = metadata.shape;
@@ -187,6 +182,8 @@ export function ProfileCard({
     };
   }, [overlayMaskUrl]);
 
+  const Banner = editable ? 'button' : 'div';
+
   const nip05 = metadata.nip05;
   const nip05Domain = nip05 ? getNip05Domain(nip05) : undefined;
   // The check is a trust mark: draw it only once the identifier resolves to
@@ -197,23 +194,18 @@ export function ProfileCard({
     pubkey,
   );
 
-  const addField = () => onExtraFieldsChange?.([...(extraFields ?? []), { label: '', value: '' }]);
-  const removeField = (i: number) => onExtraFieldsChange?.((extraFields ?? []).filter((_, idx) => idx !== i));
-  const updateField = (i: number, key: keyof ProfileField, val: string) =>
-    onExtraFieldsChange?.((extraFields ?? []).map((f, idx) => idx === i ? { ...f, [key]: val } : f));
-
   return (
     <div className="bg-card border border-border-subtle rounded-xl overflow-hidden">
 
       {/* Banner */}
-      <div
-        className={cn('relative h-36 bg-secondary', editable && 'cursor-pointer group')}
-        onClick={() => editable && onPickImage?.('banner')}
+      <Banner
+        className={cn('relative block w-full h-36 bg-secondary', editable && 'group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring')}
+        {...(editable && { type: 'button', onClick: () => onPickImage?.('banner') })}
       >
         {/* An <img> rather than a CSS background so a dead Blossom server can
             be detected and the banner walked to a mirror. */}
         <FallbackImage src={bannerUrl} imeta={imeta?.banner} gated={gated} className="absolute inset-0 size-full object-cover" />
-        {!metadata.banner && <div className="absolute inset-0 bg-gradient-to-br from-accent/10 via-transparent to-primary/5" />}
+        {!metadata.banner && <BannerGradient />}
         {editable && !metadata.banner && (
           <div className="absolute inset-0 flex items-center justify-center">
             <Plus className="size-6 text-muted-foreground" strokeWidth={4} />
@@ -235,7 +227,7 @@ export function ProfileCard({
             )}
           </>
         )}
-      </div>
+      </Banner>
 
       {/* Profile info */}
       <div className="px-4 pb-4">
@@ -248,7 +240,11 @@ export function ProfileCard({
                 <div className="shrink-0">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button type="button" className="relative shrink-0 cursor-pointer group outline-none">
+                      <button
+                        type="button"
+                        aria-label={intl.formatMessage({ id: 'profileCard.changeAvatar', defaultMessage: 'Change avatar' })}
+                        className="relative shrink-0 cursor-pointer group rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
                         <div style={hasCustomShape ? shapedAvatarBorderStyle : undefined}>
                           <Avatar shape={shape} className={cn("shadow-sm", hasCustomShape ? "size-[88px]" : "size-24 border-4 border-background")}>
                             <AvatarImage src={metadata.picture} imeta={imeta?.picture} alt={displayName} className="object-cover" />
@@ -291,7 +287,7 @@ export function ProfileCard({
                         <FormattedMessage id="profileCard.setAvatarShape" defaultMessage="Set avatar shape" />
                       </DropdownMenuItem>
                       {metadata.picture && (
-                        <DropdownMenuItem onClick={() => onRemoveAvatar?.()} className="text-destructive focus:text-destructive">
+                        <DropdownMenuItem onClick={() => onChange({ picture: '' })} className="text-destructive focus:text-destructive">
                           <XIcon className="size-4 mr-2" />
                           <FormattedMessage id="profileCard.removeAvatar" defaultMessage="Remove avatar" />
                         </DropdownMenuItem>
@@ -317,7 +313,7 @@ export function ProfileCard({
                 <AvatarShapePicker
                   hasShape={hasCustomShape}
                   onShape={(shape) => {
-                    onAvatarShape?.(shape);
+                    onChange({ shape });
                     setEmojiPickerOpen(false);
                   }}
                 />
@@ -340,6 +336,7 @@ export function ProfileCard({
           <EditableInput
             value={metadata.name ?? ''}
             placeholder={intl.formatMessage({ id: 'editProfile.name.placeholder', defaultMessage: 'Your name' })}
+            maxLength={limits?.name}
             onChange={patch('name')}
             className="text-xl font-bold"
           />
@@ -389,6 +386,7 @@ export function ProfileCard({
             <EditableTextarea
               value={metadata.about ?? ''}
               placeholder={intl.formatMessage({ id: 'profileCard.bioPlaceholder', defaultMessage: 'Write a short bio…' })}
+              maxLength={limits?.about}
               onChange={patch('about')}
             />
           ) : metadata.about ? (
@@ -398,57 +396,6 @@ export function ProfileCard({
           ) : null}
         </div>
 
-        {/* Extra profile fields — collapsible, only when prop provided */}
-        {extraFields !== undefined && (
-          <Collapsible open={fieldsOpen} onOpenChange={setFieldsOpen} className="mt-3">
-            <div className="flex items-center justify-between">
-              <CollapsibleTrigger asChild>
-                <Button type="button" variant="ghost" className="w-full justify-between px-0 h-auto can-hover:bg-transparent text-sm font-medium text-muted-foreground">
-                  <FormattedMessage id="editProfile.fields.label" defaultMessage="Profile Fields" />
-                  <ChevronDown className="size-4 transition-transform duration-200 [[data-state=open]_&]:rotate-180" strokeWidth={4} />
-                </Button>
-              </CollapsibleTrigger>
-            </div>
-            {fieldsOpen && (
-              <CollapsibleContent className="space-y-2 pt-2">
-                {/* Website always first */}
-                <div className="grid grid-cols-[1fr,2fr] gap-2 items-center">
-                  <span className="text-sm text-muted-foreground px-1"><FormattedMessage id="editProfile.website.label" defaultMessage="Website" /></span>
-                  <Input
-                    placeholder="https://yourwebsite.com"
-                    value={(metadata.website as string) ?? ''}
-                    onChange={(e) => patch('website')(e.target.value)}
-                     className="h-8 text-base md:text-sm"
-                   />
-                 </div>
-
-                 {extraFields.map((field, i) => (
-                   <div key={i} className="grid grid-cols-[1fr,2fr,auto] gap-2 items-center">
-                     <Input
-                       placeholder={intl.formatMessage({ id: 'editProfile.fields.labelPlaceholder', defaultMessage: 'Label' })}
-                       value={field.label}
-                       onChange={(e) => updateField(i, 'label', e.target.value)}
-                       className="h-8 text-base md:text-sm"
-                     />
-                     <Input
-                       placeholder={intl.formatMessage({ id: 'editProfile.fields.valuePlaceholder', defaultMessage: 'Value or URL' })}
-                       value={field.value}
-                       onChange={(e) => updateField(i, 'value', e.target.value)}
-                       className="h-8 text-base md:text-sm"
-                    />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeField(i)} aria-label={intl.formatMessage({ id: 'editProfile.fields.removeField', defaultMessage: 'Remove field' })} className="h-8 w-8 text-destructive can-hover:text-destructive">
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                ))}
-
-                <Button type="button" variant="outline" size="sm" onClick={addField} className="w-full h-8 text-xs">
-                  <Plus className="size-3 mr-1" strokeWidth={4} /> <FormattedMessage id="editProfile.fields.addField" defaultMessage="Add Field" />
-                </Button>
-              </CollapsibleContent>
-            )}
-          </Collapsible>
-        )}
       </div>
 
       {/* Badge showcase */}

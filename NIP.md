@@ -1570,9 +1570,11 @@ root is an ordinary `E` or `A`:
 }
 ```
 
-Someone with accounts on both networks can post to both at once. The Nostr event
-is then a copy: an ordinary kind 1, 1111, 1222 or 1244 with a NIP-48 `proxy` tag
-that names the record, by its canonical URI:
+Someone with accounts on both networks can post to both at once. What's written on
+Nostr is an ordinary event with nothing about Ankh in it: the record that's its
+copy names it. What's written on Ankh is copied to Nostr, as an ordinary kind 1,
+1111, 1222 or 1244 with a NIP-48 `proxy` tag that names the record, by its
+canonical URI:
 
 ```json
 ["proxy", "ankh:<did>/<kind>/<slot>", "ankh"]

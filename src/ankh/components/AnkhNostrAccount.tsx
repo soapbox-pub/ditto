@@ -10,20 +10,18 @@ import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { toast } from '@/hooks/useToast';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { profileName } from '@/lib/getDisplayName';
 import * as nip19 from '@/lib/nip19';
-import { SignerRejectedError } from '@/lib/signerAccount';
 
-import { AnkhEngineError } from '../engine';
 import type { AnkhAccount } from '../engine/types';
 import { useNostrCopying, useNostrLinking } from '../hooks/useNostrAccount';
 import { useNostrLink } from '../hooks/useNostrLinks';
-import { describeAnkhError } from '../lib/errors';
+import { describeAnkhError, describeNostrSigning, NostrSigningError } from '../lib/errors';
+import { PostToBoth } from './PostToBoth';
 
 function Row({ pubkey, note, children }: { pubkey: string; note?: ReactNode; children: ReactNode }) {
   const { data } = useAuthor(pubkey);
@@ -61,14 +59,7 @@ export function AnkhNostrAccount({ account }: { account: AnkhAccount }) {
       await action();
     } catch (e) {
       console.error('Failed to change the linked Nostr account:', e);
-      if (e instanceof AnkhEngineError) toast({ title: describeAnkhError(intl, e), variant: 'destructive' });
-      else {
-        toast({
-          title: intl.formatMessage({ id: 'ankh.nostr.failed', defaultMessage: "That Nostr account didn't sign" }),
-          description: e instanceof SignerRejectedError ? undefined : intl.formatMessage({ id: 'ankh.nostr.failedDescription', defaultMessage: "Check that its signer is open, then try again. If it's a remote signer, it may need your OK." }),
-          variant: 'destructive',
-        });
-      }
+      toast({ ...(e instanceof NostrSigningError ? describeNostrSigning(intl, e) : { title: describeAnkhError(intl, e) }), variant: 'destructive' });
     } finally {
       setBusy(undefined);
     }
@@ -120,15 +111,7 @@ export function AnkhNostrAccount({ account }: { account: AnkhAccount }) {
           <Button variant="ghost" size="sm" className="gap-2 rounded-full" disabled={!!busy} onClick={() => setAdding(true)}>
             <Plus className="size-4" /><FormattedMessage id="ankh.nostr.add" defaultMessage="Log in to another Nostr account" />
           </Button>
-          {copies !== undefined && (
-            <label className="flex items-center justify-between gap-4 py-1">
-              <span className="space-y-0.5">
-                <span className="block text-sm font-medium"><FormattedMessage id="ankh.nostr.copies" defaultMessage="Post to both" /></span>
-                <span className="block text-xs text-muted-foreground"><FormattedMessage id="ankh.nostr.copiesDescription" defaultMessage="What you post from this device goes to both Ankh and Nostr. Polls only go to Ankh." /></span>
-              </span>
-              <Switch checked={copies} onCheckedChange={setCopies} />
-            </label>
-          )}
+          {copies !== undefined && <PostToBoth isOn={copies} onChange={setCopies} />}
         </>
       )}
       <NostrLoginFlow isOpen={adding} onClose={() => setAdding(false)} onLogin={() => setAdding(false)} />

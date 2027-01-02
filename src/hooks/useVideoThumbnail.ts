@@ -66,7 +66,7 @@ function captureFrame(video: HTMLVideoElement): Promise<string | undefined> {
  */
 export function useVideoThumbnail(src: string, poster: string | undefined): string | undefined {
   const [thumbnail, setThumbnail] = useState<string | undefined>(
-    () => poster ?? thumbnailCache.get(src) ?? undefined,
+    () => thumbnailCache.get(src) ?? undefined,
   );
 
   useEffect(() => {
@@ -186,5 +186,6 @@ export function useVideoThumbnail(src: string, poster: string | undefined): stri
     return () => { release(); cleanupDirect(); };
   }, [src, poster]);
 
-  return thumbnail;
+  // The poster can come later than the video, such as when it has to be decrypted.
+  return poster ?? thumbnail;
 }

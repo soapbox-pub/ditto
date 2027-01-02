@@ -10,7 +10,7 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { AnkhInteractionRow } from '@/ankh/components/AnkhInteractions';
 import { AnkhReactionEmoji } from '@/ankh/components/AnkhReactionButton';
 import { useAnkhInteractions } from '@/ankh/hooks/useAnkhInteractions';
-import { useCopiedUri, useCopiesAmong } from '@/ankh/hooks/useNostrCopies';
+import { useAnkhVersionUri, useCopiesAmong } from '@/ankh/hooks/useNostrCopies';
 import { asReaction, timeOf } from '@/ankh/lib/bodies';
 import { tryUriOfEvent } from '@/ankh/lib/subject';
 
@@ -78,7 +78,7 @@ export interface InteractionsDialogProps {
   /** What it's about on Nostr. The whole event, as on-chain zaps (kind 8333)
    * of addressable kinds are found by its `a` coordinate. */
   event?: NostrEvent;
-  /** What it's about on Ankh. With both, the event is the record's copy. */
+  /** What it's about on Ankh. With both, they're the same post. */
   recordUri?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -86,10 +86,10 @@ export interface InteractionsDialogProps {
   initialTab?: InteractionTab;
 }
 
-/** Who did what with a Nostr event, and with the Ankh record that it's a copy of, if it is. */
+/** Who did what with a Nostr event, and with the same post on Ankh if it's there too. */
 export function InteractionsModal({ target, ...dialog }: { target: NostrEvent } & Pick<InteractionsDialogProps, 'open' | 'onOpenChange' | 'initialTab'>) {
-  const originalUri = useCopiedUri(target);
-  return <InteractionsDialog {...dialog} event={target} recordUri={originalUri} />;
+  const versionUri = useAnkhVersionUri(target);
+  return <InteractionsDialog {...dialog} event={target} recordUri={versionUri} />;
 }
 
 /** Who did what with something, on both networks. */
@@ -131,10 +131,16 @@ export function InteractionsDialog({ event, recordUri, open, onOpenChange, initi
   const reposts = useMemo(() => mix(data?.reposts ?? [], onAnkh.reposts), [data?.reposts, onAnkh.reposts]);
 
   // A quote that was posted to both networks is listed once.
-  const copies = useCopiesAmong(useMemo(() => data?.quotes.map((q) => q.event) ?? NO_EVENTS, [data?.quotes]));
+  const copies = useCopiesAmong(useMemo(() => data?.quotes.map((q) => q.event) ?? NO_EVENTS, [data?.quotes]), onAnkh.quotes);
   const quotes = useMemo(() => {
-    const listed = new Set(onAnkh.quotes.map(uriOf));
-    return mix((data?.quotes ?? []).filter((q) => !listed.has(copies.get(q.eventId) ?? '')), onAnkh.quotes);
+    const onNostr = data?.quotes ?? [];
+    const listed = new Set([...onNostr.map((q) => tryUriOfEvent(q.event)), ...onAnkh.quotes.map(uriOf)]);
+    // The original stays, whichever network it's on.
+    const isExtra = (uri: string | undefined) => {
+      const original = uri && copies.get(uri);
+      return !!original && listed.has(original);
+    };
+    return mix(onNostr.filter((q) => !isExtra(tryUriOfEvent(q.event))), onAnkh.quotes.filter((e) => !isExtra(uriOf(e))));
   }, [data?.quotes, onAnkh.quotes, copies]);
 
   const lists = { reposts, quotes, reactions, zaps: unifiedZaps };

@@ -136,7 +136,8 @@ export function TagFeedPage({
     });
   }, [data, isMuted]);
   const mixed = useMixedFeed(
-    { items: filteredEvents ?? NO_EVENTS, timeOf: eventTime, keyOf: eventKey, eventOf: itself, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: data?.pages.length ?? 0 },
+    tag,
+    { items: filteredEvents ?? NO_EVENTS, timeOf: eventTime, keyOf: eventKey, eventOf: itself, isPending: isLoading, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: data?.pages.length ?? 0 },
     ankhFeed,
     search ? 'turns' : 'time',
   );
@@ -168,7 +169,7 @@ export function TagFeedPage({
       </PageHeader>
 
       <PullToRefresh onRefresh={handleRefresh}>
-        {(isLoading || ankhFeed.isLoading) && mixed.items.length === 0 ? (
+        {mixed.isPending && mixed.items.length === 0 ? (
           <FeedSkeleton />
         ) : mixed.items.length > 0 ? (
           <div>

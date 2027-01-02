@@ -9,9 +9,10 @@ import { useMemo } from 'react';
 import { containsBlockedCodeword } from '@/lib/blockedTerms';
 
 import { engine } from '../engine';
+import { isBlockedRecord, readProfile } from '../lib/blocked';
 import { timeOf } from '../lib/bodies';
 import { useAnkhRelays } from './useAnkh';
-import { useAnkhMutes } from './useAnkhMutes';
+import { useAnkhMuteFilter } from './useAnkhMuteFilter';
 import { AUTHORS, keepPage } from './useAnkhRecords';
 
 const LIMIT = 500;
@@ -28,14 +29,14 @@ const NONE: AnkhInteractions = { reactions: [], reposts: [], quotes: [] };
 export function useAnkhInteractions(uris: readonly string[]) {
   const relays = useAnkhRelays();
   const client = useQueryClient();
-  const { isMuted } = useAnkhMutes();
   const query = useQuery({
     queryKey: ['ankh', 'interactions', ...uris],
     queryFn: async (): Promise<AnkhInteractions> => {
       const find = async (where: Filter) => {
         const page = await engine.query({ where, limit: LIMIT, include: AUTHORS }, relays);
         keepPage(client, page);
-        return page.records.sort((a, b) => timeOf(b) - timeOf(a));
+        const blocked = new Set(page.included.filter((e) => readProfile(e).blocked).map((e) => e.author));
+        return page.records.filter((e) => !blocked.has(e.author) && !isBlockedRecord(e)).sort((a, b) => timeOf(b) - timeOf(a));
       };
       const [reactions, reposts, quotes] = await Promise.all([
         find({ kind: REACTION_KIND, 'body.subject': { $in: [...uris] } }),
@@ -48,15 +49,15 @@ export function useAnkhInteractions(uris: readonly string[]) {
     retry: false,
   });
 
+  const { reactions, reposts, quotes } = query.data ?? NONE;
+  const isMuted = useAnkhMuteFilter(useMemo(() => [...reactions, ...reposts, ...quotes], [reactions, reposts, quotes]));
   const data = useMemo((): AnkhInteractions => {
-    if (!query.data) return NONE;
-    const { reactions, reposts, quotes } = query.data;
     const shown = (e: AnkhRecord) => !isMuted(e);
     return {
       reactions: reactions.filter(shown),
       reposts: reposts.filter(shown),
       quotes: quotes.filter((e) => shown(e) && !containsBlockedCodeword(e.body.content as string)),
     };
-  }, [query.data, isMuted]);
+  }, [reactions, reposts, quotes, isMuted]);
   return { data, isLoading: query.isLoading };
 }

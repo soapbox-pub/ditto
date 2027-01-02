@@ -1,10 +1,8 @@
-import { profileName } from '@/lib/getDisplayName';
 import { useSeoMeta } from '@/hooks/useSeoMeta';
 import { useAppContext } from '@/hooks/useAppContext';
 import {
   SlidersHorizontal,
   Search as SearchIcon,
-  UserRoundCheck,
   User,
   RotateCcw,
   BookmarkPlus,
@@ -17,7 +15,7 @@ import {
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useInView } from '@/hooks/useInView';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useNostr } from '@nostrify/react';
 import { useQuery } from '@tanstack/react-query';
 import { BlockedSearchNotice } from '@/components/BlockedSearchNotice';
@@ -25,10 +23,6 @@ import { NoteCard } from '@/components/NoteCard';
 import { containsBlockedTerm } from '@/lib/blockedTerms';
 import { PullToRefresh } from '@/components/PullToRefresh';
 import { NewPostsPill } from '@/components/NewPostsPill';
-import { AvatarInitial } from '@/components/AvatarInitial';
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { getAvatarShape } from '@/lib/avatarShape';
-import { parseProfileImeta } from '@/lib/profileImeta';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -37,19 +31,18 @@ import { HelpTip } from '@/components/HelpTip';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { EmojifiedText } from '@/components/CustomEmoji';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { buildKindOptions } from '@/lib/feedFilterUtils';
 import { KindPicker, AuthorChip, AuthorFilterDropdown } from '@/components/SavedFeedFiltersEditor';
-import { useSearchProfiles } from '@/hooks/useSearchProfiles';
-import { useAuthor } from '@/hooks/useAuthor';
+import { useSearchProfiles, type SearchProfile } from '@/hooks/useSearchProfiles';
 import { MAIN_PROTOCOL } from '@/ankh/accounts';
 import { AnkhFeedRow } from '@/ankh/components/AnkhFeedRow';
 import { AnkhPersonRow } from '@/ankh/components/AnkhPerson';
+import { PersonRow, PersonRowSkeleton } from '@/components/PersonRow';
 import { useAnkhUser } from '@/ankh/hooks/useAnkh';
 import { useAnkhFeed } from '@/ankh/hooks/useAnkhFeed';
 import { useMyAnkhFollows } from '@/ankh/hooks/useAnkhFollows';
-import { useAnkhPeopleSearch } from '@/ankh/hooks/useAnkhPeopleSearch';
+import { useAnkhPeopleSearch, useOncePerPerson } from '@/ankh/hooks/useAnkhPeopleSearch';
 import { feedFilter } from '@/ankh/lib/feedFilters';
 import { useMixedFeed } from '@/hooks/useMixedFeed';
 import { useStreamPosts } from '@/hooks/useStreamPosts';
@@ -65,7 +58,6 @@ import { useFollowPacks } from '@/hooks/useFollowPacks';
 
 import { ListPackPicker } from '@/components/SavedFeedFiltersEditor';
 
-import { VerifiedNip05Text } from '@/components/Nip05Badge';
 import { SubHeaderBar } from '@/components/SubHeaderBar';
 import { TabButton } from '@/components/TabButton';
 import { ARC_OVERHANG_PX } from '@/components/ArcBackground';
@@ -76,9 +68,11 @@ import { PageHeader } from '@/components/PageHeader';
 import { DittoLogo } from '@/components/DittoLogo';
 import { buildFeedItems, dedupeFeedItems, feedItemKey, type FeedItem } from '@/lib/feedUtils';
 import { LazyFeedItem } from '@/components/LazyFeedItem';
-import * as nip19 from '@/lib/nip19';
 
 type TabType = 'posts' | 'accounts';
+
+const pubkeyOf = (profile: SearchProfile) => profile.pubkey;
+const itself = (pubkey: string) => pubkey;
 
 /**
  * A rendered posts-tab row: either a single feed item, or a collapsed run of
@@ -474,7 +468,7 @@ export function SearchPage() {
   // postsKey change would re-run buildFeedItems (including its missing-target
   // relay query) over the whole list once per streamed event.
   const builtItemsRef = useRef(new Map<string, FeedItem[]>());
-  const { data: feedItems = [] } = useQuery<FeedItem[]>({
+  const { data: feedItems = [], isLoading: itemsLoading } = useQuery<FeedItem[]>({
     queryKey: ['search-feed-items', postsKey],
     queryFn: async ({ signal }) => {
       const cache = builtItemsRef.current;
@@ -501,8 +495,10 @@ export function SearchPage() {
     staleTime: 60_000,
     // Keep the previously-built items visible while the next batch resolves.
     // Without this, the queryKey changing (on every streamed event / page) resets
-    // data to [] until buildFeedItems resolves, flashing the empty state.
-    placeholderData: (prev) => prev,
+    // data to [] until buildFeedItems resolves, flashing the empty state. With
+    // no posts left, as when the last one's author was muted, nothing would
+    // ever replace them.
+    placeholderData: (prev) => (posts.length > 0 ? prev : undefined),
   });
 
   // Fold likely-spam floods, the same display heuristic the thread view uses.
@@ -567,12 +563,14 @@ export function SearchPage() {
       follower: me,
       media: mediaType === 'images' ? 'image' : mediaType === 'videos' ? 'video' : undefined,
       withComments: includeReplies,
+      besideNostr: authorScope === 'anyone',
     });
   }, [activeTab, ankhText, queryBlocked, onlyDitto, platform, kindFilter, language, mediaType, authorScope, me, ankhFollows, includeReplies]);
   const ankhFeed = useAnkhFeed(ankhWhere, { curated: true });
-  const { data: ankhPeople = [] } = useAnkhPeopleSearch(activeTab === 'accounts' ? debouncedSearchQuery : '');
+  const [ankhPeople, people] = useOncePerPerson(useAnkhPeopleSearch(activeTab === 'accounts' ? debouncedSearchQuery : ''), profiles, { pubkeyOf });
   const mixed = useMixedFeed(
-    { items: feedRows, timeOf: rowTime, keyOf: rowKey, eventOf: rowEvent, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: posts.length },
+    searchParams.toString(),
+    { items: feedRows, timeOf: rowTime, keyOf: rowKey, eventOf: rowEvent, isPending: postsLoading || itemsLoading, hasNextPage, isFetchingNextPage, fetchNextPage, pageCount: posts.length },
     ankhFeed,
     sort === 'new' ? 'time' : 'turns',
   );
@@ -587,7 +585,7 @@ export function SearchPage() {
     }
   }, [postsInView, mixedHasMore, isFetchingMixed, fetchMixed, mixedPages, activeTab]);
 
-  const ankhRows = ankhPeople.map((identity) => <AnkhPersonRow key={identity} identity={identity} />);
+  const ankhRows = ankhPeople.map((identity) => <AnkhPersonRow key={identity} identity={identity} isFollowed={ankhFollows.includes(identity)} />);
 
   return (
     <main className="flex-1 min-w-0">
@@ -939,7 +937,7 @@ export function SearchPage() {
               }}
             />
             {/* Post results — stream */}
-            {mixed.items.length === 0 && ((postsLoading && posts.length === 0) || ankhFeed.isLoading) ? (
+            {mixed.isPending && mixed.items.length === 0 ? (
               <div className="divide-y divide-border">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <PostSkeleton key={i} />
@@ -1011,11 +1009,11 @@ export function SearchPage() {
                       <AccountSkeleton key={i} />
                     ))}
                   </div>
-                ) : ankhPeople.length > 0 || (profiles && profiles.length > 0) ? (
+                ) : ankhPeople.length > 0 || people.length > 0 ? (
                   <div className="divide-y divide-border">
                     {MAIN_PROTOCOL === 'ankh' && ankhRows}
-                    {profiles?.map((profile) => (
-                      <AccountItem key={profile.pubkey} profile={profile} isFollowed={followedPubkeys.has(profile.pubkey)} />
+                    {people.map((profile) => (
+                      <PersonRow key={profile.pubkey} pubkey={profile.pubkey} profile={profile} isFollowed={followedPubkeys.has(profile.pubkey)} />
                     ))}
                     {MAIN_PROTOCOL !== 'ankh' && ankhRows}
                   </div>
@@ -1035,80 +1033,39 @@ export function SearchPage() {
 
 /* ── Shared sub-components ── */
 
-function AccountItem({ profile, isFollowed }: { profile: { pubkey: string; metadata: Record<string, unknown>; event?: { tags: string[][] } }; isFollowed: boolean }) {
-  const intl = useIntl();
-  const npub = useMemo(() => nip19.npubEncode(profile.pubkey), [profile.pubkey]);
-  const metadata = profile.metadata as { name?: string; display_name?: string; nip05?: string; picture?: string; about?: string; bot?: boolean };
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const profileAvatarShape = getAvatarShape(metadata);
-  const tags = profile.event?.tags ?? [];
-
-  return (
-    <Link
-      to={`/${npub}`}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors"
-    >
-      <div className="relative shrink-0">
-        <Avatar shape={profileAvatarShape} className="size-11">
-          <AvatarImage src={metadata?.picture} imeta={parseProfileImeta(tags, metadata)?.picture} alt={displayName} />
-          <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            <AvatarInitial name={displayName} id={profile.pubkey} />
-          </AvatarFallback>
-        </Avatar>
-        {isFollowed && (
-          <span
-            className="absolute -bottom-0.5 -right-0.5 size-[18px] rounded-full bg-primary flex items-center justify-center ring-2 ring-background"
-            title={intl.formatMessage({ id: 'search.following', defaultMessage: 'Following' })}
-          >
-            <UserRoundCheck className="size-2.5 text-primary-foreground" strokeWidth={3} />
-          </span>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <p className="font-bold text-[15px] truncate">
-            <EmojifiedText tags={tags}>{displayName}</EmojifiedText>
-          </p>
-          {metadata?.bot && <span className="text-xs" title={intl.formatMessage({ id: 'profileHoverCard.botAccount', defaultMessage: 'Bot account' })}>🤖</span>}
-        </div>
-        {metadata?.nip05 && (
-          <VerifiedNip05Text nip05={metadata.nip05} pubkey={profile.pubkey} className="text-sm text-muted-foreground truncate block" />
-        )}
-        {metadata?.about && (
-          <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
-            <EmojifiedText tags={tags}>{metadata.about}</EmojifiedText>
-          </p>
-        )}
-      </div>
-    </Link>
-  );
-}
-
 const FOLLOWS_PAGE_SIZE = 30;
 
+/** Whom the reader follows: on Nostr, and then on Ankh. */
 function FollowsList() {
   const { data: followData } = useFollowList();
   const pubkeys = useMemo(() => followData?.pubkeys ?? [], [followData]);
+  const { identities } = useMyAnkhFollows();
   const [visibleCount, setVisibleCount] = useState(FOLLOWS_PAGE_SIZE);
   const { ref: sentinelRef, inView } = useInView({ threshold: 0, rootMargin: '300px' });
 
-  const visiblePubkeys = useMemo(() => pubkeys.slice(0, visibleCount), [pubkeys, visibleCount]);
-  const hasMore = visibleCount < pubkeys.length;
+  const visibleIdentities = useMemo(() => identities.slice(0, Math.max(0, visibleCount - pubkeys.length)), [identities, visibleCount, pubkeys.length]);
+  const [onAnkh, onNostr] = useOncePerPerson(visibleIdentities, pubkeys, { pubkeyOf: itself, most: Infinity });
+  const visiblePubkeys = useMemo(() => onNostr.slice(0, visibleCount), [onNostr, visibleCount]);
+  const count = pubkeys.length + identities.length;
+  const hasMore = visibleCount < count;
 
   useEffect(() => {
     if (inView && hasMore) {
-      setVisibleCount((c) => Math.min(c + FOLLOWS_PAGE_SIZE, pubkeys.length));
+      setVisibleCount((c) => Math.min(c + FOLLOWS_PAGE_SIZE, count));
     }
-  }, [inView, hasMore, pubkeys.length]);
+  }, [inView, hasMore, count]);
 
-  if (pubkeys.length === 0) {
+  if (count === 0) {
     return <EmptyState message={<FormattedMessage id="search.searchPeopleHint" defaultMessage="Search for people by name or NIP-05 address." />} />;
   }
 
   return (
     <div className="divide-y divide-border">
       {visiblePubkeys.map((pubkey) => (
-        <FollowItem key={pubkey} pubkey={pubkey} />
+        <PersonRow key={pubkey} pubkey={pubkey} isFollowed />
+      ))}
+      {onAnkh.map((identity) => (
+        <AnkhPersonRow key={identity} identity={identity} isFollowed />
       ))}
       {hasMore && (
         <div ref={sentinelRef} className="divide-y divide-border">
@@ -1118,58 +1075,6 @@ function FollowsList() {
         </div>
       )}
     </div>
-  );
-}
-
-function FollowItem({ pubkey }: { pubkey: string }) {
-  const intl = useIntl();
-  const author = useAuthor(pubkey);
-  const metadata = author.data?.metadata;
-  const avatarShape = getAvatarShape(metadata);
-  const npub = useMemo(() => nip19.npubEncode(pubkey), [pubkey]);
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const tags = author.data?.event?.tags ?? [];
-
-  if (author.isLoading) {
-    return <AccountSkeleton />;
-  }
-
-  return (
-    <Link
-      to={`/${npub}`}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/30 transition-colors"
-    >
-      <div className="relative shrink-0">
-        <Avatar shape={avatarShape} className="size-11">
-          <AvatarImage src={metadata?.picture} imeta={author.data?.imeta?.picture} alt={displayName} />
-          <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            <AvatarInitial name={displayName} id={pubkey} />
-          </AvatarFallback>
-        </Avatar>
-        <span
-          className="absolute -bottom-0.5 -right-0.5 size-[18px] rounded-full bg-primary flex items-center justify-center ring-2 ring-background"
-          title={intl.formatMessage({ id: 'search.following', defaultMessage: 'Following' })}
-        >
-          <UserRoundCheck className="size-2.5 text-primary-foreground" strokeWidth={3} />
-        </span>
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <p className="font-bold text-[15px] truncate">
-            <EmojifiedText tags={tags}>{displayName}</EmojifiedText>
-          </p>
-          {metadata?.bot && <span className="text-xs" title={intl.formatMessage({ id: 'profileHoverCard.botAccount', defaultMessage: 'Bot account' })}>🤖</span>}
-        </div>
-        {metadata?.nip05 && (
-          <VerifiedNip05Text nip05={metadata.nip05} pubkey={pubkey} className="text-sm text-muted-foreground truncate block" />
-        )}
-        {metadata?.about && (
-          <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
-            <EmojifiedText tags={tags}>{metadata.about}</EmojifiedText>
-          </p>
-        )}
-      </div>
-    </Link>
   );
 }
 
@@ -1291,15 +1196,7 @@ function PostSkeleton() {
 }
 
 function AccountSkeleton() {
-  return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <Skeleton className="size-11 rounded-full shrink-0" />
-      <div className="flex-1 space-y-1.5">
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-3 w-36" />
-      </div>
-    </div>
-  );
+  return <div className="flex items-center gap-3 px-4 py-3"><PersonRowSkeleton /></div>;
 }
 
 /**

@@ -741,7 +741,8 @@ export class AppPool {
 
   // --- Pass-through methods ---
 
-  async event(event: NostrEvent, opts?: { signal?: AbortSignal }): Promise<void> {
+  /** Publishes to the user's write relays, or to `relays` instead, until one of them accepts it. */
+  async event(event: NostrEvent, opts?: { signal?: AbortSignal; relays?: string[] }): Promise<void> {
     await this.pool.event(event, opts);
     if (this.loggedInPubkeys.has(event.pubkey)) {
       this.recentOwn.set(event.id, event);

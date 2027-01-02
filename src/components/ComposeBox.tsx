@@ -4,10 +4,8 @@ import type { NostrEvent } from '@nostrify/nostrify';
 
 import { AnkhComposeBox } from '@/ankh/components/AnkhComposeBox';
 import { useAnkhUser, useFrontProtocol } from '@/ankh/hooks/useAnkh';
-import { useCopiedTo } from '@/ankh/hooks/useNostrAccount';
-import { useCopiedRecord } from '@/ankh/hooks/useNostrCopies';
+import { useAnkhVersion, useNostrVersion } from '@/ankh/hooks/useNostrCopies';
 import { isRecord } from '@/ankh/lib/subject';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
 import type { ComposeCarry, ComposeLayoutProps } from '@/components/ComposeView';
 import { NostrComposeBox, type ExternalReplyRoot } from '@/components/NostrComposeBox';
 
@@ -31,24 +29,24 @@ interface ComposeBoxProps extends Omit<ComposeLayoutProps, 'carry'> {
 
 /**
  * The composer. It writes for the account that's in front, and for both of
- * someone's linked accounts unless they turned that off in settings. Only Ankh
- * can quote or change what's on Ankh.
+ * someone's linked accounts unless they turned that off in settings. What's only
+ * on Ankh is quoted and changed there, and answered there by whoever can.
  */
 export function ComposeBox({ replyTo, quotedEvent, edit, mention, onlyNostr, ...props }: ComposeBoxProps) {
   const front = useFrontProtocol();
   const { me } = useAnkhUser();
-  const { user } = useCurrentUser();
-  // Ankh's composer is the one that posts to both, so it also writes for the Nostr account it copies to.
-  const copiedTo = useCopiedTo();
-  const toAnkh = front === 'ankh' || (!!user && user.pubkey === copiedTo);
-  // On Ankh, a copy's original is what's answered or quoted.
-  const answered = useCopiedRecord(isEvent(replyTo) ? replyTo : undefined);
-  const passedOn = useCopiedRecord(isEvent(quotedEvent) ? quotedEvent : undefined);
+  // What's on both networks is answered and quoted on the one that's in front.
+  const answered = useAnkhVersion(front === 'ankh' && isEvent(replyTo) ? replyTo : undefined);
+  const passedOn = useAnkhVersion(front === 'ankh' && isEvent(quotedEvent) ? quotedEvent : undefined);
+  const answeredOnNostr = useNostrVersion(front === 'nostr' && isRecord(replyTo) ? replyTo : undefined);
   const carry = useRef<ComposeCarry>({});
   const onlyAnkh = isRecord(quotedEvent) || !!edit || !!mention;
   if (onlyAnkh && !me) return null;
-  if (onlyAnkh || (toAnkh && !onlyNostr)) return <AnkhComposeBox {...props} carry={carry} replyTo={answered ?? replyTo} quoted={passedOn ?? quotedEvent} edit={edit} mention={mention} />;
+  const isAnswerOnAnkh = isRecord(replyTo) && !!me && !answeredOnNostr;
+  if (onlyAnkh || isAnswerOnAnkh || (front === 'ankh' && !onlyNostr)) {
+    return <AnkhComposeBox {...props} carry={carry} replyTo={answered ?? replyTo} quoted={passedOn ?? quotedEvent} edit={edit} mention={mention} />;
+  }
   // `onlyAnkh` left nothing else that this could be.
   if (isRecord(quotedEvent)) return null;
-  return <NostrComposeBox {...props} carry={carry} replyTo={replyTo} quotedEvent={quotedEvent} />;
+  return <NostrComposeBox {...props} onlyNostr={onlyNostr} carry={carry} replyTo={replyTo} quotedEvent={quotedEvent} />;
 }

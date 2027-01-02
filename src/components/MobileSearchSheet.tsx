@@ -1,17 +1,15 @@
 import { profileName } from '@/lib/getDisplayName';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, UserRoundCheck, X, MessageSquare, FileText, Hash, Archive } from 'lucide-react';
+import { Search, X, MessageSquare, FileText, Hash, Archive } from 'lucide-react';
 import { useCloseOnBack } from '@/hooks/useCloseOnBack';
 import { usePresence } from '@/hooks/usePresence';
-import * as nip19 from '@/lib/nip19';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { type SearchProfile } from '@/hooks/useSearchProfiles';
-import { useNip05Verify } from '@/hooks/useNip05Verify';
 import { isFullUrl, detectIdentifier, type IdentifierMatch } from '@/lib/nostrIdentifier';
 import { getProfileUrl } from '@/lib/profileUrl';
 import { countryName, searchCountry, type CountryEntry } from '@/lib/countries';
@@ -20,7 +18,6 @@ import { ExternalFavicon } from '@/components/ExternalFavicon';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNip05Resolve } from '@/hooks/useNip05Resolve';
 import { useAuthor } from '@/hooks/useAuthor';
-import { parseProfileImeta } from '@/lib/profileImeta';
 import { useEvent, useAddrEvent, type AddrCoords } from '@/hooks/useEvent';
 import { useWikipediaSearch, type WikipediaSearchResult } from '@/hooks/useWikipediaSearch';
 import { useArchiveSearch, type ArchiveSearchResult } from '@/hooks/useArchiveSearch';
@@ -32,6 +29,7 @@ import { useSearchResults } from '@/hooks/useSearchResults';
 import { BlockedSearchNotice } from '@/components/BlockedSearchNotice';
 import { containsBlockedTerm } from '@/lib/blockedTerms';
 import { SearchEventResultItem } from '@/components/SearchEventResultItem';
+import { SearchPersonItem } from '@/components/SearchPersonItem';
 import { WikipediaIcon } from '@/components/icons/WikipediaIcon';
 import { formatItemLabel, searchSidebarItems, type SidebarItemDef } from '@/lib/sidebarItems';
 import { openUrl } from '@/lib/downloadFile';
@@ -90,11 +88,11 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
   // Nostr results — profiles and events (articles, lists, packs, nsites, apps)
   // in one list ranked follow-first, then kind 0 first. The identifier-resolved
   // profile is excluded so the same person isn't listed twice.
-  const { results, profileCount, isFetching } = useSearchResults(query, {
+  const { results: found, profileCount, isFetching } = useSearchResults(query, {
     excludePubkey: identifierPubkey,
   });
+  const { suggestions: ankhResults, results } = useAnkhSuggestions(query, found, !queryBlocked);
   const resultCount = results.length;
-  const ankhResults = useAnkhSuggestions(query, !queryBlocked);
   const ankhCount = ankhResults.length;
 
   const hasCountry = !!countryMatch;
@@ -278,7 +276,7 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
   const { mounted, leaving } = usePresence(open, 180);
   if (!mounted) return null;
 
-  const ankhItems = <AnkhSearchItems suggestions={ankhResults} selected={selectedIndex - ankhStartIndex} onNavigate={handleSelectIdentifier} />;
+  const ankhItems = <AnkhSearchItems suggestions={ankhResults} selected={selectedIndex - ankhStartIndex} inSheet onNavigate={handleSelectIdentifier} />;
 
   return (
     <>
@@ -342,11 +340,12 @@ export function MobileSearchSheet({ open, onClose }: MobileSearchSheetProps) {
             {MAIN_PROTOCOL === 'ankh' && ankhItems}
             {results.map((result, index) => (
               result.type === 'profile' ? (
-                <SearchProfileItem
+                <SearchPersonItem
                   key={result.key}
                   profile={result.profile}
                   isSelected={index + resultStartIndex === selectedIndex}
                   isFollowed={result.followed}
+                  inSheet
                   onClick={handleSelect}
                 />
               ) : (
@@ -831,67 +830,6 @@ function MobileCommentOnUrlItem({
             try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
           })()}
         </span>
-      </div>
-    </button>
-  );
-}
-
-function SearchProfileItem({
-  profile,
-  isSelected,
-  isFollowed,
-  onClick,
-}: {
-  profile: SearchProfile;
-  isSelected: boolean;
-  isFollowed: boolean;
-  onClick: (profile: SearchProfile) => void;
-}) {
-  const intl = useIntl();
-  const { metadata, pubkey } = profile;
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const nip05 = metadata.nip05;
-  const { data: nip05Verified } = useNip05Verify(nip05, pubkey);
-  const nip05Display = nip05Verified && nip05 ? (nip05.startsWith('_@') ? nip05.slice(2) : nip05) : undefined;
-  const identifier = nip05Display || nip19.npubEncode(pubkey);
-
-  return (
-    <button
-      role="option"
-      aria-selected={isSelected}
-      className={cn(
-        'w-full flex items-center gap-3 px-4 py-3 text-left transition-colors',
-        isSelected ? 'bg-accent text-accent-foreground' : 'hover:bg-secondary/60',
-      )}
-      onClick={() => onClick(profile)}
-      onMouseDown={(e) => e.preventDefault()}
-    >
-      <div className="relative shrink-0">
-        <Avatar shape={getAvatarShape(metadata)} className="size-9">
-          <AvatarImage src={metadata.picture} imeta={parseProfileImeta(profile.event.tags, metadata)?.picture} alt={displayName} />
-          <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            <AvatarInitial name={displayName} id={profile.pubkey} />
-          </AvatarFallback>
-        </Avatar>
-        {isFollowed && (
-          <span className="absolute -bottom-0.5 -right-0.5 size-4 rounded-full bg-primary flex items-center justify-center ring-2 ring-popover">
-            <UserRoundCheck className="size-2.5 text-primary-foreground" strokeWidth={3} />
-          </span>
-        )}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="font-semibold text-sm truncate">
-            <EmojifiedText tags={profile.event.tags}>{displayName}</EmojifiedText>
-          </span>
-          {metadata.bot && <span className="text-xs text-primary">🤖</span>}
-        </div>
-        <div className="text-xs text-muted-foreground truncate">
-          {nip05Display
-            ? <span>{identifier}</span>
-            : <span className="font-mono text-[11px]">{identifier}</span>
-          }
-        </div>
       </div>
     </button>
   );

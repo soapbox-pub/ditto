@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { MeetPeopleStep } from '@/components/onboarding/MeetPeopleStep';
-import { ThemeStep } from '@/components/InitialSyncGate';
+import { ThemeStep } from '@/components/onboarding/ThemeStep';
 
 /** Dev-only: onboarding steps on their own, without running through signup. `?step=theme` for the theme picker. */
 export function WelcomeLabPage() {

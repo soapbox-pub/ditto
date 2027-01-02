@@ -5,10 +5,12 @@ import { isIdentity } from '@ankh-protocol/ankh/algs';
 import { urlForm } from '@ankh-protocol/ankh/kinds';
 import type { Body } from '@ankh-protocol/ankh/record';
 
-import type { EmojiBody, RefBody } from './bodies';
+import type { EmojiBody, MediaBody, RefBody } from './bodies';
 import { nostrAddrUri, nostrEventUri, nostrPersonUri, nostrTargetOf, type Subject } from './subject';
 
 const MAX_FACETS = 256;
+/** The most files that a post has. */
+export const MAX_MEDIA = 20;
 const MAX_MENTIONS = 128;
 const MAX_TOPICS = 32;
 /** The nearest of a thread's ancestors that a comment names, besides the first. */
@@ -87,6 +89,14 @@ export interface Written {
   labels?: string[];
   /** Of a web page that the text links, so that readers needn't ask it. */
   preview?: RefBody;
+}
+
+/** Takes the URLs that stand for files out of the text, and gives the files in the order they were in it. */
+export function takeMedia(content: string, known: readonly (readonly [string, MediaBody])[]): { text: string; media: MediaBody[] } {
+  const found = known.map(([url, body]) => ({ url, body, at: content.indexOf(url) })).filter(({ at }) => at >= 0).sort((a, b) => a.at - b.at).slice(0, MAX_MEDIA);
+  let text = content;
+  for (const { url } of found) text = text.replace(url, '');
+  return { text: found.length > 0 ? text.replace(/[^\S\n]+$/gmu, '').replace(/\n{3,}/gu, '\n\n').trim() : text.trim(), media: found.map(({ body }) => body) };
 }
 
 const refsWith = (subjects: (Subject | undefined)[], preview?: RefBody): { refs?: Body[] } => {

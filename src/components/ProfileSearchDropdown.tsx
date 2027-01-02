@@ -2,18 +2,14 @@ import { profileName } from '@/lib/getDisplayName';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Search, UserRoundCheck, MessageSquare, FileText, Hash, Archive } from 'lucide-react';
-import * as nip19 from '@/lib/nip19';
+import { Search, MessageSquare, FileText, Hash, Archive } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { AvatarInitial } from '@/components/AvatarInitial';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getAvatarShape } from '@/lib/avatarShape';
-import { parseProfileImeta } from '@/lib/profileImeta';
 import { EmojifiedText } from '@/components/CustomEmoji';
 import { type SearchProfile } from '@/hooks/useSearchProfiles';
-import { useNip05Verify } from '@/hooks/useNip05Verify';
 import { isFullUrl, detectIdentifier, type IdentifierMatch } from '@/lib/nostrIdentifier';
-import { useProfileUrl } from '@/hooks/useProfileUrl';
 import { getProfileUrl } from '@/lib/profileUrl';
 import { countryName, searchCountry, type CountryEntry } from '@/lib/countries';
 import { useLinkPreview } from '@/hooks/useLinkPreview';
@@ -32,6 +28,7 @@ import { useSearchResults } from '@/hooks/useSearchResults';
 import { BlockedSearchNotice } from '@/components/BlockedSearchNotice';
 import { containsBlockedTerm } from '@/lib/blockedTerms';
 import { SearchEventResultItem } from '@/components/SearchEventResultItem';
+import { SearchPersonItem } from '@/components/SearchPersonItem';
 import { WikipediaIcon } from '@/components/icons/WikipediaIcon';
 import { formatItemLabel, searchSidebarItems, type SidebarItemDef } from '@/lib/sidebarItems';
 import { openUrl } from '@/lib/downloadFile';
@@ -108,13 +105,13 @@ export function ProfileSearchDropdown({
   // Nostr results — profiles and events (articles, lists, packs, nsites, apps)
   // in one list ranked follow-first, then kind 0 first. The identifier-resolved
   // profile is excluded so the same person isn't listed twice.
-  const { results, profileCount, isFetching } = useSearchResults(query, {
+  const { results: found, profileCount, isFetching } = useSearchResults(query, {
     excludePubkey: identifierPubkey,
   });
-  const resultCount = results.length;
 
   // Where the box picks a Nostr account, an Ankh one is no answer.
-  const ankhResults = useAnkhSuggestions(query, !onSelect && !queryBlocked);
+  const { suggestions: ankhResults, results } = useAnkhSuggestions(query, found, !onSelect && !queryBlocked);
+  const resultCount = results.length;
   const ankhCount = ankhResults.length;
 
   // Show country at top only for exact matches; otherwise at bottom (after profiles)
@@ -397,7 +394,7 @@ export function ProfileSearchDropdown({
             {MAIN_PROTOCOL === 'ankh' && ankhItems}
             {results.map((result, index) => (
               result.type === 'profile' ? (
-                <ProfileItem
+                <SearchPersonItem
                   key={result.key}
                   profile={result.profile}
                   isSelected={index + resultStartIndex === selectedIndex}
@@ -512,7 +509,7 @@ export function ProfileSearchDropdown({
             {/* Nostr results — profiles, then articles, lists, packs, nsites, apps */}
             {results.map((result, index) => (
               result.type === 'profile' ? (
-                <ProfileItem
+                <SearchPersonItem
                   key={result.key}
                   profile={result.profile}
                   isSelected={index + resultStartIndex === selectedIndex}
@@ -1001,80 +998,6 @@ function CommentOnUrlItem({
             try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
           })()}
         </span>
-      </div>
-    </button>
-  );
-}
-
-function ProfileItem({
-  profile,
-  isSelected,
-  isFollowed,
-  onClick,
-}: {
-  profile: SearchProfile;
-  isSelected: boolean;
-  isFollowed: boolean;
-  onClick: (profile: SearchProfile, profileUrl: string) => void;
-}) {
-  const intl = useIntl();
-  const { metadata, pubkey } = profile;
-  const displayName = profileName(metadata) || intl.formatMessage({ id: 'common.anonymous', defaultMessage: 'Anonymous' });
-  const nip05 = metadata.nip05;
-  const { data: nip05Verified } = useNip05Verify(nip05, pubkey);
-  const profileUrl = useProfileUrl(pubkey, metadata);
-
-  // Format nip05 for display — strip leading underscore prefix; only show when verified
-  const nip05Display = nip05Verified && nip05 ? (nip05.startsWith('_@') ? nip05.slice(2) : nip05) : undefined;
-
-  // Show NIP-05 if verified, otherwise show npub
-  const identifier = nip05Display || nip19.npubEncode(pubkey);
-
-  return (
-    <button
-      data-search-item
-      role="option"
-      aria-selected={isSelected}
-      className={cn(
-        'w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors cursor-pointer',
-        isSelected ? 'bg-accent text-accent-foreground' : 'hover:bg-secondary/60',
-      )}
-      onClick={() => onClick(profile, profileUrl)}
-      onMouseDown={(e) => e.preventDefault()} // Prevent input blur
-    >
-      <div className="relative shrink-0">
-        <Avatar shape={getAvatarShape(metadata)} className="size-10">
-          <AvatarImage src={metadata.picture} imeta={parseProfileImeta(profile.event.tags, metadata)?.picture} alt={displayName} />
-          <AvatarFallback className="bg-primary/20 text-primary text-sm">
-            <AvatarInitial name={displayName} id={profile.pubkey} />
-          </AvatarFallback>
-        </Avatar>
-        {isFollowed && (
-          <span
-            className="absolute -bottom-0.5 -right-0.5 size-4 rounded-full bg-primary flex items-center justify-center ring-2 ring-popover"
-            title={intl.formatMessage({ id: 'search.following', defaultMessage: 'Following' })}
-          >
-            <UserRoundCheck className="size-2.5 text-primary-foreground" strokeWidth={3} />
-          </span>
-        )}
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5">
-          <span className="font-semibold text-sm truncate">
-            <EmojifiedText tags={profile.event.tags}>{displayName}</EmojifiedText>
-          </span>
-          {metadata.bot && (
-            <span className="text-xs text-primary" title={intl.formatMessage({ id: 'profileHoverCard.botAccount', defaultMessage: 'Bot account' })}>🤖</span>
-          )}
-        </div>
-        <div className="text-xs text-muted-foreground truncate">
-          {nip05Display ? (
-            <span className="truncate">{identifier}</span>
-          ) : (
-            <span className="truncate font-mono text-[11px]">{identifier}</span>
-          )}
-        </div>
       </div>
     </button>
   );

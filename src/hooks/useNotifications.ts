@@ -4,8 +4,9 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryKey } fr
 import type { NostrEvent, NostrFilter } from '@nostrify/nostrify';
 
 import { useAppContext } from './useAppContext';
+import { useAtFirst } from './useAtFirst';
 import { useCurrentUser } from './useCurrentUser';
-import { useEncryptedSettings } from './useEncryptedSettings';
+import { useEncryptedSettings, type EncryptedSettings } from './useEncryptedSettings';
 import { useFollowList } from './useFollowActions';
 import { useVerifiedOnchainZaps } from './useOnchainZaps';
 import { useZapReceiptCheck } from './useZapReceiptCheck';
@@ -58,8 +59,9 @@ export interface GroupedNotificationItem {
    */
   referencedEvent?: NostrEvent;
   /**
-   * True if ANY actor event in this group is newer than the read cursor
-   * (i.e. at least one event is unread).
+   * True if ANY actor event in this group is newer than the read cursor was
+   * when the page was opened (i.e. at least one event was unread then). It
+   * stays so while the page is open, so the reader has time to see it.
    */
   isNew: boolean;
   /** The timestamp of the newest actor event, used for ordering. */
@@ -84,15 +86,15 @@ export interface NotificationData {
   items: NotificationItem[];
   /** Grouped / condensed notification items for rendering. */
   groupedItems: GroupedNotificationItem[];
-  /** IDs of notifications newer than cursor (unread). */
+  /** IDs of notifications newer than the cursor was when the page was opened. */
   newNotificationIds: Set<string>;
   /**
    * Whether any notification event (including ones filtered out of `items`,
    * which the nav-dot query also counts) is newer than the read cursor.
    */
   hasUnread: boolean;
-  /** Mark all current notifications as read. */
-  markAsRead: () => Promise<void>;
+  /** Mark all current notifications as read, and write `also` to the settings at the same time, even if none are new. */
+  markAsRead: (also?: Partial<EncryptedSettings>) => Promise<void>;
   /** Loading state for the first page. */
   isLoading: boolean;
   /** Whether the query has completed at least once. */
@@ -177,8 +179,11 @@ function buildGroups(
     }
 
     const group = groupMap.get(key)!;
-    // Skip if this pubkey is already represented in the group
-    if (group.actors.some((a) => a.event.pubkey === item.event.pubkey)) continue;
+    // Skip if this pubkey is already represented in the group. Every zap
+    // counts, though: a 9735 is signed by the user's own LNURL provider,
+    // whoever it's from, and someone who zaps twice paid twice.
+    const isZap = item.event.kind === 9735 || item.event.kind === 8333;
+    if (!isZap && group.actors.some((a) => a.event.pubkey === item.event.pubkey)) continue;
     group.actors.push(item);
 
     if (newNotificationIds.has(item.event.id)) {
@@ -405,11 +410,12 @@ export function useNotifications(): NotificationData {
     : null;
 
   // Optimistic local cursor — updated immediately on markAsRead so that
-  // newNotificationIds collapses to empty before the query cache catches up,
-  // preventing the NotificationsPage effect from re-triggering markAsRead.
-  const optimisticCursor = useRef<number | null>(null);
-  const notificationsCursor = optimisticCursor.current !== null
-    ? Math.max(optimisticCursor.current, remoteCursor ?? 0)
+  // hasUnread is false before the query cache catches up, preventing the
+  // NotificationsPage effect from re-triggering markAsRead.
+  // It's of one account, as another may be switched to while this is mounted.
+  const optimisticCursor = useRef<{ pubkey: string; until: number } | null>(null);
+  const notificationsCursor = optimisticCursor.current && optimisticCursor.current.pubkey === user?.pubkey
+    ? Math.max(optimisticCursor.current.until, remoteCursor ?? 0)
     : remoteCursor;
 
   // Newest raw event timestamp across all pages (0 when nothing fetched).
@@ -420,15 +426,16 @@ export function useNotifications(): NotificationData {
     return Math.max(0, ...data.pages.map((page) => page.newestRawTimestamp ?? 0));
   }, [data?.pages]);
 
-  // Build set of unread notification IDs
+  // Build set of notification IDs that were unread when the page was opened
+  const cursorAtFirst = useAtFirst('notificationsCursor', user?.pubkey, notificationsCursor);
   const newNotificationIds = useMemo(() => {
-    if (notificationsCursor === null) return new Set<string>();
+    if (cursorAtFirst === null) return new Set<string>();
     return new Set(
       items
-        .filter((item) => !item.unverified && item.event.created_at > notificationsCursor)
+        .filter((item) => !item.unverified && item.event.created_at > cursorAtFirst)
         .map((item) => item.event.id),
     );
-  }, [items, notificationsCursor]);
+  }, [items, cursorAtFirst]);
 
   // Base unread state on the raw timestamp, not just visible items — an
   // unread event that got filtered out of the list still lights the nav dot,
@@ -442,8 +449,8 @@ export function useNotifications(): NotificationData {
   );
 
   // Mark all current notifications as read by updating the cursor
-  const markAsRead = useCallback(async () => {
-    if (!user || newestEventTimestamp === 0 || notificationsCursor === null) return;
+  const markAsRead = useCallback(async (also?: Partial<EncryptedSettings>) => {
+    if (!user || notificationsCursor === null) return;
 
     // Use the newest RAW timestamp so the cursor also passes events that were
     // filtered out of the visible list (e.g. reactions to posts the user was
@@ -451,16 +458,19 @@ export function useNotifications(): NotificationData {
     // of them would leave the dot lit forever.
     const newestTimestamp = newestEventTimestamp;
 
-    if (newestTimestamp <= notificationsCursor) return;
+    const isNewer = newestTimestamp > notificationsCursor;
+    if (!isNewer && !also) return;
 
     // Update optimistic cursor immediately so unread state clears before
     // the query cache updates, preventing re-trigger loops.
-    optimisticCursor.current = newestTimestamp;
+    if (isNewer) optimisticCursor.current = { pubkey: user.pubkey, until: newestTimestamp };
 
     try {
       await updateSettings.mutateAsync({
-        notificationsCursor: newestTimestamp,
+        ...also,
+        ...(isNewer ? { notificationsCursor: newestTimestamp } : {}),
       });
+      if (!isNewer) return;
       // Immediately clear the nav dot — use setQueriesData with a partial key
       // match because useHasUnreadNotifications uses a 4-element key
       // ['notifications-unread', pubkey, kindsKey, authorsKey] and setQueryData

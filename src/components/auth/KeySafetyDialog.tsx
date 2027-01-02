@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { AlertTriangle, Check, Copy, Download, Eye, EyeOff, KeyRound, Loader2, LogOut } from 'lucide-react';
+import { AlertTriangle, Check, Download, KeyRound, Loader2, LogOut } from 'lucide-react';
 import * as nip19 from '@/lib/nip19';
 
+import { SecretField } from '@/components/SecretField';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { useAppContext } from '@/hooks/useAppContext';
 import { useToast } from '@/hooks/useToast';
 import { saveNsec } from '@/lib/credentialManager';
@@ -37,14 +37,12 @@ export function KeySafetyDialog({ open, onOpenChange, nsec, pubkey, onLogout }: 
   const marker = useKeySafetyMarker(pubkey);
   const ncryptsec = useRecordedNcryptsec(pubkey);
   const [showKey, setShowKey] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [backedUpHere, setBackedUpHere] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setShowKey(false);
-    setCopied(false);
     setBackedUpHere(false);
   }, [open]);
 
@@ -66,15 +64,15 @@ export function KeySafetyDialog({ open, onOpenChange, nsec, pubkey, onLogout }: 
   const copyKey = async () => {
     try {
       await navigator.clipboard.writeText(shownKey);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
       done();
+      return true;
     } catch {
       toast({
         title: intl.formatMessage({ id: 'keySafety.copyFailed', defaultMessage: 'Copy failed' }),
         description: intl.formatMessage({ id: 'keySafety.copyFailedDescription', defaultMessage: 'Reveal the key and copy it by hand.' }),
         variant: 'destructive',
       });
+      return false;
     }
   };
 
@@ -175,39 +173,20 @@ export function KeySafetyDialog({ open, onOpenChange, nsec, pubkey, onLogout }: 
                   </p>
                 </div>
               )}
-              <div className="flex overflow-hidden rounded-md border border-input bg-background">
-                <Input
-                  type={showKey ? 'text' : 'password'}
-                  value={shownKey}
-                  readOnly
-                  className="min-w-0 flex-1 rounded-none border-0 font-mono focus-visible:ring-0 focus-visible:ring-offset-0"
-                  aria-label={encrypted
+              <SecretField
+                value={shownKey}
+                labels={{
+                  field: encrypted
                     ? intl.formatMessage({ id: 'keySafety.encryptedKeyLabel', defaultMessage: 'Your encrypted key' })
-                    : intl.formatMessage({ id: 'keySafety.keyLabel', defaultMessage: 'Your secret key' })}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-auto w-10 shrink-0 rounded-none focus-visible:ring-inset focus-visible:ring-offset-0"
-                  onClick={() => setShowKey((v) => !v)}
-                  aria-label={showKey
-                    ? intl.formatMessage({ id: 'keySafety.hideKey', defaultMessage: 'Hide secret key' })
-                    : intl.formatMessage({ id: 'keySafety.showKey', defaultMessage: 'Show secret key' })}
-                >
-                  {showKey ? <EyeOff className="size-4 text-muted-foreground" /> : <Eye className="size-4 text-muted-foreground" />}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-auto w-10 shrink-0 rounded-none focus-visible:ring-inset focus-visible:ring-offset-0"
-                  onClick={copyKey}
-                  aria-label={intl.formatMessage({ id: 'keySafety.copyKey', defaultMessage: 'Copy secret key' })}
-                >
-                  {copied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4 text-muted-foreground" />}
-                </Button>
-              </div>
+                    : intl.formatMessage({ id: 'keySafety.keyLabel', defaultMessage: 'Your secret key' }),
+                  show: intl.formatMessage({ id: 'keySafety.showKey', defaultMessage: 'Show secret key' }),
+                  hide: intl.formatMessage({ id: 'keySafety.hideKey', defaultMessage: 'Hide secret key' }),
+                  copy: intl.formatMessage({ id: 'keySafety.copyKey', defaultMessage: 'Copy secret key' }),
+                }}
+                isShown={showKey}
+                onShownChange={setShowKey}
+                onCopy={copyKey}
+              />
               {!lastCopy && (
                 <Button type="button" variant="secondary" className="w-full rounded-full gap-2" onClick={saveKey} disabled={saving}>
                   {saving ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}

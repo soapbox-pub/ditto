@@ -72,8 +72,10 @@ export interface AnkhDraft {
   kind: string;
   /** Of an addressable record. */
   slot?: string;
-  /** Of an edit: when the address was first published. */
+  /** When it was first published, if that isn't now: of an edit, or of a copy. */
   published?: string;
+  /** What it's a copy of, by its URI, such as a post on Nostr (spec 02 §2.10). */
+  source?: string;
   /** How long it's there for, in milliseconds, if not for good. */
   lasts?: number;
   body: Body;
@@ -128,7 +130,7 @@ export interface AnkhOps {
   /** Tells the worker which accounts it can sign with. */
   hold(accounts: AnkhAccount[]): void;
 
-  /** Makes an account and introduces it to `relays`, which become its homes. */
+  /** Makes an account and introduces it to `relays`, which become its homes. After a try that failed, it goes on with the same account. */
   create(relays: string[]): LocalAccount;
   /** An account from its secret, with a signing key of this device's own. */
   restore(secret: string, relays: string[]): LocalAccount;
@@ -165,6 +167,8 @@ export interface AnkhOps {
   counts(where: Filter, by: string, relays: string[]): number[];
   /** The Nostr account of each identity that has one, if its key's signature holds. */
   nostrLinks(identities: string[], relays: string[]): NostrLink[];
+  /** The same the other way round: the identities that Nostr accounts, in hex, are linked to. */
+  ankhLinks(pubkeys: string[], relays: string[]): NostrLink[];
   /** Links a Nostr account to one's own, by the event that it signed for that (`linkTemplate`). */
   linkNostr(author: string, event: NostrEvent, relays: string[]): AnkhRecord;
   /** The secret key, in hex, of the Nostr account that's made from an account's own secret (spec 14 §6.3). */

@@ -108,3 +108,20 @@ export function insertReplyIntoThreads(
     queryClient.invalidateQueries({ queryKey: prefix, refetchType: 'none' });
   }
 }
+
+/**
+ * Take deleted replies out of every cached thread. Those are only marked stale
+ * too, as a refetch right away could bring a reply back from relays, or from
+ * the local store, that haven't processed the deletion.
+ */
+export function removeRepliesFromThreads(
+  queryClient: QueryClient,
+  isDeleted: (reply: NostrEvent) => boolean,
+): void {
+  for (const { prefix } of REPLY_LISTS) {
+    queryClient.setQueriesData<NostrEvent[]>({ queryKey: prefix }, (prev) =>
+      prev?.some(isDeleted) ? prev.filter((reply) => !isDeleted(reply)) : prev
+    );
+    queryClient.invalidateQueries({ queryKey: prefix, refetchType: 'none' });
+  }
+}

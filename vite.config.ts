@@ -897,6 +897,9 @@ export default defineConfig(({ mode }) => {
     },
   },
   optimizeDeps: {
+    // Vite doesn't look into workers for what to prebundle. It would find out what Ankh's engine needs only once that starts, and reload the
+    // page then, in the middle of whatever someone was doing.
+    entries: ['index.html', 'src/ankh/engine/*worker.ts'],
     exclude: ['@capacitor/filesystem', '@capacitor/share', '@capacitor/app-launcher'],
   },
   resolve: {

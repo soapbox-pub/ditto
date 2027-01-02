@@ -1,18 +1,13 @@
 import type { NostrEvent } from '@nostrify/nostrify';
-import { MessageCircle, MoreHorizontal, Zap } from 'lucide-react';
-import { useIntl } from 'react-intl';
 
-import { RepostIcon } from '@/components/icons/RepostIcon';
+import { MoreButton, ReplyButton, RepostButton, ZapButton } from '@/components/ActionButtons';
 import { ReactionButton } from '@/components/ReactionButton';
 import { RepostMenu } from '@/components/RepostMenu';
 import { ZapMenu } from '@/components/ZapMenu';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useEventStats, type EventStats } from '@/hooks/useTrending';
-import { useFormatMoney } from '@/hooks/useFormatMoney';
-import { AnimatedCount } from '@/components/AnimatedCount';
 import { isPeopleListKind, parsePeopleList } from '@/lib/packUtils';
 import { cn } from '@/lib/utils';
-import { impactLight } from '@/lib/haptics';
 
 interface PostActionBarProps {
   event: NostrEvent;
@@ -40,7 +35,6 @@ export function PostActionBar({
   compact,
   stats: statsOverride,
 }: PostActionBarProps) {
-  const intl = useIntl();
   const { user } = useCurrentUser();
   // Zap button shows for any logged-in user except on their own posts.
   // Exception: people-list events the user authored — they can't zap
@@ -54,39 +48,15 @@ export function PostActionBar({
 
   const { data: providerStats } = useEventStats(event.id, event);
   const stats = statsOverride ?? providerStats;
-  const repostTotal = (stats?.reposts ?? 0) + (stats?.quotes ?? 0);
-  const { format: formatMoney } = useFormatMoney();
 
   return (
     <div className={cn('flex items-center justify-between py-1 border-t border-b border-border-subtle', className)}>
-      {/* Reply / Comments */}
-      <button
-        type="button"
-        className={cn("flex items-center gap-1.5 rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 action-press", compact ? "p-1.5 sm:p-2" : "p-2")}
-        title={replyLabel ?? intl.formatMessage({ id: 'postActionBar.reply', defaultMessage: 'Reply' })}
-        onClick={() => { impactLight(); onReply(); }}
-      >
-        <MessageCircle className={compact ? "size-[18px] sm:size-5" : "size-5"} />
-        <AnimatedCount value={stats?.replies ?? 0} className="text-sm" />
-      </button>
+      <ReplyButton title={replyLabel} count={stats?.replies ?? 0} compact={compact} onPress={onReply} />
 
-      {/* Repost */}
       <RepostMenu event={event}>
-        {(isReposted: boolean) => (
-          <button
-            type="button"
-            className={cn(`flex items-center gap-1.5 rounded-full action-press ${isReposted ? 'text-accent hover:text-accent/80 hover:bg-accent/10' : 'text-muted-foreground hover:text-accent hover:bg-accent/10'}`, compact ? "p-1.5 sm:p-2" : "p-2")}
-            title={isReposted
-              ? intl.formatMessage({ id: 'postActionBar.undoRepost', defaultMessage: 'Undo repost' })
-              : intl.formatMessage({ id: 'postActionBar.repost', defaultMessage: 'Repost' })}
-          >
-            <RepostIcon className={compact ? "size-[18px] sm:size-5" : "size-5"} />
-            <AnimatedCount value={repostTotal} className="text-sm" />
-          </button>
-        )}
+        {(isReposted: boolean) => <RepostButton isReposted={isReposted} count={(stats?.reposts ?? 0) + (stats?.quotes ?? 0)} compact={compact} />}
       </RepostMenu>
 
-      {/* React */}
       <ReactionButton
         reactedEvent={event}
         reactionCount={stats?.reactions}
@@ -94,36 +64,13 @@ export function PostActionBar({
 
       {extraButtons}
 
-      {/* Zap */}
       {canZapAuthor && (
         <ZapMenu event={event}>
-          <button
-            type="button"
-            className={cn(
-              'flex items-center gap-1.5 rounded-full action-press',
-              'text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10',
-              compact ? "p-1.5 sm:p-2" : "p-2",
-            )}
-            title={intl.formatMessage({ id: 'postActionBar.zap', defaultMessage: 'Zap' })}
-          >
-            <Zap
-              className={compact ? "size-[18px] sm:size-5" : "size-5"}
-              fill="none"
-            />
-            <AnimatedCount value={stats?.zapAmount ?? 0} format={(n) => formatMoney(n, { layout: 'compact' })} className="text-sm" />
-          </button>
+          <ZapButton amount={stats?.zapAmount ?? 0} compact={compact} />
         </ZapMenu>
       )}
 
-      {/* More */}
-      <button
-        type="button"
-        className={cn("rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 action-press", compact ? "p-1.5 sm:p-2" : "p-2")}
-        title={intl.formatMessage({ id: 'postActionBar.more', defaultMessage: 'More' })}
-        onClick={onMore}
-      >
-        <MoreHorizontal className={compact ? "size-[18px] sm:size-5" : "size-5"} />
-      </button>
+      <MoreButton compact={compact} onPress={onMore} />
     </div>
   );
 }

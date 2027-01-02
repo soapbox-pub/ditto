@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { ShieldAlert, Eye } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { NostrEvent } from '@nostrify/nostrify';
-import { Button } from '@/components/ui/button';
+import { COVER_DETAIL, RevealCover } from '@/components/RevealCover';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useContentWarningState, type ContentWarningState } from '@/hooks/useFollowReports';
-import { cn } from '@/lib/utils';
 import { profileName } from '@/lib/getDisplayName';
 import { REPORT_TYPE_LABELS } from '@/lib/reportTypeLabels';
 import { isBlockedEvent } from '@/lib/blockedTerms';
@@ -66,48 +65,47 @@ export function ContentWarningGuard({ event, children, className }: ContentWarni
   }
 
   return (
-    <div className={cn('relative mt-2 rounded-xl overflow-hidden', className)}>
-      {/* Blurred filler — contained within the rounded box */}
-      <div className="bg-muted/40 blur-lg select-none" aria-hidden>
-        <div className="px-4 pt-4 pb-2 space-y-2.5">
-          <div className="h-3.5 w-full rounded bg-muted/60" />
-          <div className="h-3.5 w-4/5 rounded bg-muted/60" />
-          <div className="h-3.5 w-3/5 rounded bg-muted/60" />
-        </div>
-        <div className="mx-4 mb-4 mt-1 h-32 rounded-lg bg-muted/60" />
-      </div>
+    <ContentWarningCover
+      title={reason === undefined && <FormattedMessage id="contentWarningGuard.reportedTitle" defaultMessage="Reported Post" />}
+      onReveal={() => setRevealed(true)}
+      className={className}
+    >
+      <ContentWarningDetails
+        warning={warning}
+        className={COVER_DETAIL}
+        flagged={<FormattedMessage id="contentWarningGuard.flagged" defaultMessage="The author flagged this post as sensitive." />}
+      />
+    </ContentWarningCover>
+  );
+}
 
-      {/* Centered overlay — positioned over the filler */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-4 text-center">
-        <div className="flex items-center justify-center size-10 rounded-full bg-background/80 shadow-sm backdrop-blur-sm">
-          <ShieldAlert className="size-5 text-muted-foreground" />
-        </div>
-        <div className="space-y-1 max-w-xs">
-          <p className="text-sm font-medium text-foreground">
-            {reason === undefined
-              ? <FormattedMessage id="contentWarningGuard.reportedTitle" defaultMessage="Reported Post" />
-              : <FormattedMessage id="contentWarningGuard.title" defaultMessage="Content Warning" />}
-          </p>
-          <ContentWarningDetails
-            warning={warning}
-            className="text-xs text-muted-foreground leading-relaxed"
-            flagged={<FormattedMessage id="contentWarningGuard.flagged" defaultMessage="The author flagged this post as sensitive." />}
-          />
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1.5 mt-0.5 rounded-full px-5 bg-background/80 backdrop-blur-sm"
-          onClick={(e) => {
-            e.stopPropagation();
-            setRevealed(true);
-          }}
-        >
-          <Eye className="size-3.5" />
-          <FormattedMessage id="contentWarningGuard.showContent" defaultMessage="Show Content" />
-        </Button>
+interface ContentWarningCoverProps {
+  /** Instead of "Content Warning". */
+  title?: ReactNode;
+  /** Why it's covered, in lines set as `COVER_DETAIL`. */
+  children: ReactNode;
+  onReveal: () => void;
+  className?: string;
+}
+
+/** What covers a whole post, of either protocol, until the viewer wants to see it. */
+export function ContentWarningCover({ title, children, onReveal, className }: ContentWarningCoverProps) {
+  return (
+    <RevealCover
+      icon={ShieldAlert}
+      title={title || <FormattedMessage id="contentWarningGuard.title" defaultMessage="Content Warning" />}
+      details={children}
+      label={<FormattedMessage id="contentWarningGuard.showContent" defaultMessage="Show Content" />}
+      onReveal={onReveal}
+      className={className}
+    >
+      <div className="px-4 pt-4 pb-2 space-y-2.5">
+        <div className="h-3.5 w-full rounded bg-muted/60" />
+        <div className="h-3.5 w-4/5 rounded bg-muted/60" />
+        <div className="h-3.5 w-3/5 rounded bg-muted/60" />
       </div>
-    </div>
+      <div className="mx-4 mb-4 mt-1 h-32 rounded-lg bg-muted/60" />
+    </RevealCover>
   );
 }
 

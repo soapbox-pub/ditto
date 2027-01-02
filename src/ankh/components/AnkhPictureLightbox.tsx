@@ -2,10 +2,9 @@ import { useIntl } from 'react-intl';
 
 import { ImageLightboxView } from '@/components/ImageLightboxView';
 import { toast } from '@/hooks/useToast';
-import { downloadBinaryFile, EXT_BY_MIME } from '@/lib/downloadFile';
 
-import { engine } from '../engine';
 import type { PictureBody } from '../lib/bodies';
+import { savePicture } from '../lib/files';
 import { useFullPicture } from './AnkhPicture';
 
 interface AnkhPictureLightboxProps {
@@ -21,11 +20,8 @@ export function AnkhPictureLightbox({ picture, filename, onClose }: AnkhPictureL
   const { url, isError } = useFullPicture(picture);
 
   const save = async () => {
-    const { url, cid, size, type, secret } = picture.full ?? picture;
     try {
-      const blob = await engine.file({ url, cid, size, type, ...(secret ? { secret } : {}) });
-      const ext = EXT_BY_MIME[type];
-      await downloadBinaryFile(ext ? `.` : filename, new Uint8Array(await blob.arrayBuffer()));
+      await savePicture(picture, filename);
     } catch {
       toast({ title: intl.formatMessage({ id: 'ankh.media.failed', defaultMessage: 'This file could not be loaded.' }), variant: 'destructive' });
     }

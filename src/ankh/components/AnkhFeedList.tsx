@@ -13,8 +13,16 @@ import { describeAnkhError } from '../lib/errors';
 import { AnkhFeedRow } from './AnkhFeedRow';
 import { AnkhCardSkeleton } from './AnkhRecordCard';
 
+interface AnkhFeedListProps {
+  feed: ReturnType<typeof useAnkhFeed>;
+  empty: ReactNode;
+  arrivals?: ReturnType<typeof useAnkhArrivals>;
+  /** Whether the page that it's on is pulled to refresh as a whole. */
+  isRefreshedByPage?: boolean;
+}
+
 /** A feed of only Ankh records, with its loading, empty and failed states. */
-export function AnkhFeedList({ feed, empty, arrivals }: { feed: ReturnType<typeof useAnkhFeed>; empty: ReactNode; arrivals?: ReturnType<typeof useAnkhArrivals> }) {
+export function AnkhFeedList({ feed, empty, arrivals, isRefreshedByPage }: AnkhFeedListProps) {
   const intl = useIntl();
   const { items, isLoading, isError, error, refetch, isFetchNextPageError } = feed;
   const { scrollRef } = useInfiniteScroll({
@@ -28,8 +36,8 @@ export function AnkhFeedList({ feed, empty, arrivals }: { feed: ReturnType<typeo
     arrivals?.reset();
     await refetch();
   };
-  return (
-    <PullToRefresh onRefresh={refresh}>
+  const list = (
+    <>
       {arrivals && (
         <NewPostsPill
           count={arrivals.count}
@@ -55,6 +63,7 @@ export function AnkhFeedList({ feed, empty, arrivals }: { feed: ReturnType<typeo
         </div>
       )}
       <div ref={scrollRef} className="py-2">{feed.isFetchingNextPage && <AnkhCardSkeleton />}</div>
-    </PullToRefresh>
+    </>
   );
+  return isRefreshedByPage ? list : <PullToRefresh onRefresh={refresh}>{list}</PullToRefresh>;
 }

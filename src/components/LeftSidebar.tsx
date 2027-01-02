@@ -19,7 +19,7 @@ import { SidebarNavList } from '@/components/SidebarNavItem';
 import { SidebarMoreMenu } from '@/components/SidebarMoreMenu';
 
 import { AnkhAccountMenu, AnkhAccountName, AnkhAccountRows } from '@/ankh/components/AnkhAccountMenu';
-import { useAnkhUser, useFrontProtocol } from '@/ankh/hooks/useAnkh';
+import { useAnkhUser, useFrontProtocol, useOtherAnkhAccounts } from '@/ankh/hooks/useAnkh';
 import { personPath } from '@/ankh/lib/paths';
 import { LoginFlow } from '@/components/auth/LoginFlow';
 import { FollowQRDialog } from '@/components/FollowQRDialog';
@@ -57,6 +57,7 @@ export function LeftSidebar() {
   const nostrProfileUrl = useProfileUrl(user?.pubkey ?? '', metadata);
   const { me } = useAnkhUser();
   const front = useFrontProtocol();
+  const hasOtherAnkhAccounts = useOtherAnkhAccounts().length > 0;
   const userProfileUrl = me && front === 'ankh' ? personPath(me) : nostrProfileUrl;
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const [accountPopoverOpen, setAccountPopoverOpen] = useState(false);
@@ -229,10 +230,10 @@ export function LeftSidebar() {
                 </div>
               )}
 
-              {me && (
+              {hasOtherAnkhAccounts && (
                 <>
                   <MenuDivider className="mx-4" />
-                  <div className="py-1"><AnkhAccountRows all onDone={() => setAccountPopoverOpen(false)} /></div>
+                  <div className="py-1"><AnkhAccountRows onDone={() => setAccountPopoverOpen(false)} /></div>
                 </>
               )}
 

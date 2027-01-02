@@ -2,12 +2,13 @@ import { FormattedMessage } from 'react-intl';
 
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 
+import { authorIn } from '../lib/paths';
 import { AnkhName } from './AnkhPerson';
 import { AnkhQuote } from './AnkhRecordCard';
 
 /** Whose record an answer is to, whichever network the answer is on. Resting on it shows the record. */
 export function AnkhReplyContext({ uri, hints, className }: { uri: string; hints?: string[]; className?: string }) {
-  const author = /^ankh:(did:key:[^/]+)\//.exec(uri)?.[1];
+  const author = authorIn(uri);
   if (!author) return null;
   return (
     <div className={className ?? 'flex items-center flex-wrap gap-x-1 text-sm text-muted-foreground mt-2 mb-1 min-w-0 overflow-hidden'}>

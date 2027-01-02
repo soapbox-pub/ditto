@@ -8,7 +8,6 @@ import type { Processor } from 'unified';
 import { ARTICLE_PROSE_CLASSES } from '@/lib/articleHelpers';
 
 import type { ArticleBody } from '../lib/bodies';
-import { AnkhMediaGate } from './AnkhGate';
 import { AnkhMedia } from './AnkhMedia';
 import { AnkhPicture } from './AnkhPicture';
 import { AnkhLink } from './AnkhText';
@@ -29,18 +28,18 @@ export function AnkhArticle({ record, article }: { record: AnkhRecord; article: 
     img: ({ src, alt }) => {
       const file = article.media?.find((m) => m.url === src);
       return file
-        ? <span className="not-prose block"><AnkhMediaGate record={record}><AnkhMedia media={[file]} /></AnkhMediaGate></span>
+        ? <span className="not-prose block"><AnkhMedia media={[file]} by={record.author} /></span>
         : <AnkhLink uri={typeof src === 'string' ? src : ''}>{alt || src}</AnkhLink>;
     },
     // A picture stands in a paragraph, and is more than a paragraph may hold.
     p: ({ children }) => <div className="my-4">{children}</div>,
-  }), [article.media, record]);
+  }), [article.media, record.author]);
 
   return (
     <div className="mt-4">
       <h1 dir="auto" className="text-2xl font-bold leading-tight">{article.title}</h1>
       {article.summary && <p dir="auto" className="mt-2 text-muted-foreground">{article.summary}</p>}
-      {article.image && <AnkhMediaGate record={record}><AnkhPicture picture={article.image} maxHeight="24rem" className="mt-4 w-full rounded-2xl" /></AnkhMediaGate>}
+      {article.image && <AnkhPicture gated picture={article.image} maxHeight="24rem" className="mt-4 w-full rounded-2xl" />}
       <div dir="auto" className={`${ARTICLE_PROSE_CLASSES} mt-4`}>
         <Markdown remarkPlugins={[remarkGfm, noFootnotes]} urlTransform={keepUrl} components={components}>{article.content}</Markdown>
       </div>

@@ -86,8 +86,8 @@ function Found({ identity, onPick }: { identity: string; onPick: () => void }) {
 function PeoplePicker({ people, onChange }: { people: string[]; onChange: (people: string[]) => void }) {
   const intl = useIntl();
   const [text, setText] = useState('');
-  const { data: found = [] } = useAnkhPeopleSearch(useDebounce(text, 250), 5);
-  const others = text.trim() ? found.filter((p) => !people.includes(p)) : [];
+  const found = useAnkhPeopleSearch(useDebounce(text, 250));
+  const others = text.trim() ? found.filter((p) => !people.includes(p)).slice(0, 5) : [];
   return (
     <div className="space-y-1.5">
       {people.length > 0 && (

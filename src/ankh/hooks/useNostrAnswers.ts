@@ -12,7 +12,7 @@ import { nostrAnswersToAnkh } from '@/lib/replyTree';
 
 import { asComment } from '../lib/bodies';
 import { externalOfUri, nostrTargetOf } from '../lib/subject';
-import { useCopiesAmong, useNostrCopy } from './useNostrCopies';
+import { useNostrVersion } from './useNostrCopies';
 
 const LIMIT = 500;
 
@@ -35,24 +35,22 @@ export function useNostrAnswers(uri: string, record: AnkhRecord | null | undefin
   const direct = useComments(itself, LIMIT);
   const thread = useComments(target ? event ?? undefined : elsewhere, LIMIT);
 
-  // Most on Nostr know only the copy, if there is one.
-  const copy = useNostrCopy(record);
-  const toCopy = useReplies(copy?.id);
+  // Most on Nostr know only the same post there, if there is one.
+  const version = useNostrVersion(record);
+  const toVersion = useReplies(version?.id);
 
   const events = useMemo(() => {
-    const all = [...(direct.data?.allComments ?? []), ...(thread.data?.allComments ?? []), ...(toCopy.data ?? [])];
+    const all = [...(direct.data?.allComments ?? []), ...(thread.data?.allComments ?? []), ...(toVersion.data ?? [])];
     return [...new Map(all.map((e) => [e.id, e])).values()].filter((e) => !isMuted(e));
-  }, [direct.data, thread.data, toCopy.data, isMuted]);
-  const nodes = useMemo(() => nostrAnswersToAnkh(events, copy?.id), [events, copy?.id]);
-  const among = useCopiesAmong(events);
-  const copies = useMemo(() => (copy ? new Map(among).set(copy.id, uri) : among), [among, copy, uri]);
+  }, [direct.data, thread.data, toVersion.data, isMuted]);
+  const nodes = useMemo(() => nostrAnswersToAnkh(events, version?.id), [events, version?.id]);
 
   return {
+    events,
     nodes,
-    copy,
-    /** Which of the events that are named here are copies, and of what. */
-    copies,
-    isLoading: direct.isLoading || thread.isLoading || toCopy.isLoading,
-    refetch: () => Promise.all([direct.refetch(), ...(first ? [thread.refetch()] : []), ...(copy ? [toCopy.refetch()] : [])]),
+    /** The same post on Nostr. */
+    version,
+    isLoading: direct.isLoading || thread.isLoading || toVersion.isLoading,
+    refetch: () => Promise.all([direct.refetch(), ...(first ? [thread.refetch()] : []), ...(version ? [toVersion.refetch()] : [])]),
   };
 }

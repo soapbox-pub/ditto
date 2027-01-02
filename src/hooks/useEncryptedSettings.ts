@@ -77,6 +77,8 @@ export interface EncryptedSettings {
   notificationStyle?: 'push' | 'persistent';
   /** Timestamp of last viewed notification (Unix timestamp in seconds) */
   notificationsCursor?: number;
+  /** The same for the Ankh account that's linked to this one, in the form of Ankh's records (ISO 8601, in UTC) */
+  ankhNotificationsCursor?: string;
   /** Per-type notification preferences (all default to true/enabled) */
   notificationPreferences?: {
     reactions?: boolean;

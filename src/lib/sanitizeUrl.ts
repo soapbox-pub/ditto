@@ -21,9 +21,9 @@ export function sanitizeUrl(raw: string | undefined | null): string | undefined 
 }
 
 /**
- * The same for a URL that goes into CSS, which may also be one that the app made
- * for bytes it has already checked (`URL.createObjectURL`). Such a URL opens
- * nothing but what this page put there, so it's safe from anyone.
+ * The same for a URL that goes into CSS or is a picture's, which may also be one
+ * that the app made for bytes it has already checked (`URL.createObjectURL`).
+ * Such a URL opens nothing but what this page put there, so it's safe from anyone.
  */
 export function sanitizeCssUrl(raw: string | undefined | null): string | undefined {
   if (raw && /^blob:[a-z]+:\/\/[\w.:-]+\/[\da-f-]{36}$/.test(raw)) return raw;

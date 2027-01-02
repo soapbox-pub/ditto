@@ -17,7 +17,7 @@ import { FileAttachmentCard } from '@/components/FileAttachmentCard';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { AudioVisualizer } from '@/components/AudioVisualizer';
 import { WebxdcEmbed } from '@/components/WebxdcEmbed';
-import { Lightbox, ImageGallery } from '@/components/ImageGallery';
+import { ImageGallery, InlinePicture, Lightbox } from '@/components/ImageGallery';
 import { NostrMention } from '@/components/NostrMention';
 import { HeldLinkPreview, MediaGate, useMediaGate } from '@/components/MediaGate';
 import { EmojiSourcePopover } from '@/components/EmojiSourcePopover';
@@ -1017,6 +1017,7 @@ export function NoteContent({
               <MediaGate key={i}>
                 <InlineImage
                   url={token.url}
+                  index={imgIndex}
                   encryption={imetaMap.get(token.url)?.encryption}
                   onClick={(e) => { e.stopPropagation(); setLightboxIndex(imgIndex); }}
                 />
@@ -1257,8 +1258,10 @@ export function NoteContent({
 
 /** Inline image thumbnail that opens the shared lightbox on click.
  *  Uses a min-height placeholder to prevent layout shifts while loading. */
-function InlineImage({ url, encryption, onClick }: {
+function InlineImage({ url, index, encryption, onClick }: {
   url: string;
+  /** Which of the post's pictures it is. */
+  index: number;
   /** Present when `url` serves ciphertext that must be decrypted before display. */
   encryption?: FileEncryption;
   onClick: (e: React.MouseEvent) => void;
@@ -1280,23 +1283,19 @@ function InlineImage({ url, encryption, onClick }: {
   }
 
   return (
-    <button
-      type="button"
-      className="block my-2 rounded-lg overflow-hidden w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      onClick={onClick}
-    >
+    <InlinePicture index={index} onClick={onClick}>
       <div className={cn('relative w-full rounded-lg overflow-hidden', !loaded && 'bg-muted')} style={!loaded ? { minHeight: 200 } : undefined}>
         <img
           src={decrypted.encrypted ? decrypted.src : fallback.src}
           alt=""
-          className="block w-full h-auto rounded-lg hover:opacity-90 transition-opacity"
+          className="block w-full h-auto rounded-lg"
           loading="lazy"
           onLoad={() => setLoaded(true)}
           onError={() => { setLoaded(true); if (!decrypted.encrypted) fallback.onError(); }}
           decoding="async"
         />
       </div>
-    </button>
+    </InlinePicture>
   );
 }
 

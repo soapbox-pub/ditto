@@ -17,6 +17,17 @@ interface ImageCropDialogProps {
   onCrop: (croppedBlob: Blob) => void;
 }
 
+/** Whether any of it is see-through. Looks at a small copy, in which that still shows. */
+function isSeeThrough(canvas: HTMLCanvasElement): boolean {
+  const small = document.createElement('canvas');
+  small.width = small.height = 64;
+  const ctx = small.getContext('2d');
+  if (!ctx) return false;
+  ctx.drawImage(canvas, 0, 0, small.width, small.height);
+  return ctx.getImageData(0, 0, small.width, small.height).data.some((value, i) => i % 4 === 3 && value < 250);
+}
+
+/** The part of a picture that was chosen: a JPEG, or a WebP (PNG in Safari) if it's see-through, which a JPEG would show as black. */
 async function getCroppedBlob(imageSrc: string, pixelCrop: Area): Promise<Blob> {
   const source = await (await fetch(imageSrc)).blob();
   if (isGifBytes(new Uint8Array(await source.slice(0, 4).arrayBuffer()))) {
@@ -39,11 +50,12 @@ async function getCroppedBlob(imageSrc: string, pixelCrop: Area): Promise<Blob> 
     pixelCrop.width,
     pixelCrop.height,
   );
+  const type = source.type !== 'image/jpeg' && isSeeThrough(canvas) ? 'image/webp' : 'image/jpeg';
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
       else reject(new Error('Failed to create blob'));
-    }, 'image/jpeg', 0.92);
+    }, type, 0.92);
   });
 }
 

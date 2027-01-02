@@ -1,14 +1,8 @@
-import { useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Ban, Check, CircleAlert, Copy, Loader2, Radio, WifiOff } from 'lucide-react';
+import { Ban, Check, CircleAlert, Loader2, Radio, WifiOff } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { JsonDialogView } from '@/components/JsonDialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { encodeEventAddress } from '@/lib/encodeEvent';
@@ -21,30 +15,6 @@ interface EventJsonDialogProps {
   event: NostrEvent;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-/** Small copy-to-clipboard icon button with a transient checkmark. */
-export function CopyButton({ text, label }: { text: string; label: string }) {
-  const intl = useIntl();
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    toast({ title: intl.formatMessage({ id: 'eventJson.copied', defaultMessage: '{label} copied to clipboard' }, { label }) });
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={handleCopy}
-      className="size-6 shrink-0 text-muted-foreground can-hover:text-foreground"
-    >
-      {copied ? <Check className="size-3.5 text-green-500" /> : <Copy className="size-3.5" />}
-    </Button>
-  );
 }
 
 /** A relay URL without the scheme, and without a bare trailing slash. */
@@ -120,8 +90,6 @@ export function EventJsonDialog({ event, open, onOpenChange }: EventJsonDialogPr
   const found = rows?.filter((row) => row.status === 'found' || row.status === 'sent').length ?? 0;
 
   const id = encodeEventAddress(event, relayHints);
-  const idType = id.startsWith('naddr1') ? 'naddr' : 'nevent';
-  const jsonText = JSON.stringify(event, null, 2);
 
   const handleBroadcast = async () => {
     const { sent, failed, pool } = await broadcast();
@@ -190,74 +158,48 @@ export function EventJsonDialog({ event, open, onOpenChange }: EventJsonDialogPr
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85dvh] flex flex-col gap-0 p-0 rounded-2xl overflow-hidden">
-        <DialogHeader className="px-5 pt-5 pb-3 shrink-0">
-          <DialogTitle className="text-base font-semibold">
-            <FormattedMessage id="eventJson.title" defaultMessage="Event Details" />
-          </DialogTitle>
-        </DialogHeader>
-
+    <JsonDialogView
+      open={open}
+      onOpenChange={onOpenChange}
+      title={<FormattedMessage id="eventJson.title" defaultMessage="Event Details" />}
+      addressType={id.startsWith('naddr1') ? 'naddr' : 'nevent'}
+      address={id}
+      json={JSON.stringify(event, null, 2)}
+      jsonLabel={intl.formatMessage({ id: 'unknownKind.eventJson', defaultMessage: 'Event JSON' })}
+    >
+      {signed && rows && rows.length > 0 && (
         <div className="px-5 pb-3 shrink-0">
-          <p className="text-xs font-medium text-muted-foreground mb-1">
-            {idType}
-          </p>
-          <div className="relative flex items-center bg-muted rounded-lg px-3 py-2">
-            <p className="font-mono text-xs break-all text-foreground/80 flex-1 pr-2 select-all">
-              {id}
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              <FormattedMessage id="eventJson.relays" defaultMessage="Relays" />
             </p>
-            <CopyButton text={id} label={idType} />
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              {checking
+                ? <FormattedMessage id="eventJson.relaysChecking" defaultMessage="Checking…" />
+                : <FormattedMessage id="eventJson.relaysFound" defaultMessage="On {found} of {total}" values={{ found, total: rows.length }} />}
+            </p>
           </div>
+          <ul className="max-h-40 overflow-auto rounded-lg border border-border-subtle divide-y divide-border-subtle">
+            {rows.map((row) => <RelayPresenceRow key={row.url} row={row} />)}
+          </ul>
         </div>
+      )}
 
-        <div className="px-5 pb-5 flex flex-col flex-1 min-h-0">
-          <p className="text-xs font-medium text-muted-foreground mb-1">
-            <FormattedMessage id="eventJson.rawJson" defaultMessage="Raw JSON" />
-          </p>
-          <div className="relative flex-1 min-h-0 overflow-auto rounded-lg bg-muted border border-border-subtle">
-            <div className="sticky top-2 right-2 float-right mr-2">
-              <CopyButton text={jsonText} label={intl.formatMessage({ id: 'unknownKind.eventJson', defaultMessage: 'Event JSON' })} />
-            </div>
-            <pre className="p-4 text-xs font-mono text-foreground/80 whitespace-pre leading-relaxed">
-              {jsonText}
-            </pre>
-          </div>
-        </div>
-
-        {signed && rows && rows.length > 0 && (
-          <div className="px-5 pb-3 shrink-0">
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-muted-foreground">
-                <FormattedMessage id="eventJson.relays" defaultMessage="Relays" />
-              </p>
-              <p className="text-xs text-muted-foreground" aria-live="polite">
-                {checking
-                  ? <FormattedMessage id="eventJson.relaysChecking" defaultMessage="Checking…" />
-                  : <FormattedMessage id="eventJson.relaysFound" defaultMessage="On {found} of {total}" values={{ found, total: rows.length }} />}
-              </p>
-            </div>
-            <ul className="max-h-40 overflow-auto rounded-lg border border-border-subtle divide-y divide-border-subtle">
-              {rows.map((row) => <RelayPresenceRow key={row.url} row={row} />)}
-            </ul>
-          </div>
-        )}
-
-        <div className="px-5 pb-5 shrink-0">
-          <Button
-            variant="outline"
-            className="w-full gap-2"
-            onClick={handleBroadcast}
-            disabled={broadcasting}
-          >
-            <Radio className="size-4" />
-            {broadcasting
-              ? <FormattedMessage id="eventJson.broadcasting" defaultMessage="Broadcasting…" />
-              : missing > 0 && !checking
-                ? <FormattedMessage id="eventJson.broadcastMissing" defaultMessage="Broadcast to {count, plural, one {# missing relay} other {# missing relays}}" values={{ count: missing }} />
-                : <FormattedMessage id="eventJson.broadcast" defaultMessage="Broadcast Event" />}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      <div className="px-5 pb-5 shrink-0">
+        <Button
+          variant="outline"
+          className="w-full gap-2"
+          onClick={handleBroadcast}
+          disabled={broadcasting}
+        >
+          <Radio className="size-4" />
+          {broadcasting
+            ? <FormattedMessage id="eventJson.broadcasting" defaultMessage="Broadcasting…" />
+            : missing > 0 && !checking
+              ? <FormattedMessage id="eventJson.broadcastMissing" defaultMessage="Broadcast to {count, plural, one {# missing relay} other {# missing relays}}" values={{ count: missing }} />
+              : <FormattedMessage id="eventJson.broadcast" defaultMessage="Broadcast Event" />}
+        </Button>
+      </div>
+    </JsonDialogView>
   );
 }

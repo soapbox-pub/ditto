@@ -19,8 +19,8 @@ const compact = (text: string) => text.replace(/\s+/g, '');
 /** Whether something pasted is an Ankh account's secret, or a signing key of one, by how it starts. */
 export const isAnkhCredential = (text: string): boolean => /^ankh-(secret|key):/.test(compact(text));
 
-/** Logs in to Ankh, and brings that account to the front. */
-export function useAnkhLogin() {
+/** Logs in to Ankh, and brings that account to the front, or does with it what `take` does. */
+export function useAnkhLogin(take?: (account: AnkhAccount) => Promise<void>) {
   const intl = useIntl();
   const relays = useAnkhRelays();
   const client = useQueryClient();
@@ -28,9 +28,9 @@ export function useAnkhLogin() {
   const origin = useShareOrigin();
 
   const enter = useCallback(async (account: AnkhAccount) => {
-    await addAnkhAccount(account);
+    await (take ? take(account) : addAnkhAccount(account));
     void client.invalidateQueries({ queryKey: ['ankh'] });
-  }, [client]);
+  }, [client, take]);
 
   /** With an `ankh-key:`, or else a secret, which may lack its `ankh-secret:`. */
   const enterWith = useCallback(async (text: string) => {

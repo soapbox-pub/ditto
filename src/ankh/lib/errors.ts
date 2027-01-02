@@ -1,6 +1,24 @@
 import type { IntlShape } from 'react-intl';
 
+import { SignerRejectedError } from '@/lib/signerAccount';
+
 import { AnkhEngineError } from '../engine';
+
+/** A Nostr account didn't sign that it's the same person's as an Ankh one. */
+export class NostrSigningError extends Error {
+  constructor(cause: unknown) {
+    super('The Nostr account did not sign', { cause });
+    this.name = 'NostrSigningError';
+  }
+}
+
+/** Why two accounts couldn't be linked, if it was the Nostr one. Nothing needs explaining to someone who said no. */
+export const describeNostrSigning = (intl: IntlShape, { cause }: NostrSigningError): { title: string; description?: string } => ({
+  title: intl.formatMessage({ id: 'ankh.nostr.failed', defaultMessage: "That Nostr account didn't sign" }),
+  description: cause instanceof SignerRejectedError
+    ? undefined
+    : intl.formatMessage({ id: 'ankh.nostr.failedDescription', defaultMessage: "Check that its signer is open, then try again. If it's a remote signer, it may need your OK." }),
+});
 
 /** Why something on Ankh didn't work, in words for whoever tried. */
 export function describeAnkhError(intl: IntlShape, error: unknown): string {

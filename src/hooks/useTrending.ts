@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useAnkhTally, type Stats as AnkhStats } from '@/ankh/hooks/useAnkhRecords';
-import { useCopiedReplies, useCopiedUri } from '@/ankh/hooks/useNostrCopies';
+import { useAnkhVersionUri, useCopiedReplies } from '@/ankh/hooks/useNostrCopies';
 import { tryUriOfEvent } from '@/ankh/lib/subject';
 import { useExternalTally } from '@/hooks/useExternalReactions';
 import { useNostr } from '@nostrify/react';
@@ -320,10 +320,13 @@ export function getAddrString(event: NostrEvent): string | undefined {
  * For addressable events (kinds 30000-39999 + 0, 3), uses NIP-85 kind 30384 (addr stats).
  * For regular events, uses NIP-85 kind 30383 (event stats).
  *
+ * What people did with it on Ankh counts too. `shownAs` is the same post there, by
+ * its URI, where that's what is shown, so that nobody has to look for it.
+ *
  * Returns a shape compatible with useQuery ({ data, isLoading }) by transforming
  * the underlying NIP-85 query data via useMemo.
  */
-export function useEventStats(eventId: string | undefined, event?: NostrEvent) {
+export function useEventStats(eventId: string | undefined, event?: NostrEvent, shownAs?: string) {
   const addr = event ? getAddrString(event) : undefined;
   const nip85 = useNip85EventStats(addr ? undefined : eventId);
   const nip85Addr = useNip85AddrStats(addr);
@@ -355,28 +358,29 @@ export function useEventStats(eventId: string | undefined, event?: NostrEvent) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.data, eventId, addr, pendingVersion]);
 
-  // What people did with it on Ankh counts too.
   const ankhUri = useMemo(() => (event ? tryUriOfEvent(event) : undefined), [event]);
   const onEvent = useAnkhTally(ankhUri);
-  // If it's a copy of a post on Ankh, so does what was done with that one, on either network.
-  const originalUri = useCopiedUri(event);
-  const onOriginal = useAnkhTally(originalUri);
-  const elsewhere = useExternalTally(originalUri ?? '');
-  const onAnkh = onEvent.comments + onOriginal.comments;
+  // If the same post is on Ankh, so does what was done with that one, on either network.
+  const found = useAnkhVersionUri(shownAs ? undefined : event);
+  const versionUri = shownAs ?? found;
+  const onVersion = useAnkhTally(versionUri);
+  const elsewhere = useExternalTally(versionUri ?? '');
+  const onAnkh = onEvent.comments + onVersion.comments;
   const twice = Math.min(onAnkh, useCopiedReplies(event?.id, onAnkh > 0));
   const ankh = useMemo<AnkhStats>(() => ({
     comments: onAnkh - twice + elsewhere.comments,
-    reposts: onEvent.reposts + onOriginal.reposts,
-    reactions: onEvent.reactions + onOriginal.reactions + elsewhere.reactions,
-  }), [onAnkh, twice, elsewhere, onEvent, onOriginal]);
-  const data = useMemo(() => withAnkh(nostrStats, ankh), [nostrStats, ankh]);
+    reposts: onEvent.reposts + onVersion.reposts,
+    reactions: onEvent.reactions + onVersion.reactions + elsewhere.reactions,
+  }), [onAnkh, twice, elsewhere, onEvent, onVersion]);
+  const data = useMemo(() => withAnkh(nostrStats, ankh, twice), [nostrStats, ankh, twice]);
 
   return { data, isLoading: source.isLoading, ankh };
 }
 
-function withAnkh(stats: EventStats, ankh: AnkhStats): EventStats {
-  if (!ankh.comments && !ankh.reposts && !ankh.reactions) return stats;
-  return { ...stats, replies: stats.replies + ankh.comments, reposts: stats.reposts + ankh.reposts, reactions: stats.reactions + ankh.reactions };
+/** `twice` is how many replies on both networks there are, which the provider may not have counted yet. */
+function withAnkh(stats: EventStats, ankh: AnkhStats, twice: number): EventStats {
+  if (!ankh.comments && !ankh.reposts && !ankh.reactions && stats.replies >= twice) return stats;
+  return { ...stats, replies: Math.max(stats.replies, twice) + ankh.comments, reposts: stats.reposts + ankh.reposts, reactions: stats.reactions + ankh.reactions };
 }
 
 /** A count a view took from the events it fetched itself. */

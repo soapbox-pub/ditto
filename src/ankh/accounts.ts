@@ -10,6 +10,7 @@ import { engine } from './engine';
 import type { AnkhAccount } from './engine/types';
 import { askExtension } from './extension';
 import { relayUrlNow } from './lib/relayUrls';
+import { nostrAccountOf } from './nostrAccounts';
 
 /** Secure storage on phones, and localStorage on the web, as with Nostr's keys. */
 const STORAGE_KEY = 'ankh:accounts';
@@ -124,17 +125,19 @@ function release(account: AnkhAccount): void {
 }
 
 /**
- * Logs in to an account, or makes one that's here already the one in use. One
- * whose secret is here stays as it is if only a key or a signer of it comes
- * after: this may be the only copy of the secret, and it can do all they can.
+ * Logs in to an account, or makes one that's here already the one in use. With
+ * Nostr as `front`, it's there for the Nostr account that it's linked to, which
+ * stays the one in use. One whose secret is here stays as it is if only a key or
+ * a signer of it comes after: this may be the only copy of the secret, and it
+ * can do all they can.
  */
-export async function addAnkhAccount(added: AnkhAccount): Promise<void> {
+export async function addAnkhAccount(added: AnkhAccount, front: Protocol = 'ankh'): Promise<void> {
   const before = state.accounts.find((a) => a.identity === added.identity);
   const account = before?.via === 'here' && added.via !== 'here' ? before : added;
   if (account !== added) release(added);
   // Connecting to the extension again is the same connection, and not one to end.
   else if (before?.via === 'extension' && added.via !== 'extension') release(before);
-  bringToFront('ankh');
+  bringToFront(front);
   await keep([account, ...state.accounts.filter((a) => a.identity !== account.identity)]);
 }
 
@@ -151,6 +154,10 @@ export async function markSecretSaved(identity: string): Promise<void> {
 export async function keepKeyRecord({ identity, keyRecord }: AnkhAccount): Promise<void> {
   await keep(state.accounts.map((a) => (a.identity === identity && a.keyRecord.slot === keyRecord.slot ? { ...a, keyRecord } : a)));
 }
+
+/** Those here that go with a Nostr account. */
+export const ankhAccountsWith = (pubkey: string): string[] =>
+  state.accounts.map((a) => a.identity).filter((identity) => nostrAccountOf(identity)?.pubkey === pubkey);
 
 export async function removeAnkhAccount(identity: string): Promise<void> {
   const account = state.accounts.find((a) => a.identity === identity);

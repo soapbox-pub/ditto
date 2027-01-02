@@ -1,9 +1,11 @@
-// Copies on Nostr of what someone posted on Ankh. The Ankh record is the
-// original, and a copy names it by its URI in a `proxy` tag (NIP-48). A copy is
-// written from what the user typed, at the same time as the record, and never
-// made out of a record.
+// What someone on both networks posted on both. The original is on the network
+// whose account is in front, and the other gets a copy, which names it: an event
+// by a `proxy` tag (NIP-48), and a record by its `source` (spec 02 §2.10). A copy
+// is written from what the user typed, at the same time as the original, and
+// never made out of it.
 
 import { cidHash, hex } from '@ankh-protocol/ankh/codec';
+import type { AnkhRecord } from '@ankh-protocol/ankh/record';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { extractHashtags } from '@/lib/hashtag';
@@ -22,11 +24,17 @@ export const proxyTag = (uri: string): string[] => ['proxy', uri, PROTOCOL];
 /**
  * The record that an event says it's a copy of, by its URI. Anyone can say so:
  * whether it's true depends on whether its author is the record's (see
- * `useCopiedRecord`).
+ * `useAnkhVersion`).
  */
 export function recordCopiedBy(event: Pick<NostrEvent, 'tags'>): string | undefined {
   const uri = event.tags.find(([name, , protocol]) => name === 'proxy' && protocol === PROTOCOL)?.[1];
   return uri?.startsWith('ankh:') && ankhPath(uri) ? uri : undefined;
+}
+
+/** The event that a record says it's a copy of, by its id. It's as true as what `recordCopiedBy` gives (see `useNostrVersion`). */
+export function eventCopiedBy(record: Pick<AnkhRecord, 'source'>): string | undefined {
+  const target = nostrTargetOf(record.source);
+  return target?.type === 'event' ? target.id : undefined;
 }
 
 /**

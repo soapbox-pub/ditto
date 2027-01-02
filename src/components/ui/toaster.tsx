@@ -25,7 +25,9 @@ export function Toaster() {
   }, [])
 
   return (
-    <ToastProvider swipeDirection={isMdScreen ? "right" : "up"} swipeThreshold={30}>
+    // A provider of its own for each toast: once a button in one was pressed,
+    // Radix's no longer closes those that come after it.
+    <ToastProvider key={toasts[0]?.id} swipeDirection={isMdScreen ? "right" : "up"} swipeThreshold={30}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>

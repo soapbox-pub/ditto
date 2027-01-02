@@ -232,7 +232,7 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
                       </div>
                     </button>
                   ))}
-                  <AnkhAccountRows all onDone={handleClose} />
+                  <AnkhAccountRows onDone={handleClose} />
                   <button
                     onClick={() => { handleClose(); setFollowQROpen(true); }}
                     className="mx-1.5 w-[calc(100%-0.75rem)] rounded-full flex items-center gap-4 px-2.5 py-2.5 text-sm font-normal text-muted-foreground hover:bg-secondary/60 transition-colors"
